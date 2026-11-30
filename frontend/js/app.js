@@ -472,6 +472,49 @@ function drawHistogram() {
   }
 }
 
+/* ------------------------------ языки интерфейса ------------------------------ */
+
+// Тексты из LANGUAGES viewer3d.py (ключи вкладок, тулбара, доков, диалогов).
+const LANG = {
+  ru: {
+    "lbl-geometry": "Рельеф:", "lbl-overlay": "Наложение:", "lbl-cmap": "Палитра:",
+    "files-dock-title": "Файлы", "map-dock-title": "2D вид",
+    "lbl-file": "Файл", "lbl-size": "Размер", "lbl-channel": "Канал", "lbl-heights": "Высоты",
+    "color-title": "Настройка цвета", "settings-title": "Настройки",
+    "lbl-language": "Язык", "lbl-theme": "Тема",
+    tabs: ["Файл", "Вид", "Инструменты", "Настройки"],
+  },
+  be: {
+    "lbl-geometry": "Рэльеф:", "lbl-overlay": "Накладанне:", "lbl-cmap": "Палітра:",
+    "files-dock-title": "Файлы", "map-dock-title": "2D выгляд",
+    "lbl-file": "Файл", "lbl-size": "Памер", "lbl-channel": "Канал", "lbl-heights": "Вышыні",
+    "color-title": "Налада колеру", "settings-title": "Налады",
+    "lbl-language": "Мова", "lbl-theme": "Тэма",
+    tabs: ["Файл", "Выгляд", "Інструменты", "Налады"],
+  },
+  en: {
+    "lbl-geometry": "Relief:", "lbl-overlay": "Overlay:", "lbl-cmap": "Palette:",
+    "files-dock-title": "Files", "map-dock-title": "2D view",
+    "lbl-file": "File", "lbl-size": "Size", "lbl-channel": "Channel", "lbl-heights": "Heights",
+    "color-title": "Color settings", "settings-title": "Settings",
+    "lbl-language": "Language", "lbl-theme": "Theme",
+    tabs: ["File", "View", "Tools", "Settings"],
+  },
+};
+
+function applyLanguage(code) {
+  const dict = LANG[code] || LANG.ru;
+  for (const [id, text] of Object.entries(dict)) {
+    if (id === "tabs") continue;
+    const node = document.getElementById(id);
+    if (node) node.textContent = text;
+  }
+  document.querySelectorAll(".tab").forEach((tab, i) => {
+    tab.textContent = dict.tabs[i];
+  });
+  document.documentElement.lang = code;
+}
+
 function syncColorSliders() {
   const span = state.max - state.min || 1;
   const rl = state.rangeMin !== null ? state.rangeMin : state.min;
@@ -597,6 +640,14 @@ function bindEvents() {
     document.body.classList.toggle("dark-theme", theme === "dark");
     document.body.classList.toggle("light-theme", theme === "light");
     localStorage.setItem("afm-theme", theme);
+  });
+
+  // Язык интерфейса — как change_language в viewer3d.py.
+  el.language.value = localStorage.getItem("afm-lang") || "ru";
+  applyLanguage(el.language.value);
+  el.language.addEventListener("change", () => {
+    applyLanguage(el.language.value);
+    localStorage.setItem("afm-lang", el.language.value);
   });
   $("settings-close").addEventListener("click", () => {
     el.settingsDialog.hidden = true;
