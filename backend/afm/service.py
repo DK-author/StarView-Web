@@ -1,0 +1,197 @@
+"""Работа с загруженным файлом: чтение каналов и экспорт в Base64."""
+
+from __future__ import annotations
+
+import base64
+import shutil
+import tempfile
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+from threading import Lock
+
+import numpy as np
+
+from backend.afm.channels import channel_label, channel_unit
+from backend.afm.reader import (
+    ChannelData,
+    SpmError,
+    load_all_channels,
+    pick_default,
+    validate_header,
+)
+from backend.config import CHANNEL_PRIORITY, DEFAULT_CHANNEL, MAX_SESSIONS, TEMP_PREFIX
+
+
+def encode_float32(array: np.ndarray) -> str:
+    """Матрица float32 (C-order) → Base64."""
+    return base64.b64encode(
+        np.ascontiguousarray(array, dtype=np.float32).tobytes(order="C")
+    ).decode("ascii")
+
+
+def channel_payload(channel: ChannelData) -> dict:
+    return {
+        "rows": int(channel.array.shape[0]),
+        "cols": int(channel.array.shape[1]),
+        "min": float(np.min(channel.array)),
+        "max": float(np.max(channel.array)),
+        "unit": channel_unit(channel.name),
+        "scale_nm_per_pixel": float(channel.scale),
+        "data_b64": encode_float32(channel.array),
+    }
+
+
+@dataclass
+class AfmDocument:
+    """Один загруженный .spm файл, лежащий во временном каталоге."""
+
+    session_id: str
+    filename: str
+    size_bytes: int
+    temp_dir: tempfile.TemporaryDirectory
+    path: Path
+    channels: dict[str, ChannelData]
+    default_channel: str
+    errors: list[str] = field(default_factory=list)
+
+    @property
+    def channel_names(self) -> list[str]:
+        return [name for name in CHANNEL_PRIORITY if name in self.channels]
+
+    def get(self, channel: str | None) -> ChannelData:
+        name = channel or self.default_channel
+        if name not in self.channels:
+            raise SpmError(f"Канал «{name}» не найден в файле")
+        return self.channels[name]
+
+    def summary(self) -> dict:
+        primary = self.get(None)
+        return {
+            "session_id": self.session_id,
+            "filename": self.filename,
+            "size_bytes": self.size_bytes,
+            "channels": self.channel_names,
+            "default_channel": self.default_channel,
+            "labels": {name: channel_label(name) for name in self.channel_names},
+            "units": {name: channel_unit(name) for name in self.channel_names},
+            "rows": int(primary.array.shape[0]),
+            "cols": int(primary.array.shape[1]),
+            "min": float(np.min(primary.array)),
+            "max": float(np.max(primary.array)),
+            "errors": self.errors,
+        }
+
+    def dispose(self) -> None:
+        try:
+            self.temp_dir.cleanup()
+        except Exception:
+            pass
+
+
+class DocumentStore:
+    """Хранилище загруженных документов в памяти процесса."""
+
+    def __init__(self) -> None:
+        self._items: dict[str, AfmDocument] = {}
+        self._lock = Lock()
+        self.sweep_orphans()
+
+    def sweep_orphans(self) -> int:
+        """Удалить временные каталоги, оставшиеся от упавших процессов.
+
+        TemporaryDirectory чистит себя при штатном завершении, но при
+        принудительном завершении процесса (Stop-Process / SIGKILL) финализаторы
+        не выполняются и каталоги остаются на диске.
+        """
+        removed = 0
+        try:
+            candidates = Path(tempfile.gettempdir()).glob(f"{TEMP_PREFIX}*")
+        except OSError:
+            return 0
+
+        for path in candidates:
+            if not path.is_dir():
+                continue
+            with self._lock:
+                in_use = any(doc.temp_dir.name == str(path) for doc in self._items.values())
+            if in_use:
+                continue
+            try:
+                shutil.rmtree(path, ignore_errors=False)
+                removed += 1
+            except OSError:
+                # Каталог может ещё удерживаться другим живым процессом.
+                continue
+        return removed
+
+    def add(self, document: AfmDocument) -> None:
+        """Добавить документ, вытеснив самые старые сверх лимита.
+
+        Без вытеснения повторные загрузки в браузере копят все каналы в памяти.
+        """
+        evicted: list[AfmDocument] = []
+        with self._lock:
+            self._items[document.session_id] = document
+            while len(self._items) > MAX_SESSIONS:
+                oldest_id = next(iter(self._items))
+                evicted.append(self._items.pop(oldest_id))
+        for old in evicted:
+            old.dispose()
+
+    def get(self, session_id: str) -> AfmDocument:
+        with self._lock:
+            document = self._items.get(session_id)
+        if document is None:
+            raise SpmError(
+                "Файл не найден в текущей сессии сервера — загрузите его снова."
+            )
+        return document
+
+    def list(self) -> list[dict]:
+        with self._lock:
+            documents = list(self._items.values())
+        return [doc.summary() for doc in documents]
+
+    def remove(self, session_id: str) -> None:
+        with self._lock:
+            document = self._items.pop(session_id, None)
+        if document is not None:
+            document.dispose()
+
+
+def open_document(filename: str, raw: bytes) -> AfmDocument:
+    """Разобрать байты .spm в документ с каналами."""
+    safe_name = Path(filename or "scan.spm").name
+    if not safe_name.lower().endswith(".spm"):
+        raise SpmError("Ожидается файл с расширением .spm")
+
+    temp_dir = tempfile.TemporaryDirectory(prefix=TEMP_PREFIX)
+    path = Path(temp_dir.name) / safe_name
+    try:
+        path.write_bytes(raw)
+        validate_header(path)
+
+        # Один проход по каналам: list_channels + load_channels читали бы
+        # каждый канал дважды, что на 1024×1024 × 8 каналов заметно медленно.
+        loaded, read_errors = load_all_channels(path)
+        if not loaded:
+            raise SpmError(
+                "Ни один канал не прочитан. Ожидались: "
+                + ", ".join(CHANNEL_PRIORITY)
+            )
+
+        default_channel = pick_default(list(loaded)) or DEFAULT_CHANNEL
+        return AfmDocument(
+            session_id=uuid.uuid4().hex,
+            filename=safe_name,
+            size_bytes=len(raw),
+            temp_dir=temp_dir,
+            path=path,
+            channels=loaded,
+            default_channel=default_channel,
+            errors=read_errors,
+        )
+    except Exception:
+        temp_dir.cleanup()
+        raise

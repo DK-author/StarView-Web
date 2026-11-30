@@ -1,0 +1,55 @@
+"""Точка входа FastAPI: сборка приложения и раздача фронтенда."""
+
+from __future__ import annotations
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+
+from backend.api.routes import router
+from backend.config import CORS_ORIGINS, FRONTEND_DIR
+
+app = FastAPI(
+    title="StarView Studio Web",
+    description="Веб-просмотрщик файлов атомно-силовой микроскопии (.spm)",
+    version="1.0.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(router)
+
+
+# Фронтенд отдаётся явными маршрутами. StaticFiles на "/" перехватывал бы
+# POST-запросы к неизвестным путям и отвечал 405 вместо 404.
+def _serve(name: str) -> FileResponse:
+    path = FRONTEND_DIR / name
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail=f"Не найден файл: {name}")
+    return FileResponse(path)
+
+
+@app.get("/", include_in_schema=False)
+async def index() -> FileResponse:
+    return _serve("index.html")
+
+
+@app.get("/assets/{asset:path}", include_in_schema=False)
+async def assets(asset: str) -> FileResponse:
+    return _serve(f"assets/{asset}")
+
+
+@app.get("/js/{script:path}", include_in_schema=False)
+async def scripts(script: str) -> FileResponse:
+    return _serve(f"js/{script}")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    raise HTTPException(status_code=404)

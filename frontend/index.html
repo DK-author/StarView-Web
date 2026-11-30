@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StarView Studio — веб-просмотрщик АСМ</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark">S</span>
+      <span class="brand-name">StarView Studio</span>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="file">Файл</button>
+      <button class="tab" data-tab="view">Вид</button>
+      <button class="tab" data-tab="tools">Инструменты</button>
+      <button class="tab" data-tab="settings">Настройки</button>
+    </nav>
+  </header>
+
+  <div class="tab-panels">
+    <div class="tab-panel" data-panel="file">
+      <input id="file-input" type="file" accept=".spm" hidden>
+      <button class="button primary" id="btn-open">Открыть</button>
+      <button class="button" id="btn-exit">Выход</button>
+    </div>
+    <div class="tab-panel hidden" data-panel="view">
+      <button class="button" id="btn-reset-view">Сброс вида</button>
+      <button class="button" id="btn-screenshot">Скриншот</button>
+    </div>
+    <div class="tab-panel hidden" data-panel="tools">
+      <button class="button toggle" id="cut-btn">Разрез</button>
+      <button class="button" id="btn-reset-cut">Сброс разреза</button>
+      <button class="button toggle" id="roughness-btn">Шероховатость</button>
+    </div>
+    <div class="tab-panel hidden" data-panel="settings">
+      <button class="button" id="btn-color">Настройка цвета</button>
+      <button class="button" id="btn-settings">Настройки</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <label class="toolbar-field">Рельеф:
+      <select id="geometry-channel" disabled><option>—</option></select>
+    </label>
+    <label class="toolbar-field">Наложение:
+      <select id="overlay-channel" disabled><option value="">(Рельеф)</option></select>
+    </label>
+    <label class="toolbar-field">Палитра:
+      <select id="cmap-select">
+        <option value="copper">copper</option>
+        <option value="gray">gray</option>
+        <option value="terrain">terrain</option>
+        <option value="viridis">viridis</option>
+        <option value="plasma">plasma</option>
+        <option value="inferno">inferno</option>
+        <option value="magma">magma</option>
+        <option value="cividis">cividis</option>
+        <option value="rainbow">rainbow</option>
+        <option value="coolwarm">coolwarm</option>
+        <option value="seismic">seismic</option>
+      </select>
+    </label>
+    <span class="toolbar-spacer"></span>
+    <span class="toolbar-file" id="active-file"></span>
+  </div>
+
+  <main class="workspace">
+    <aside class="dock files-dock">
+      <div class="dock-title">Файлы</div>
+      <div class="files-body">
+        <button class="button full" id="browse-btn">Открыть файл .spm</button>
+        <ul class="file-list" id="file-list">
+          <li class="empty-files">Файлы не загружены</li>
+        </ul>
+      </div>
+    </aside>
+
+    <section class="view-area">
+      <div id="canvas-container">
+        <div class="empty-state" id="empty-state">
+          <div class="empty-icon">◇</div>
+          <strong>Файл не выбран</strong>
+          <span>Нажмите «Открыть», чтобы построить 3D-рельеф</span>
+        </div>
+      </div>
+      <div class="color-scale" id="color-scale" hidden>
+        <span id="scale-max">—</span>
+        <div id="scale-gradient"></div>
+        <span id="scale-min">—</span>
+      </div>
+    </section>
+
+    <aside class="dock map-dock">
+      <div class="dock-title" id="map-dock-title">2D вид</div>
+      <div class="map-body">
+        <canvas id="map-canvas" aria-label="2D-карта канала"></canvas>
+        <div class="map-empty" id="map-empty">Нет данных</div>
+      </div>
+      <div class="map-info">
+        <div class="map-row"><span>Файл</span><strong id="info-file">—</strong></div>
+        <div class="map-row"><span>Размер</span><strong id="info-size">—</strong></div>
+        <div class="map-row"><span>Канал</span><strong id="info-channel">—</strong></div>
+        <div class="map-row"><span>Высоты</span><strong id="info-range">—</strong></div>
+        <div class="map-hint" id="mode-hint">Выберите инструмент на вкладке «Инструменты».</div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="statusbar">
+    <span class="status-dot"></span>
+    <span id="status">Готов к работе</span>
+  </footer>
+
+  <div class="modal" id="color-dialog" hidden>
+    <div class="modal-box">
+      <div class="modal-title">Настройка цвета</div>
+      <canvas id="histogram" width="380" height="110"></canvas>
+      <label class="slider-row">Минимум <input type="range" id="color-min" min="0" max="1000" value="0"></label>
+      <label class="slider-row">Максимум <input type="range" id="color-max" min="0" max="1000" value="1000"></label>
+      <label class="slider-row">Контраст <input type="range" id="color-contrast" min="-100" max="100" value="0"></label>
+      <label class="slider-row">Смещение <input type="range" id="color-offset" min="-100" max="100" value="0"></label>
+      <div class="modal-actions">
+        <button class="button" id="color-auto">Авто</button>
+        <button class="button" id="color-reset">Сбросить</button>
+        <button class="button primary" id="color-close">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="settings-dialog" hidden>
+    <div class="modal-box">
+      <div class="modal-title">Настройки</div>
+      <label class="setting-row">Язык
+        <select id="language-select">
+          <option value="ru">Русский</option>
+          <option value="be">Беларуская</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+      <label class="setting-row">Тема
+        <select id="theme-select">
+          <option value="light">Светлая</option>
+          <option value="dark">Тёмная</option>
+        </select>
+      </label>
+      <div class="modal-actions">
+        <button class="button primary" id="settings-close">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="loading-overlay" hidden>
+    <div class="spinner" aria-hidden="true"></div>
+    <div class="overlay-text">Загрузка...</div>
+    <div class="overlay-hint">Чтение каналов на сервере</div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
