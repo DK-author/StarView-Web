@@ -1,0 +1,392 @@
+"""Маршруты аккаунтов, классов, библиотеки и пометок."""
+
+from __future__ import annotations
+
+import shutil
+import uuid
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel, Field
+
+from backend.accounts import store as accounts
+from backend.accounts.store import AccountError
+from backend.afm.reader import SpmError
+from backend.afm.service import channel_payload, document_thumb, open_document
+from backend.api.routes import store as documents
+from backend.api.schemas import UploadResponse
+from backend.config import LIBRARY_DIR, MAX_LIBRARY_BYTES
+
+router = APIRouter(prefix="/api", tags=["accounts"])
+
+
+# ------------------------------- схемы -------------------------------
+
+
+class RegisterIn(BaseModel):
+    email: str = Field(min_length=3, max_length=160)
+    name: str = Field(min_length=2, max_length=60)
+    password: str = Field(min_length=6, max_length=200)
+    role: Literal["student", "teacher"] = "student"
+
+
+class LoginIn(BaseModel):
+    email: str = Field(min_length=3, max_length=160)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class ProfileIn(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=60)
+    role: Literal["student", "teacher"] | None = None
+
+
+class ClassIn(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    subject: str = Field(default="", max_length=80)
+
+
+class JoinIn(BaseModel):
+    code: str = Field(min_length=4, max_length=12)
+
+
+class ClassFileIn(BaseModel):
+    library_id: int
+
+
+class LibrarySaveIn(BaseModel):
+    is_public: bool = False
+
+
+class PublicIn(BaseModel):
+    is_public: bool
+
+
+class AnnotationIn(BaseModel):
+    col: float = Field(ge=0)
+    row: float = Field(ge=0)
+    title: str = Field(min_length=1, max_length=160)
+    body: str = Field(default="", max_length=2000)
+    channel: str = Field(default="", max_length=80)
+    class_id: int | None = None
+
+
+class LibraryOpenResponse(UploadResponse):
+    library_id: int
+    annotations: list[dict] = []
+    library: dict | None = None
+
+
+# ----------------------------- зависимости -----------------------------
+
+
+def _bearer(authorization: str | None) -> str | None:
+    if not authorization:
+        return None
+    value = authorization.strip()
+    if value.lower().startswith("bearer "):
+        return value[7:].strip()
+    return None
+
+
+def current_user(authorization: str | None = Header(default=None)) -> dict | None:
+    return accounts.user_by_token(_bearer(authorization))
+
+
+def require_user(user: dict | None = Depends(current_user)) -> dict:
+    if user is None:
+        raise HTTPException(status_code=401, detail="Требуется вход в аккаунт")
+    return user
+
+
+def _fail(exc: Exception, status: int = 400) -> HTTPException:
+    return HTTPException(status_code=status, detail=str(exc))
+
+
+# -------------------------------- аккаунт --------------------------------
+
+
+@router.post("/auth/register")
+def register(payload: RegisterIn):
+    try:
+        user = accounts.register(payload.email, payload.name, payload.password, payload.role)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+    token = accounts.create_session(user["id"])
+    return {"token": token, "user": user}
+
+
+@router.post("/auth/login")
+def login(payload: LoginIn):
+    try:
+        user = accounts.authenticate(payload.email, payload.password)
+    except AccountError as exc:
+        raise _fail(exc, status=401) from exc
+    token = accounts.create_session(user["id"])
+    return {"token": token, "user": user}
+
+
+@router.post("/auth/logout")
+def logout(authorization: str | None = Header(default=None)):
+    accounts.delete_session(_bearer(authorization))
+    return {"success": True}
+
+
+@router.get("/auth/me")
+def me(user: dict | None = Depends(current_user)):
+    if user is None:
+        return {"user": None, "classes": [], "counts": {"library": 0, "favorites": 0}}
+    classes = accounts.list_classes(user)
+    library = accounts.list_library(user, "mine")
+    favorites = accounts.list_library(user, "favorites")
+    return {
+        "user": user,
+        "classes": classes,
+        "counts": {
+            "library": len(library),
+            "favorites": len(favorites),
+            "classes": len(classes),
+        },
+    }
+
+
+@router.patch("/auth/me")
+def patch_me(payload: ProfileIn, user: dict = Depends(require_user)):
+    try:
+        return accounts.update_profile(user["id"], payload.name, payload.role)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+# -------------------------------- классы --------------------------------
+
+
+@router.get("/classes")
+def list_classes(user: dict = Depends(require_user)):
+    return accounts.list_classes(user)
+
+
+@router.post("/classes")
+def create_class(payload: ClassIn, user: dict = Depends(require_user)):
+    try:
+        return accounts.create_class(user, payload.name, payload.subject)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.post("/classes/join")
+def join_class(payload: JoinIn, user: dict = Depends(require_user)):
+    try:
+        return accounts.join_class(user, payload.code)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.get("/classes/{class_id}")
+def class_detail(class_id: int, user: dict = Depends(require_user)):
+    try:
+        return accounts.class_detail(class_id, user)
+    except AccountError as exc:
+        raise _fail(exc, status=404) from exc
+
+
+@router.delete("/classes/{class_id}")
+def delete_class(class_id: int, user: dict = Depends(require_user)):
+    try:
+        accounts.delete_class(class_id, user)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+    return {"success": True}
+
+
+@router.post("/classes/{class_id}/files")
+def share_file(class_id: int, payload: ClassFileIn, user: dict = Depends(require_user)):
+    try:
+        accounts.add_class_file(class_id, payload.library_id, user)
+        return accounts.class_detail(class_id, user)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.delete("/classes/{class_id}/files/{library_id}")
+def unshare_file(class_id: int, library_id: int, user: dict = Depends(require_user)):
+    try:
+        accounts.remove_class_file(class_id, library_id, user)
+        return accounts.class_detail(class_id, user)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.delete("/classes/{class_id}/members/{member_id}")
+def remove_member(class_id: int, member_id: int, user: dict = Depends(require_user)):
+    try:
+        accounts.remove_member(class_id, member_id, user)
+        return accounts.class_detail(class_id, user)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+# ------------------------------ библиотека ------------------------------
+
+
+@router.get("/library")
+def list_library(
+    scope: Literal["mine", "favorites", "public", "class"] = "mine",
+    class_id: int | None = None,
+    user: dict = Depends(require_user),
+):
+    try:
+        return accounts.list_library(user, scope, class_id)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.post("/library/from-session/{session_id}")
+def save_session(
+    session_id: str,
+    payload: LibrarySaveIn | None = None,
+    user: dict = Depends(require_user),
+):
+    """Сохранить уже открытый файл в личную библиотеку.
+
+    Файл не перезагружается из браузера повторно: документ уже лежит во
+    временном каталоге сервера, оттуда он и копируется в постоянное хранилище.
+    """
+    try:
+        document = documents.get(session_id)
+    except SpmError as exc:
+        raise _fail(exc, status=404) from exc
+
+    if document.size_bytes > MAX_LIBRARY_BYTES:
+        raise HTTPException(status_code=413, detail="Файл слишком велик для библиотеки")
+
+    LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
+    stored_name = f"{uuid.uuid4().hex}.spm"
+    destination = LIBRARY_DIR / stored_name
+    shutil.copyfile(document.path, destination)
+
+    primary = document.get(None)
+    try:
+        thumb = document_thumb(document)
+    except Exception:  # миниатюра не критична для сохранения
+        thumb = None
+
+    try:
+        return accounts.add_library(
+            owner=user,
+            filename=document.filename,
+            stored_name=stored_name,
+            size_bytes=document.size_bytes,
+            rows=int(primary.array.shape[0]),
+            cols=int(primary.array.shape[1]),
+            channel=primary.name,
+            channels=document.channel_names,
+            unit="",
+            scale=float(primary.scale or 0),
+            thumb=thumb,
+        )
+    except Exception:
+        destination.unlink(missing_ok=True)
+        raise
+
+
+@router.get("/library/{library_id}/open", response_model=LibraryOpenResponse)
+def open_library(library_id: int, user: dict = Depends(require_user)):
+    try:
+        record = accounts.get_library(library_id, user)
+    except AccountError as exc:
+        raise _fail(exc, status=404) from exc
+
+    path = LIBRARY_DIR / record["stored_name"]
+    if not path.is_file():
+        raise HTTPException(status_code=410, detail="Файл библиотеки потерян на диске")
+
+    try:
+        document = open_document(record["filename"], path.read_bytes())
+    except SpmError as exc:
+        raise _fail(exc, status=422) from exc
+
+    documents.add(document)
+    summary = document.summary()
+    annotations = accounts.list_annotations(library_id, user)
+    return LibraryOpenResponse(
+        session_id=summary["session_id"],
+        filename=summary["filename"],
+        size_bytes=summary["size_bytes"],
+        channels=summary["channels"],
+        default_channel=summary["default_channel"],
+        labels=summary["labels"],
+        units=summary["units"],
+        rows=summary["rows"],
+        cols=summary["cols"],
+        min=summary["min"],
+        max=summary["max"],
+        errors=summary["errors"],
+        data=channel_payload(document.get(None)),
+        library_id=library_id,
+        annotations=annotations,
+        library=record,
+    )
+
+
+@router.post("/library/{library_id}/favorite")
+def favorite(library_id: int, user: dict = Depends(require_user)):
+    try:
+        value = accounts.toggle_favorite(library_id, user)
+    except AccountError as exc:
+        raise _fail(exc, status=404) from exc
+    return {"favorite": value}
+
+
+@router.patch("/library/{library_id}")
+def patch_library(library_id: int, payload: PublicIn, user: dict = Depends(require_user)):
+    try:
+        return accounts.set_public(library_id, user, payload.is_public)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.delete("/library/{library_id}")
+def delete_library(library_id: int, user: dict = Depends(require_user)):
+    try:
+        stored_name = accounts.delete_library(library_id, user)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+    (LIBRARY_DIR / stored_name).unlink(missing_ok=True)
+    return {"success": True}
+
+
+# -------------------------------- пометки --------------------------------
+
+
+@router.get("/library/{library_id}/annotations")
+def list_annotations(library_id: int, user: dict = Depends(require_user)):
+    try:
+        return accounts.list_annotations(library_id, user)
+    except AccountError as exc:
+        raise _fail(exc, status=404) from exc
+
+
+@router.post("/library/{library_id}/annotations")
+def add_annotation(library_id: int, payload: AnnotationIn, user: dict = Depends(require_user)):
+    try:
+        return accounts.add_annotation(
+            library_id,
+            user,
+            payload.col,
+            payload.row,
+            payload.title,
+            payload.body,
+            payload.channel,
+            payload.class_id,
+        )
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.delete("/annotations/{annotation_id}")
+def delete_annotation(annotation_id: int, user: dict = Depends(require_user)):
+    try:
+        accounts.delete_annotation(annotation_id, user)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+    return {"success": True}

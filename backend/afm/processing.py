@@ -215,6 +215,71 @@ def distance(array: np.ndarray, scale: float, a: dict, b: dict) -> dict:
     }
 
 
+def iso_parameters(
+    array: np.ndarray, mask: np.ndarray, scale_nm_per_pixel: float = 0.0
+) -> dict[str, float]:
+    """Параметры шероховатости по ISO 4287 / ISO 25178 для выделенной области.
+
+    Все величины считаются из уже имеющихся данных, поэтому стоят почти
+    ничего. Нули трактуются как «нет данных» (как в viewer3d.py) и не входят
+    ни в среднее, ни в размах.
+    """
+    values = array[mask]
+    values = values[np.isfinite(values) & (values != 0)]
+    if values.size < 10:
+        return {}
+
+    data = values.astype(np.float64)
+    z = data - float(np.mean(data))
+    ra = float(np.mean(np.abs(z)))
+    rq = float(np.sqrt(np.mean(z**2)))
+
+    rsk = float(np.mean(z**3) / rq**3) if rq > 0 else 0.0
+    rku = float(np.mean(z**4) / rq**4) if rq > 0 else 0.0
+
+    rp = float(np.max(z))
+    rv = float(-np.min(z))
+    rt = rp + rv
+
+    # Rz по ISO 4287: среднее из пяти размахов вдоль пяти равных участков.
+    rows_present = np.flatnonzero(mask.any(axis=1))
+    ranges: list[float] = []
+    if rows_present.size >= 5:
+        for segment in np.array_split(rows_present, 5):
+            chunk_mask = mask[segment]
+            chunk = array[segment][chunk_mask]
+            chunk = chunk[np.isfinite(chunk) & (chunk != 0)]
+            if chunk.size:
+                ranges.append(float(np.max(chunk) - np.min(chunk)))
+    rz = float(np.mean(ranges)) if ranges else rt
+
+    sdr = 0.0
+    scale = float(scale_nm_per_pixel or 0.0)
+    if scale > 0 and mask.any():
+        source = np.where(mask, array.astype(np.float64), np.nan)
+        # Градиент по NaN даёт NaN на краях области — их просто не учитываем.
+        gy, gx = np.gradient(source)
+        ratio = np.sqrt(1.0 + (gx / scale) ** 2 + (gy / scale) ** 2)
+        valid = np.isfinite(ratio) & mask
+        if valid.any():
+            sdr = float((np.mean(ratio[valid]) - 1.0) * 100.0)
+
+    return {
+        "Ra": ra,
+        "Rq": rq,
+        "Rz": rz,
+        "Rt": rt,
+        "Rp": rp,
+        "Rv": rv,
+        "Rsk": rsk,
+        "Rku": rku,
+        "Sa": ra,
+        "Sq": rq,
+        "Sz": rt,
+        "Sdr": sdr,
+    }
+
+
 def region_stats(array: np.ndarray, mask: np.ndarray) -> tuple[float, float, float, int]:
     """Ra/Rq/среднее по маске (нули считаются отсутствием данных)."""
     values = array[mask]

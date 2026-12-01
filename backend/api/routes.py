@@ -10,6 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from backend.afm.channels import channel_unit
 from backend.afm.processing import (
     distance,
+    iso_parameters,
     line_smooth,
     median_filter,
     plane_level,
@@ -203,6 +204,8 @@ async def roughness(request: RoughnessRequest):
         unit=channel_unit(channel.name) or "nm",
         pixels=pixels,
         region=region,
+        parameters=iso_parameters(array, mask, channel.scale),
+        scale_nm_per_pixel=float(channel.scale or 0),
     )
 
 
@@ -229,6 +232,12 @@ async def processing(request: ProcessingRequest):
             result = row_level(channel.array)
         elif action == "smooth":
             result = smooth_2d(line_smooth(channel.array))
+        elif action == "undo":
+            return ProcessingResponse(
+                action=action,
+                info={},
+                data=ChannelDataResponse(**channel_payload(document.undo_channel(channel.name))),
+            )
         elif action == "reset":
             result = document.reload_channel(channel.name).array
         else:  # pragma: no cover - Literal в схеме уже отсекает такое

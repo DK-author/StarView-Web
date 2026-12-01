@@ -9,6 +9,16 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = ROOT_DIR / "frontend"
 BACKEND_DIR = Path(__file__).resolve().parent
 
+# Данные пользователей лежат рядом с программой: папку можно скопировать
+# на флешку вместе с базой и библиотекой файлов.
+DATA_DIR = ROOT_DIR / "data"
+LIBRARY_DIR = DATA_DIR / "library"
+DB_PATH = DATA_DIR / "starview.db"
+
+# Версия показывается в интерфейсе и в отчёте: преподавателю важно знать,
+# что у всех студентов одинаковый алгоритм расчёта.
+APP_VERSION = "1.1-edu"
+
 # Каналы в порядке приоритета — как в viewer3d.py (AFMData.load_spm).
 CHANNEL_PRIORITY = (
     "Height",
@@ -29,6 +39,9 @@ HEADER_SCAN_LIMIT = 8 * 1024 * 1024
 
 # Предел размера загружаемого файла.
 MAX_UPLOAD_BYTES = int(os.getenv("AFM_MAX_UPLOAD_MB", "512")) * 1024 * 1024
+
+# Предел размера файла, сохраняемого в библиотеку аккаунта.
+MAX_LIBRARY_BYTES = int(os.getenv("AFM_MAX_LIBRARY_MB", "512")) * 1024 * 1024
 
 # Жёсткий таймаут чтения одного файла: pySPM может зависнуть на битом файле.
 READ_TIMEOUT_SECONDS = int(os.getenv("AFM_READ_TIMEOUT", "120"))

@@ -61,6 +61,9 @@ class AfmDocument:
     channels: dict[str, ChannelData]
     default_channel: str
     errors: list[str] = field(default_factory=list)
+    # История обработки канала: «Вернуть оригинал» перечитывает файл, а Ctrl+Z
+    # откатывает один шаг назад (плоскость, фильтр, выравнивание строк).
+    history: dict[str, list[np.ndarray]] = field(default_factory=dict)
 
     @property
     def channel_names(self) -> list[str]:
@@ -84,9 +87,23 @@ class AfmDocument:
                 f"Размер результата {matrix.shape} не совпадает с каналом "
                 f"{current.array.shape}"
             )
+        stack = self.history.setdefault(name, [])
+        stack.append(np.array(current.array, dtype=np.float32, copy=True))
+        del stack[:-12]
         updated = ChannelData(name=current.name, array=matrix, scale=current.scale)
         self.channels[name] = updated
         return updated
+
+    def undo_channel(self, name: str) -> ChannelData:
+        """Откатить последнее изменение канала."""
+        stack = self.history.get(name) or []
+        if not stack:
+            raise SpmError("Нет действий для отмены")
+        previous = stack.pop()
+        current = self.get(name)
+        restored = ChannelData(name=current.name, array=previous, scale=current.scale)
+        self.channels[name] = restored
+        return restored
 
     def reload_channel(self, name: str) -> ChannelData:
         """Перечитать канал из файла — «вернуть оригинал» после фильтров."""
@@ -253,6 +270,23 @@ def preview_document(
         }
     finally:
         temp_dir.cleanup()
+
+
+def document_thumb(document: AfmDocument, side: int = PREVIEW_THUMB_SIDE) -> dict:
+    """Миниатюра уже открытого документа — для карточки в библиотеке.
+
+    Отдельное чтение файла не нужно: каналы уже в памяти.
+    """
+    primary = document.get(None)
+    thumb = _block_mean(primary.array, side)
+    return {
+        "rows": int(thumb.shape[0]),
+        "cols": int(thumb.shape[1]),
+        "min": float(np.min(thumb)),
+        "max": float(np.max(thumb)),
+        "unit": channel_unit(primary.name),
+        "data_b64": encode_float32(thumb),
+    }
 
 
 def open_document(filename: str, raw: bytes) -> AfmDocument:

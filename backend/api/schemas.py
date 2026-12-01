@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from backend.config import APP_VERSION
+
 
 class ChannelDataResponse(BaseModel):
     rows: int
@@ -77,12 +79,15 @@ class RoughnessResponse(BaseModel):
     unit: str
     pixels: int
     region: dict[str, int]
+    # ISO 4287 / ISO 25178: Rz, Rt, Rp, Rv, Rsk, Rku, Sa, Sq, Sz, Sdr.
+    parameters: dict[str, float] = {}
+    scale_nm_per_pixel: float = 0.0
 
 
 class ProcessingRequest(BaseModel):
     session_id: str
     channel: str | None = None
-    action: Literal["plane", "median", "rowlevel", "smooth", "reset"]
+    action: Literal["plane", "median", "rowlevel", "smooth", "reset", "undo"]
     size: int = Field(default=3, ge=3, le=9)
 
 
@@ -136,4 +141,4 @@ class DistanceResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     status: str = "ok"
-    version: str = "1.0.0"
+    version: str = APP_VERSION

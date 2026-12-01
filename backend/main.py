@@ -6,13 +6,14 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
+from backend.api.account_routes import router as account_router
 from backend.api.routes import router
-from backend.config import CORS_ORIGINS, FRONTEND_DIR
+from backend.config import APP_VERSION, CORS_ORIGINS, FRONTEND_DIR
 
 app = FastAPI(
     title="StarView Studio Web",
     description="Веб-просмотрщик файлов атомно-силовой микроскопии (.spm)",
-    version="1.0.0",
+    version=APP_VERSION,
 )
 
 app.add_middleware(
@@ -24,6 +25,7 @@ app.add_middleware(
 )
 
 app.include_router(router)
+app.include_router(account_router)
 
 
 # Фронтенд отдаётся явными маршрутами. StaticFiles на "/" перехватывал бы
@@ -34,7 +36,10 @@ def _serve(name: str) -> FileResponse:
         raise HTTPException(status_code=404, detail=f"Не найден файл: {name}")
     # Без Cache-Control браузер кэширует файлы эвристически и после правок
     # показывает старую страницу. Локальный инструмент — всегда свежие файлы.
-    return FileResponse(path, headers={"Cache-Control": "no-store, max-age=0"})
+    return FileResponse(
+        path,
+        headers={"Cache-Control": "no-store, max-age=0", "X-StarView-Version": APP_VERSION},
+    )
 
 
 @app.get("/", include_in_schema=False)

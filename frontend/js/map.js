@@ -46,6 +46,11 @@ export class MapView {
     this.measure = null;
     this.measureResult = null;
 
+    // Масштаб 2D: 1 = вписать в панель, больше — увеличить и прокручивать.
+    this.zoom = 1;
+    this.annotations = [];
+    this.onAnnotate = null;
+
     this.onRoughness = null;
     this.onCut = null;
     this.onCutCleared = null;
@@ -78,8 +83,8 @@ export class MapView {
       width = height * aspect;
     }
 
-    this.canvas.style.width = `${Math.max(1, Math.floor(width))}px`;
-    this.canvas.style.height = `${Math.max(1, Math.floor(height))}px`;
+    this.canvas.style.width = `${Math.max(1, Math.floor(width * this.zoom))}px`;
+    this.canvas.style.height = `${Math.max(1, Math.floor(height * this.zoom))}px`;
     this.drawOverlay();
   }
 
@@ -100,6 +105,55 @@ export class MapView {
         this.drawOverlay();
       }
     });
+
+    const wheelTarget = this.wrap || this.canvas;
+    wheelTarget.addEventListener(
+      "wheel",
+      (event) => {
+        if (!this.values) return;
+        // Страница не прокручивается, поэтому колесо над картой — масштаб.
+        event.preventDefault();
+        this.zoomAt(event.clientX, event.clientY, event.deltaY < 0 ? 1.2 : 1 / 1.2);
+      },
+      { passive: false },
+    );
+    wheelTarget.addEventListener("scroll", () => this.drawOverlay());
+  }
+
+  /** Увеличить/уменьшить 2D вокруг курсора. */
+  zoomAt(clientX, clientY, factor) {
+    if (!this.wrap || !this.values) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const relX = (clientX - rect.left) / Math.max(1, rect.width);
+    const relY = (clientY - rect.top) / Math.max(1, rect.height);
+    const before = this.zoom;
+    this.zoom = Math.min(16, Math.max(1, this.zoom * factor));
+    if (this.zoom === before) return;
+    this.fit();
+    const after = this.canvas.getBoundingClientRect();
+    const wrapRect = this.wrap.getBoundingClientRect();
+    this.wrap.scrollLeft += after.left + relX * after.width - (wrapRect.left + this.wrap.clientWidth / 2);
+    this.wrap.scrollTop += after.top + relY * after.height - (wrapRect.top + this.wrap.clientHeight / 2);
+    this.drawOverlay();
+  }
+
+  setZoom(value) {
+    this.zoom = Math.min(16, Math.max(1, Number(value) || 1));
+    this.fit();
+    this.drawOverlay();
+  }
+
+  resetZoom() {
+    if (this.wrap) {
+      this.wrap.scrollLeft = 0;
+      this.wrap.scrollTop = 0;
+    }
+    this.setZoom(1);
+  }
+
+  setAnnotations(list) {
+    this.annotations = Array.isArray(list) ? list : [];
+    this.drawOverlay();
   }
 
   setData(values, rows, cols) {
@@ -111,6 +165,7 @@ export class MapView {
     this.canvas.width = Math.max(1, Math.round(cols * ratio));
     this.canvas.height = Math.max(1, Math.round(rows * ratio));
     this.ratio = ratio;
+    this.zoom = 1;
 
     if (this.emptyEl) this.emptyEl.classList.add("hidden");
     this.fit();
@@ -229,6 +284,30 @@ export class MapView {
     this._drawSelection(ctx, accent);
     this._drawMeasure(ctx, { accent, surface, text });
     this._drawScaleBar(ctx, { accent, surface, text });
+    this._drawAnnotations(ctx, { accent });
+  }
+
+  _drawAnnotations(ctx, { accent }) {
+    if (!this.annotations.length) return;
+    ctx.save();
+    ctx.font = '600 10px ui-monospace, "Cascadia Mono", monospace';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    this.annotations.forEach((mark, index) => {
+      if (!Number.isFinite(mark.col) || !Number.isFinite(mark.row)) return;
+      const point = this._toCss(mark.col, mark.row);
+      ctx.fillStyle = hexToRgba(accent, 0.2);
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0d1117";
+      ctx.fillText(String(index + 1), point.x, point.y + 0.5);
+    });
+    ctx.restore();
   }
 
   _drawHiddenHalves(ctx, accent, danger, warn) {
@@ -470,6 +549,14 @@ export class MapView {
 
     if (!this.mode) return;
     event.preventDefault();
+
+    if (this.mode === "annotate") {
+      const point = this._toGrid(event);
+      this.mode = null;
+      if (this.onAnnotate) this.onAnnotate(point);
+      this.drawOverlay();
+      return;
+    }
 
     if (this.mode === "cut") {
       const point = this._toGrid(event);

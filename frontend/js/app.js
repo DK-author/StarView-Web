@@ -23,6 +23,7 @@ import { MapView } from "./map.js";
 import { Gallery } from "./gallery.js";
 import { ProfilePanel, formatLength, formatValue } from "./profile.js";
 import { applyStatic, setLang, t } from "./i18n.js";
+import { Account } from "./account.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -141,6 +142,37 @@ const el = {
   toast: $("toast"),
 };
 
+Object.assign(el, {
+  btnAccount: $("btn-account"),
+  accountAvatar: $("account-avatar"),
+  accountName: $("account-name"),
+  accountDialog: $("account-dialog"),
+  cabinetTabs: $("cabinet-tabs"),
+  cabinetBody: $("cabinet-body"),
+  accountClose: $("account-close"),
+  saveLibraryBtn: $("save-library-btn"),
+  inspectorTabs: $("inspector-tabs"),
+  inspectorBody: $("inspector-body"),
+  annotateBtn: $("annotate-btn"),
+  paramsTable: $("params-table"),
+  paramsBody: $("params-body"),
+  paramsEmpty: $("params-empty"),
+  paramsRun: $("params-run"),
+  metricParams: $("metric-params"),
+  metricParamsValue: $("metric-params-value"),
+  viewResetProps: $("view-reset-props"),
+  btnZoomReset: $("btn-zoom-reset"),
+  infoVersion: $("info-version"),
+  appVersion: $("app-version"),
+  annotationDialog: $("annotation-dialog"),
+  annotationPoint: $("annotation-point"),
+  annotationTitle: $("annotation-title"),
+  annotationBody: $("annotation-body"),
+  annotationSave: $("annotation-save"),
+  annotationCancel: $("annotation-cancel"),
+  procUndo: $("proc-undo"),
+});
+
 const DEFAULT_PREFS = {
   theme: "dark",
   lang: "ru",
@@ -202,12 +234,21 @@ const state = {
   selectShape: "rect",
   cutLine: null,
   status: { key: "status.readyHint", vars: null, kind: "idle" },
+  libraryId: null,
+  annotations: [],
+  libraryOwnerId: null,
+  lastParams: null,
+  paramsScope: null,
+  user: null,
 };
+
+const APP_VERSION = "1.1-edu";
 
 let surface = null;
 let map = null;
 let gallery = null;
 let profilePanel = null;
+let account = null;
 let toastTimer = null;
 
 /* ------------------------------ сообщения ------------------------------ */
@@ -399,6 +440,8 @@ function updateInfo() {
     ? `${formatValue(state.gmax - state.gmin)} ${state.unit}`.trim()
     : "—";
   el.metricSize.textContent = state.rows ? `${state.rows}×${state.cols}` : "—";
+  if (el.infoVersion) el.infoVersion.textContent = `StarView ${APP_VERSION}`;
+  if (el.appVersion) el.appVersion.textContent = `v${APP_VERSION}`;
   el.statusMeta.textContent = state.rows
     ? `${label} · ${state.rows}×${state.cols}${state.scale ? ` · ${state.scale.toFixed(2)} нм/px` : ""}`
     : "—";
@@ -407,6 +450,125 @@ function updateInfo() {
 function setRoughness(ra, rq, unit) {
   el.metricRa.textContent = Number.isFinite(ra) ? `${formatValue(ra)} ${unit}`.trim() : "—";
   el.metricRq.textContent = Number.isFinite(rq) ? `${formatValue(rq)} ${unit}`.trim() : "—";
+}
+
+/* --------------------------- параметры ISO --------------------------- */
+
+const PARAM_ORDER = ["Ra", "Rq", "Rz", "Rt", "Rp", "Rv", "Rsk", "Rku", "Sdr"];
+const PARAM_HINT = {
+  Ra: "params.hint.ra",
+  Rq: "params.hint.rq",
+  Rz: "params.hint.rz",
+  Rt: "params.hint.rt",
+  Rsk: "params.hint.rsk",
+  Rku: "params.hint.rku",
+  Sdr: "params.hint.sdr",
+};
+
+/** Таблица параметров в инспекторе, вкладка «Данные». */
+function renderParameters(params, scope = null) {
+  state.lastParams = params && Object.keys(params).length ? params : null;
+  state.paramsScope = scope;
+  if (!el.paramsBody) return;
+
+  el.paramsBody.replaceChildren();
+  const has = Boolean(state.lastParams);
+  el.paramsTable.hidden = !has;
+  el.paramsEmpty.hidden = has;
+  el.metricParamsValue.textContent = has
+    ? t(scope === "whole" ? "params.whole" : "params.selection")
+    : "ISO";
+  if (!has) return;
+
+  const unit = state.unit || "";
+  for (const key of PARAM_ORDER) {
+    const value = state.lastParams[key];
+    if (!Number.isFinite(value)) continue;
+    const row = document.createElement("tr");
+    const name = document.createElement("th");
+    name.textContent = key;
+    const hint = PARAM_HINT[key] ? t(PARAM_HINT[key]) : "";
+    name.title = hint;
+    const cell = document.createElement("td");
+    cell.textContent = `${formatValue(value)} ${key === "Sdr" ? "%" : unit}`.trim();
+    cell.title = hint;
+    row.append(name, cell);
+    el.paramsBody.append(row);
+  }
+}
+
+async function runWholeParameters() {
+  if (!state.sessionId || !state.rows) {
+    showToast(t("status.noFile"), "error");
+    return;
+  }
+  setBusy(true, "loading.rough");
+  try {
+    const result = await requestRoughness({
+      session_id: state.sessionId,
+      channel: state.geometryChannel,
+      x1: 0,
+      y1: 0,
+      x2: state.cols - 1,
+      y2: state.rows - 1,
+    });
+    renderParameters(result.parameters, "whole");
+    setInspectorTab("data");
+    setStatus("status.paramsDone", null, "ok");
+  } catch (error) {
+    showToast(error.message, "error");
+  } finally {
+    setBusy(false);
+  }
+}
+
+function setInspectorTab(name) {
+  const target = ["view", "tools", "data"].includes(name) ? name : "view";
+  el.inspectorTabs.querySelectorAll("button[data-itab]").forEach((button) => {
+    button.classList.toggle("active", button.dataset.itab === target);
+  });
+  el.inspectorBody.querySelectorAll(".inspector-pane").forEach((pane) => {
+    pane.hidden = pane.dataset.pane !== target;
+  });
+}
+
+/* ------------------------------ пометки ------------------------------ */
+
+function annotationFile() {
+  if (!state.libraryId) return null;
+  return {
+    libraryId: state.libraryId,
+    filename: state.filename,
+    channel: state.geometryChannel,
+    annotations: state.annotations,
+    ownerId: state.libraryOwnerId,
+  };
+}
+
+function updateAccountContext() {
+  if (!account) return;
+  const canAnnotate = Boolean(
+    account.user && account.user.role === "teacher" && state.libraryId,
+  );
+  el.annotateBtn.hidden = !canAnnotate;
+  el.saveLibraryBtn.hidden = !account.user || !state.sessionId;
+  account.setFile(annotationFile());
+}
+
+function startAnnotation() {
+  if (!account?.user || account.user.role !== "teacher") {
+    showToast(t("marks.teacherOnly"), "error");
+    return;
+  }
+  if (!state.libraryId) {
+    showToast(t("marks.openFile"), "error");
+    return;
+  }
+  state.mode = "annotate";
+  map.setMode("annotate");
+  syncToolButtons();
+  setHint("hint.annotate");
+  setStatus("status.annotateOn");
 }
 
 /* ------------------------------ отрисовка сцены ------------------------------ */
@@ -456,6 +618,7 @@ function presentSurface(payload, { keepCut = false } = {}) {
   el.colorScale.hidden = false;
   paletteRangeSync();
   setRoughness(NaN, NaN, "");
+  renderParameters(null);
   updateInfo();
 }
 
@@ -563,35 +726,7 @@ async function handleFile(file, options = {}) {
 
   try {
     const result = await uploadSpm(file);
-
-    state.sessionId = result.session_id;
-    state.filename = result.filename;
-    state.channels = result.channels;
-    state.labels = result.labels || {};
-    state.units = result.units || {};
-    state.geometryChannel = result.default_channel;
-    state.overlayChannel = null;
-
-    renderChannels();
-
-    const heights = decodeFloat32(result.data.data_b64, result.data.rows, result.data.cols);
-    presentSurface({
-      heights,
-      colorValues: heights,
-      rows: result.data.rows,
-      cols: result.data.cols,
-      gmin: result.data.min,
-      gmax: result.data.max,
-      cmin: result.data.min,
-      cmax: result.data.max,
-      unit: result.data.unit,
-      scale: result.data.scale_nm_per_pixel,
-    });
-
-    addFileToList(result, options.thumb);
-    renderFileList();
-    // Миниатюра для списка слева: либо из галереи папки, либо из 2D-карты.
-    updateFileThumb();
+    applyUpload(result, options);
     setStatus("status.opened", { name: result.filename }, "ok");
     showToast(t("status.opened", { name: result.filename }), "success");
   } catch (error) {
@@ -602,6 +737,45 @@ async function handleFile(file, options = {}) {
     setBusy(false);
     el.fileInput.value = "";
   }
+}
+
+/* --------------------------- показ открытого файла --------------------------- */
+
+/** Показать результат загрузки: и из локального файла, и из библиотеки. */
+function applyUpload(result, options = {}) {
+  state.sessionId = result.session_id;
+  state.filename = result.filename;
+  state.channels = result.channels;
+  state.labels = result.labels || {};
+  state.units = result.units || {};
+  state.geometryChannel = result.default_channel;
+  state.overlayChannel = null;
+  state.libraryId = result.library_id || null;
+  state.annotations = result.annotations || [];
+  state.libraryOwnerId = result.library ? result.library.owner_id : null;
+
+  renderChannels();
+
+  const heights = decodeFloat32(result.data.data_b64, result.data.rows, result.data.cols);
+  presentSurface({
+    heights,
+    colorValues: heights,
+    rows: result.data.rows,
+    cols: result.data.cols,
+    gmin: result.data.min,
+    gmax: result.data.max,
+    cmin: result.data.min,
+    cmax: result.data.max,
+    unit: result.data.unit,
+    scale: result.data.scale_nm_per_pixel,
+  });
+
+  addFileToList(result, options.thumb);
+  renderFileList();
+  // Миниатюра для списка слева: либо из галереи папки, либо из 2D-карты.
+  updateFileThumb();
+  map.setAnnotations(state.annotations);
+  updateAccountContext();
 }
 
 /* ------------------------------ список файлов ------------------------------ */
@@ -664,6 +838,11 @@ async function activateFile(id) {
   state.units = file.units || {};
   state.geometryChannel = file.channels.includes("Height") ? "Height" : file.channels[0];
   state.overlayChannel = null;
+  state.libraryId = null;
+  state.annotations = [];
+  state.libraryOwnerId = null;
+  map.setAnnotations([]);
+  updateAccountContext();
   renderChannels();
   renderFileList();
   await loadChannels();
@@ -675,6 +854,7 @@ const TOOL_BUTTONS = () => [
   ["cut", el.cutBtn],
   ["roughness", el.roughnessBtn],
   ["distance", el.distanceBtn],
+  ["annotate", el.annotateBtn],
 ];
 
 function syncToolButtons() {
@@ -714,6 +894,9 @@ function setMode(mode) {
   } else if (next === "distance") {
     setHint("hint.distance");
     setStatus("status.distanceOn");
+  } else if (next === "annotate") {
+    setHint("hint.annotate");
+    setStatus("status.annotateOn");
   } else {
     setHint("hint.toolsIdle");
     setStatus("status.modeOff");
@@ -790,6 +973,7 @@ async function calculateRoughness(selection) {
 
     const result = await requestRoughness(payload);
     setRoughness(result.Ra, result.Rq, result.unit);
+    renderParameters(result.parameters, "selection");
     setStatus(
       "status.roughResult",
       { ra: result.Ra.toFixed(3), rq: result.Rq.toFixed(3), unit: result.unit },
@@ -851,6 +1035,7 @@ const PROCESSING_LABELS = {
   rowlevel: "proc.rowlevel",
   smooth: "proc.smooth",
   reset: "proc.reset",
+  undo: "proc.undo",
 };
 
 async function applyProcessing(action) {
@@ -1018,6 +1203,8 @@ function applyLanguage(code) {
   updateInfo();
   if (state.files.length) gallery?.applyFilter();
   if (!el.commandPalette.hidden) renderCommands(el.commandInput.value);
+  renderParameters(state.lastParams, state.paramsScope);
+  if (account && account.user) account.render();
   el.gallerySearch.placeholder = t("gallery.search");
   el.commandInput.placeholder = t("command.placeholder");
 }
@@ -1088,7 +1275,6 @@ function applyLight() {
 function applyAxes(mode) {
   prefs.axes = ["off", "extent", "ticks"].includes(mode) ? mode : "extent";
   el.viewAxes.value = prefs.axes;
-  el.settingsAxes.value = prefs.axes;
   el.btnAxes.classList.toggle("active", prefs.axes !== "off");
   if (surface) surface.setAxesMode(prefs.axes);
   setStatus("status.axes", { modeKey: prefs.axes });
@@ -1097,14 +1283,12 @@ function applyAxes(mode) {
 function applyGrid(visible) {
   prefs.grid = Boolean(visible);
   el.viewGrid.checked = prefs.grid;
-  el.settingsGrid.checked = prefs.grid;
   if (surface) surface.setGridVisible(prefs.grid);
 }
 
 function applyDetail(value) {
   prefs.detail = Number(value) || 512;
   el.viewDetail.value = String(prefs.detail);
-  el.settingsDetail.value = String(prefs.detail);
   savePrefs();
   if (!surface || !state.heights) return;
   surface.setDetail(prefs.detail);
@@ -1173,6 +1357,12 @@ function commandItems() {
     { label: t("cmd.rowlevel"), run: () => applyProcessing("rowlevel") },
     { label: t("cmd.smooth"), run: () => applyProcessing("smooth") },
     { label: t("cmd.original"), run: () => applyProcessing("reset") },
+    { label: t("cmd.undo"), hint: "Ctrl Z", run: () => applyProcessing("undo") },
+    { label: t("cmd.params"), run: runWholeParameters },
+    { label: t("cmd.zoomReset"), hint: "0", run: () => map.resetZoom() },
+    { label: t("cmd.save"), run: () => account?.saveCurrent() },
+    { label: t("cmd.account"), run: () => account?.open("profile") },
+    { label: t("cmd.library"), run: () => account?.open("library") },
     { label: t("cmd.color"), run: openColorDialog },
     { label: t("cmd.settings"), run: () => { el.settingsDialog.hidden = false; } },
     { label: t("cmd.help"), hint: "?", run: () => { el.helpDialog.hidden = false; } },
@@ -1404,6 +1594,7 @@ function bindEvents() {
   el.procRowLevel.addEventListener("click", () => applyProcessing("rowlevel"));
   el.procSmooth.addEventListener("click", () => applyProcessing("smooth"));
   el.procReset.addEventListener("click", () => applyProcessing("reset"));
+  el.procUndo.addEventListener("click", () => applyProcessing("undo"));
 
   const lightInputs = [
     [el.lightAzimuth, "azimuth"],
@@ -1440,7 +1631,6 @@ function bindEvents() {
   });
 
   el.viewDetail.addEventListener("change", () => applyDetail(el.viewDetail.value));
-  el.settingsDetail.addEventListener("change", () => applyDetail(el.settingsDetail.value));
   el.viewZScale.addEventListener("input", () => applyZScale(el.viewZScale.value));
   el.viewAspect.addEventListener("input", () => applyAspect(el.viewAspect.value));
   el.viewAxes.addEventListener("change", () => {
@@ -1448,19 +1638,28 @@ function bindEvents() {
     applyAxes(el.viewAxes.value);
     savePrefs();
   });
-  el.settingsAxes.addEventListener("change", () => {
-    prefs.axes = el.settingsAxes.value;
-    applyAxes(el.settingsAxes.value);
-    savePrefs();
-  });
   el.viewGrid.addEventListener("change", () => {
     applyGrid(el.viewGrid.checked);
     savePrefs();
   });
-  el.settingsGrid.addEventListener("change", () => {
-    applyGrid(el.settingsGrid.checked);
-    savePrefs();
+
+  el.viewResetProps.addEventListener("click", () => {
+    applyZScale(1);
+    applyAspect(1);
+    setStatus("status.viewReset");
   });
+  el.btnZoomReset.addEventListener("click", () => map.resetZoom());
+  el.paramsRun.addEventListener("click", runWholeParameters);
+  el.metricParams.addEventListener("click", () => {
+    setInspectorTab("data");
+    if (!state.lastParams && state.sessionId) runWholeParameters();
+  });
+
+  el.inspectorTabs.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-itab]");
+    if (button) setInspectorTab(button.dataset.itab);
+  });
+  el.annotateBtn.addEventListener("click", () => startAnnotation());
 
   el.btnColor.addEventListener("click", openColorDialog);
   for (const input of [el.colorMin, el.colorMax, el.colorContrast, el.colorOffset]) {
@@ -1544,6 +1743,12 @@ function bindEvents() {
       return;
     }
 
+    if ((event.ctrlKey || event.metaKey) && key === "z") {
+      event.preventDefault();
+      applyProcessing("undo");
+      return;
+    }
+
     // Одиночные буквы не должны перехватывать системные сочетания
     // (Ctrl+Shift+R = перезагрузка страницы, а не «сбросить вид»).
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -1552,6 +1757,8 @@ function bindEvents() {
       el.colorDialog.hidden = true;
       el.settingsDialog.hidden = true;
       el.helpDialog.hidden = true;
+      account?.close();
+      account?.closeAnnotationDialog();
       closeCommands();
       if (gallery) gallery.close();
       if (surface && surface.isFlying) surface.setFly(false);
@@ -1566,6 +1773,12 @@ function bindEvents() {
     if (key === "m") setMode("roughness");
     if (key === "d") setMode("distance");
     if (key === "f") toggleFly();
+    if (key === "1") setView("3d");
+    if (key === "2") setView("2d");
+    if (key === "3") setView("split");
+    if (key === "0") map.resetZoom();
+    if (key === "+" || key === "=") map.setZoom(map.zoom * 1.25);
+    if (key === "-") map.setZoom(map.zoom / 1.25);
   });
 
   window.addEventListener("resize", () => {
@@ -1723,6 +1936,12 @@ async function boot() {
     el.stage.classList.remove("has-profile");
   };
   map.onDistance = measureDistance;
+  map.onAnnotate = (point) => {
+    state.mode = null;
+    syncToolButtons();
+    setHint("hint.toolsIdle");
+    account?.openAnnotationDialog(point);
+  };
   map.onTogglePart = onTogglePart;
   map.onReset = () => {
     resetCut();
@@ -1752,6 +1971,57 @@ async function boot() {
     getColorFn: () => (value, lo, hi) => sampleColor(palette(state.cmap), value, lo, hi),
   });
 
+  account = new Account({
+    elements: {
+      button: el.btnAccount,
+      avatar: el.accountAvatar,
+      name: el.accountName,
+      dialog: el.accountDialog,
+      tabs: el.cabinetTabs,
+      body: el.cabinetBody,
+      close: el.accountClose,
+      saveLibrary: el.saveLibraryBtn,
+      annotationDialog: el.annotationDialog,
+      annotationPoint: el.annotationPoint,
+      annotationTitle: el.annotationTitle,
+      annotationBody: el.annotationBody,
+    },
+    callbacks: {
+      toast: showToast,
+      cmap: () => state.cmap,
+      getFile: () => ({ sessionId: state.sessionId, filename: state.filename }),
+      onAuthChange: (user) => {
+        state.user = user;
+        updateAccountContext();
+      },
+      onOpenLibrary: async (item) => {
+        try {
+          const result = await account.api(`/api/library/${item.id}/open`);
+          applyUpload(result);
+          account.close();
+          setStatus("status.opened", { name: result.filename }, "ok");
+          showToast(t("status.opened", { name: result.filename }), "success");
+        } catch (error) {
+          showToast(error.message, "error");
+        }
+      },
+      onRequestAnnotate: () => startAnnotation(),
+      onStartAnnotate: () => startAnnotation(),
+      onAnnotationAdded: (mark) => {
+        state.annotations = [...state.annotations, mark];
+        map.setAnnotations(state.annotations);
+        account.setFile(annotationFile());
+        account.render();
+      },
+      onAnnotationRemoved: (id) => {
+        state.annotations = state.annotations.filter((mark) => mark.id !== id);
+        map.setAnnotations(state.annotations);
+        account.setFile(annotationFile());
+        account.render();
+      },
+    },
+  });
+
   applyPrefs();
   applyStatic();
   renderPalettes();
@@ -1763,6 +2033,11 @@ async function boot() {
   bindResizers();
   bindDrop();
   setHint("hint.toolsIdle");
+  setInspectorTab("view");
+
+  await account.init();
+  state.user = account.user;
+  updateAccountContext();
 
   const base = await apiBase();
   try {
