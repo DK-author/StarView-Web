@@ -26,6 +26,9 @@ const RU = {
   "empty.hint": "или откройте один файл либо целую папку с превью",
   "empty.open": "Открыть файл",
   "empty.folder": "Папка",
+  "empty.step1": "Откройте .spm или папку",
+  "empty.step2": "Выберите канал и палитру",
+  "empty.step3": "Настройте рельеф и свет",
   "drop.release": "Отпустите, чтобы открыть",
 
   "metric.ra": "Ra",
@@ -253,6 +256,9 @@ const BE = {
   "empty.hint": "або адкрыйце адзін файл ці цэлую папку з прэв'ю",
   "empty.open": "Адкрыць файл",
   "empty.folder": "Папка",
+  "empty.step1": "Откройте .spm или папку",
+  "empty.step2": "Выберите канал и палитру",
+  "empty.step3": "Настройте рельеф и свет",
   "drop.release": "Адпусціце, каб адкрыць",
 
   "metric.ra": "Ra",
@@ -480,6 +486,12 @@ const EN = {
   "empty.hint": "or open a single file or a whole folder with previews",
   "empty.open": "Open file",
   "empty.folder": "Folder",
+  "empty.step1": "Open a .spm or folder",
+  "empty.step2": "Pick a channel and palette",
+  "empty.step3": "Tune relief and light",
+  "empty.step1": "Open a .spm or folder",
+  "empty.step2": "Pick a channel and palette",
+  "empty.step3": "Tune relief and light",
   "drop.release": "Release to open",
 
   "metric.ra": "Ra",

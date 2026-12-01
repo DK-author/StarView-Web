@@ -252,6 +252,37 @@ textarea { resize: vertical; min-height: 72px; font-family: var(--font); }
   box-shadow: var(--shadow-soft);
 }
 .empty-card strong { font-family: var(--font); }
+.empty-steps {
+  list-style: none;
+  margin: 10px 0 4px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  width: 100%;
+  max-width: 320px;
+}
+.empty-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.empty-step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+}
 
 .file-list li, .channel-list li { border-radius: var(--r-sm); }
 .file-list li.selected, .channel-list li.active {
