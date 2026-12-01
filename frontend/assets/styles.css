@@ -222,9 +222,9 @@ body.light-theme .btn.toggle.active { border-color: var(--accent); }
 
 .layout {
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr) 306px;
-  gap: 10px;
-  padding: 10px;
+  grid-template-columns: 52px 224px 6px minmax(0, 1fr) 6px 300px;
+  gap: 8px;
+  padding: 8px;
   min-height: 0;
 }
 
@@ -1108,7 +1108,7 @@ input[type="range"]::-moz-range-thumb {
 /* ------------------------------- адаптив ------------------------------- */
 
 @media (max-width: 1180px) {
-  .layout { grid-template-columns: 200px minmax(0, 1fr) 270px; }
+  .layout { grid-template-columns: 44px 188px 6px minmax(0, 1fr) 6px 250px; }
   .palette-grid { grid-template-columns: repeat(3, 1fr); }
 }
 
@@ -1146,13 +1146,14 @@ input[type="range"]::-moz-range-thumb {
  * ===================================================================== */
 
 :root {
-  --sidebar-w: 232px;
-  --inspector-w: 306px;
+  --toolrail-w: 52px;
+  --sidebar-w: 224px;
+  --inspector-w: 300px;
   --split: 55%;
 }
 
 .layout {
-  grid-template-columns: var(--sidebar-w) 6px minmax(0, 1fr) 6px var(--inspector-w);
+  grid-template-columns: var(--toolrail-w) var(--sidebar-w) 6px minmax(0, 1fr) 6px var(--inspector-w);
   gap: 8px;
 }
 

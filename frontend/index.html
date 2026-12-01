@@ -48,6 +48,24 @@
   </header>
 
   <main class="layout" id="layout">
+    <aside class="tool-rail" id="tool-rail" aria-label="Инструменты">
+      <button class="rail-btn" id="cut-btn" data-i18n-title="tool.cut" title="Разрез">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20 20 4" stroke-dasharray="4 3"></path></svg>
+      </button>
+      <button class="rail-btn" id="roughness-btn" data-i18n-title="tool.roughness" title="Ra / Rq">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 15c2.5 0 2.5-6 5-6s2.5 6 5 6 2.5-6 5-6 2.5 6 3 4"></path></svg>
+      </button>
+      <button class="rail-btn" id="distance-btn" data-i18n-title="tool.distance" title="Расстояние">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 18 20 6"></path><path d="M4 18v-3M4 18h3M20 6V9M20 6h-3"></path></svg>
+      </button>
+      <button class="rail-btn" id="annotate-btn" hidden data-i18n-title="tool.annotate" title="Пометка">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20 20 4M14 4h6v6"></path><circle cx="6.5" cy="17.5" r="2.5"></circle></svg>
+      </button>
+      <div class="rail-sep"></div>
+      <button class="rail-btn" id="btn-reset-cut" data-i18n-title="tool.resetCut" title="Сбросить разрез">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 12a7 7 0 1 1 2.2 5"></path><path d="M5 5v5h5"></path></svg>
+      </button>
+    </aside>
     <aside class="panel sidebar" id="sidebar">
       <div class="panel-head">
         <span data-i18n="panel.files">Файлы</span>
@@ -75,21 +93,6 @@
     <div class="resizer" data-resize="sidebar" role="separator" aria-orientation="vertical" tabindex="0"></div>
 
     <section class="stage" id="stage" data-view="split">
-      <div class="stage-views">
-        <div class="pane pane-3d">
-          <div id="canvas-container"></div>
-          <canvas id="axes-canvas" aria-hidden="true"></canvas>
-        </div>
-        <div class="vresizer" id="split-resizer" role="separator" aria-orientation="horizontal" tabindex="0"></div>
-        <div class="pane pane-2d">
-          <div class="map-wrap" id="map-wrap">
-            <canvas id="map-canvas" aria-label="2D-карта канала" tabindex="0"></canvas>
-            <canvas id="map-overlay" aria-hidden="true"></canvas>
-          </div>
-          <div class="map-empty" id="map-empty" data-i18n="map.empty">Нет данных</div>
-        </div>
-      </div>
-
       <div class="stage-bar">
         <div class="segmented" id="view-switch">
           <button data-view="3d" data-i18n-title="view.3d">3D</button>
@@ -128,6 +131,20 @@
             </svg>
           </button>
         </span>
+      </div>
+      <div class="stage-views">
+        <div class="pane pane-3d">
+          <div id="canvas-container"></div>
+          <canvas id="axes-canvas" aria-hidden="true"></canvas>
+        </div>
+        <div class="vresizer" id="split-resizer" role="separator" aria-orientation="horizontal" tabindex="0"></div>
+        <div class="pane pane-2d">
+          <div class="map-wrap" id="map-wrap">
+            <canvas id="map-canvas" aria-label="2D-карта канала" tabindex="0"></canvas>
+            <canvas id="map-overlay" aria-hidden="true"></canvas>
+          </div>
+          <div class="map-empty" id="map-empty" data-i18n="map.empty">Нет данных</div>
+        </div>
       </div>
 
       <div class="empty-state" id="empty-state">
@@ -275,45 +292,7 @@
         <div class="inspector-pane" data-pane="tools" hidden>
           <section class="card">
             <h3 class="card-title" data-i18n="card.tools">Инструменты</h3>
-            <div class="btn-row">
-              <button class="btn toggle" id="cut-btn" data-i18n-title="tool.cut">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-                  <path d="M4 20 20 4" stroke-dasharray="4 3"></path>
-                </svg>
-                <span data-i18n="tool.cut">Разрез</span>
-              </button>
-              <button class="btn toggle" id="roughness-btn" data-i18n-title="tool.roughness">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-                  <path d="M3 15c2.5 0 2.5-6 5-6s2.5 6 5 6 2.5-6 5-6 2.5 6 3 4"></path>
-                </svg>
-                <span data-i18n="tool.roughness">Ra / Rq</span>
-              </button>
-            </div>
-            <div class="btn-row">
-              <button class="btn toggle" id="distance-btn" data-i18n-title="tool.distance">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-                  <path d="M4 18 20 6"></path>
-                  <path d="M4 18v-3M4 18h3M20 6V9M20 6h-3"></path>
-                </svg>
-                <span data-i18n="tool.distance">Расстояние</span>
-              </button>
-              <button class="btn toggle" id="annotate-btn" hidden data-i18n-title="tool.annotate">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-                  <path d="M4 20 20 4M14 4h6v6"></path>
-                  <circle cx="6.5" cy="17.5" r="2.5"></circle>
-                </svg>
-                <span data-i18n="tool.annotate">Пометка</span>
-              </button>
-            </div>
-            <div class="btn-row">
-              <button class="btn toggle" id="btn-reset-cut" data-i18n-title="tool.resetCut">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-                  <path d="M5 12a7 7 0 1 1 2.2 5"></path>
-                  <path d="M5 5v5h5"></path>
-                </svg>
-                <span data-i18n="tool.resetCut">Сбросить разрез</span>
-              </button>
-            </div>
+            <p class="hint" data-i18n="hint.toolsMoved">Инструменты перенесены на левую панель. Здесь — настройки выделения и обработка.</p>
             <div class="segmented small" id="select-mode">
               <button data-select="rect" class="active" data-i18n="tool.shape.rect">Прямоугольник</button>
               <button data-select="lasso" data-i18n="tool.shape.lasso">Обводка</button>

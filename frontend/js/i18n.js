@@ -89,6 +89,7 @@ const RU = {
   "field.heights": "Высоты",
 
   "hint.toolsIdle": "Выберите инструмент и работайте на 2D-карте.",
+  "hint.toolsMoved": "Инструменты перенесены на левую панель. Здесь — настройки выделения и обработка.",
   "hint.cutA": "Точка A → точка B на 2D-карте",
   "hint.cutPickB": "Точка A выбрана → кликните для точки B",
   "hint.cutToggle": "Клик по стороне линии скрывает/показывает эту половину",
@@ -319,6 +320,7 @@ const BE = {
   "field.heights": "Вышыні",
 
   "hint.toolsIdle": "Выберыце інструмент і працуйце на 2D-карце.",
+  "hint.toolsMoved": "Інструменты перанесены на левую панэль. Тут — налады вылучэння і апрацоўка.",
   "hint.cutA": "Кропка A → кропка B на 2D-карце",
   "hint.cutPickB": "Кропка A выбрана → націсніце для кропкі B",
   "hint.cutToggle": "Клік па баку лініі хавае/паказвае гэтую палову",
@@ -552,6 +554,7 @@ const EN = {
   "field.heights": "Heights",
 
   "hint.toolsIdle": "Pick a tool and work on the 2D map.",
+  "hint.toolsMoved": "Tools moved to the left rail. Selection settings and processing are here.",
   "hint.cutA": "Point A → point B on the 2D map",
   "hint.cutPickB": "Point A set → click for point B",
   "hint.cutToggle": "Click a side of the line to hide or show that half",

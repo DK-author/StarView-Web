@@ -192,7 +192,7 @@ textarea { resize: vertical; min-height: 72px; font-family: var(--font); }
 
 .stage-bar {
   background: var(--surface);
-  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   backdrop-filter: none;
 }
 .segmented {
@@ -598,4 +598,62 @@ textarea { resize: vertical; min-height: 72px; font-family: var(--font); }
 
 @media (max-width: 820px) {
   .auth-wrap { grid-template-columns: 1fr; }
+}
+
+/* ---------------- Photoshop-style tool rail ---------------- */
+
+.tool-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  overflow: auto;
+}
+.tool-rail .rail-btn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: var(--r);
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.tool-rail .rail-btn:hover { background: var(--surface-2); color: var(--text); }
+.tool-rail .rail-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.tool-rail .rail-btn svg { width: 18px; height: 18px; }
+.tool-rail .rail-sep {
+  width: 28px;
+  height: 1px;
+  background: var(--line);
+  margin: 4px 0;
+}
+.tool-rail .rail-label {
+  font-size: 9px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-top: 2px;
+}
+
+/* docked panel feel */
+.panel {
+  border-radius: var(--r);
+}
+.panel-head {
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+}
+.inspector-tabs button.active {
+  background: var(--surface-3);
 }
