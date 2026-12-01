@@ -31,6 +31,26 @@ class UploadResponse(BaseModel):
     data: ChannelDataResponse
 
 
+class PreviewResponse(BaseModel):
+    """Краткая карточка файла для галереи папки."""
+
+    filename: str
+    size_bytes: int
+    channel: str
+    label: str
+    unit: str = ""
+    rows: int
+    cols: int
+    min: float
+    max: float
+    scale_nm_per_pixel: float = 0.0
+    thumb_rows: int
+    thumb_cols: int
+    thumb_min: float
+    thumb_max: float
+    thumb_b64: str
+
+
 class RoughnessRequest(BaseModel):
     session_id: str
     channel: str | None = None

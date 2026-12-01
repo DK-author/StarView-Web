@@ -32,7 +32,9 @@ def _serve(name: str) -> FileResponse:
     path = FRONTEND_DIR / name
     if not path.is_file():
         raise HTTPException(status_code=404, detail=f"Не найден файл: {name}")
-    return FileResponse(path)
+    # Без Cache-Control браузер кэширует файлы эвристически и после правок
+    # показывает старую страницу. Локальный инструмент — всегда свежие файлы.
+    return FileResponse(path, headers={"Cache-Control": "no-store, max-age=0"})
 
 
 @app.get("/", include_in_schema=False)

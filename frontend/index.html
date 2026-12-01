@@ -4,157 +4,294 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>StarView Studio — веб-просмотрщик АСМ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/styles.css">
 </head>
-<body>
-  <header class="app-header">
+<body class="dark-theme">
+  <input id="file-input" type="file" accept=".spm" hidden>
+  <input id="folder-input" type="file" webkitdirectory directory multiple hidden>
+
+  <header class="topbar">
     <div class="brand">
-      <span class="brand-mark">S</span>
-      <span class="brand-name">StarView Studio</span>
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18">
+          <defs>
+            <linearGradient id="brand-gradient" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#5ee9c6"></stop>
+              <stop offset="1" stop-color="#a78bfa"></stop>
+            </linearGradient>
+          </defs>
+          <path d="M12 2.5 21.5 12 12 21.5 2.5 12z" fill="url(#brand-gradient)"></path>
+        </svg>
+      </span>
+      <span class="brand-name">StarView<span class="brand-suffix">Studio</span></span>
     </div>
-    <nav class="tabs" id="tabs">
-      <button class="tab active" data-tab="file">Файл</button>
-      <button class="tab" data-tab="view">Вид</button>
-      <button class="tab" data-tab="tools">Инструменты</button>
-      <button class="tab" data-tab="settings">Настройки</button>
-    </nav>
+
+    <div class="crumb" id="crumb">
+      <span class="crumb-file">нет файла</span>
+    </div>
+
+    <div class="topbar-actions">
+      <button class="btn ghost" id="browse-btn" title="Просмотр папки с файлами">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.25 1.6.7L11.5 7H18a3 3 0 0 1 3 3v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+        </svg>
+        Папка
+      </button>
+      <button class="btn primary" id="btn-open">Открыть .spm</button>
+      <button class="btn icon" id="btn-command" title="Команды · Ctrl K" aria-label="Команды">⌘K</button>
+      <button class="btn icon" id="btn-settings" title="Настройки" aria-label="Настройки">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <circle cx="12" cy="12" r="3.2"></circle>
+          <path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7"></path>
+        </svg>
+      </button>
+    </div>
   </header>
 
-  <div class="tab-panels">
-    <div class="tab-panel" data-panel="file">
-      <input id="file-input" type="file" accept=".spm" hidden>
-      <button class="button primary" id="btn-open">Открыть</button>
-      <button class="button" id="btn-exit">Выход</button>
-    </div>
-    <div class="tab-panel hidden" data-panel="view">
-      <button class="button" id="btn-reset-view">Сброс вида</button>
-      <button class="button" id="btn-screenshot">Скриншот</button>
-    </div>
-    <div class="tab-panel hidden" data-panel="tools">
-      <button class="button toggle" id="cut-btn">Разрез</button>
-      <button class="button" id="btn-reset-cut">Сброс разреза</button>
-      <button class="button toggle" id="roughness-btn">Шероховатость</button>
-    </div>
-    <div class="tab-panel hidden" data-panel="settings">
-      <button class="button" id="btn-color">Настройка цвета</button>
-      <button class="button" id="btn-settings">Настройки</button>
-    </div>
-  </div>
-
-  <div class="toolbar">
-    <label class="toolbar-field"><span id="lbl-geometry">Рельеф:</span>
-      <select id="geometry-channel" disabled><option>—</option></select>
-    </label>
-    <label class="toolbar-field"><span id="lbl-overlay">Наложение:</span>
-      <select id="overlay-channel" disabled><option value="">(Рельеф)</option></select>
-    </label>
-    <label class="toolbar-field"><span id="lbl-cmap">Палитра:</span>
-      <select id="cmap-select">
-        <option value="copper">copper</option>
-        <option value="gray">gray</option>
-        <option value="terrain">terrain</option>
-        <option value="viridis">viridis</option>
-        <option value="plasma">plasma</option>
-        <option value="inferno">inferno</option>
-        <option value="magma">magma</option>
-        <option value="cividis">cividis</option>
-        <option value="rainbow">rainbow</option>
-        <option value="coolwarm">coolwarm</option>
-        <option value="seismic">seismic</option>
-      </select>
-    </label>
-    <span class="toolbar-spacer"></span>
-    <span class="toolbar-file" id="active-file"></span>
-  </div>
-
-  <main class="workspace">
-    <aside class="dock files-dock">
-      <div class="dock-title" id="files-dock-title">Файлы</div>
-      <div class="files-body">
-        <button class="button full" id="browse-btn">Открыть файл .spm</button>
-        <ul class="file-list" id="file-list">
-          <li class="empty-files">Файлы не загружены</li>
-        </ul>
+  <main class="layout">
+    <aside class="panel sidebar">
+      <div class="panel-head">
+        <span>Файлы</span>
+        <button class="btn icon tiny" id="btn-folder" title="Открыть папку" aria-label="Открыть папку">+</button>
       </div>
+      <ul class="file-list" id="file-list">
+        <li class="empty-files">Файлы не загружены</li>
+      </ul>
+
+      <div class="panel-head sub">
+        <span>Каналы</span>
+      </div>
+      <ul class="channel-list" id="channel-list">
+        <li class="channel-empty">Откройте файл</li>
+      </ul>
+
+      <div class="panel-head sub">
+        <span>Палитра</span>
+        <span class="panel-note" id="cmap-name">copper</span>
+      </div>
+      <div class="palette-grid" id="palette-grid"></div>
+      <button class="btn ghost wide" id="btn-color">Диапазон и контраст</button>
     </aside>
 
-    <section class="view-area">
-      <div id="canvas-container">
-        <div class="empty-state" id="empty-state">
-          <div class="empty-icon">◇</div>
-          <strong>Файл не выбран</strong>
-          <span>Нажмите «Открыть», чтобы построить 3D-рельеф</span>
+    <section class="stage" id="stage" data-view="split">
+      <div class="stage-views">
+        <div class="pane pane-3d">
+          <div id="canvas-container"></div>
+        </div>
+        <div class="pane pane-2d">
+          <canvas id="map-canvas" aria-label="2D-карта канала" tabindex="0"></canvas>
+          <div class="map-empty" id="map-empty">Нет данных</div>
         </div>
       </div>
+
+      <div class="stage-bar">
+        <div class="segmented" id="view-switch">
+          <button data-view="3d">3D</button>
+          <button data-view="2d">2D</button>
+          <button data-view="split" class="active">Split</button>
+        </div>
+        <span class="stage-tools">
+          <button class="btn icon" id="btn-reset-view" title="Сбросить вид (R)" aria-label="Сбросить вид">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+              <path d="M3 12a9 9 0 1 0 2.9-6.6"></path>
+              <path d="M3 4.5V10h5.5"></path>
+            </svg>
+          </button>
+          <button class="btn icon" id="btn-screenshot" title="Скриншот 3D" aria-label="Скриншот 3D">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+              <rect x="3" y="6.5" width="18" height="13" rx="2.5"></rect>
+              <circle cx="12" cy="13" r="3.4"></circle>
+              <path d="M8.5 6.5 9.8 4h4.4l1.3 2.5"></path>
+            </svg>
+          </button>
+        </span>
+      </div>
+
+      <div class="empty-state" id="empty-state">
+        <div class="empty-card">
+          <span class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+              <path d="M12 3 21 12l-9 9-9-9z" stroke-dasharray="3 3"></path>
+            </svg>
+          </span>
+          <strong>Перетащите файл .spm</strong>
+          <span>или откройте один файл либо целую папку с превью</span>
+          <div class="empty-actions">
+            <button class="btn primary" id="empty-open">Открыть файл</button>
+            <button class="btn ghost" id="empty-folder">Папка</button>
+          </div>
+        </div>
+      </div>
+
       <div class="color-scale" id="color-scale" hidden>
         <span id="scale-max">—</span>
         <div id="scale-gradient"></div>
         <span id="scale-min">—</span>
       </div>
+
+      <div class="metrics" id="metrics">
+        <div class="metric">
+          <span class="metric-label">Ra</span>
+          <span class="metric-value" id="metric-ra">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Rq</span>
+          <span class="metric-value" id="metric-rq">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">ΔZ</span>
+          <span class="metric-value" id="metric-dz">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Размер</span>
+          <span class="metric-value" id="metric-size">—</span>
+        </div>
+      </div>
     </section>
 
-    <aside class="dock map-dock">
-      <div class="dock-title" id="map-dock-title">2D вид</div>
-      <div class="map-body">
-        <canvas id="map-canvas" aria-label="2D-карта канала"></canvas>
-        <div class="map-empty" id="map-empty">Нет данных</div>
+    <aside class="panel inspector">
+      <div class="panel-head">
+        <span>Инспектор</span>
+        <span class="panel-note" id="inspector-note">—</span>
       </div>
-      <div class="map-info">
-        <div class="map-row"><span id="lbl-file">Файл</span><strong id="info-file">—</strong></div>
-        <div class="map-row"><span id="lbl-size">Размер</span><strong id="info-size">—</strong></div>
-        <div class="map-row"><span id="lbl-channel">Канал</span><strong id="info-channel">—</strong></div>
-        <div class="map-row"><span id="lbl-heights">Высоты</span><strong id="info-range">—</strong></div>
-        <div class="map-hint" id="mode-hint">Выберите инструмент на вкладке «Инструменты».</div>
+
+      <div class="inspector-body">
+        <section class="card">
+          <h3 class="card-title">Слои</h3>
+          <label class="field">
+            <span id="lbl-geometry">Рельеф</span>
+            <select id="geometry-channel" disabled><option>—</option></select>
+          </label>
+          <label class="field">
+            <span id="lbl-overlay">Наложение</span>
+            <select id="overlay-channel" disabled><option value="">(Рельеф)</option></select>
+          </label>
+        </section>
+
+        <section class="card">
+          <h3 class="card-title">Инструменты</h3>
+          <div class="btn-row">
+            <button class="btn toggle" id="cut-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <path d="M4 20 20 4" stroke-dasharray="4 3"></path>
+              </svg>
+              Разрез
+            </button>
+            <button class="btn toggle" id="roughness-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <path d="M3 15c2.5 0 2.5-6 5-6s2.5 6 5 6 2.5-6 5-6 2.5 6 3 4"></path>
+              </svg>
+              Ra / Rq
+            </button>
+          </div>
+          <button class="btn ghost wide" id="btn-reset-cut">Сбросить разрез</button>
+          <p class="hint" id="mode-hint">Выберите инструмент и работайте на 2D-карте.</p>
+        </section>
+
+        <section class="card">
+          <h3 class="card-title">Файл</h3>
+          <dl class="kv">
+            <div><dt id="lbl-file">Файл</dt><dd id="info-file">—</dd></div>
+            <div><dt id="lbl-size">Размер</dt><dd id="info-size">—</dd></div>
+            <div><dt id="lbl-channel">Канал</dt><dd id="info-channel">—</dd></div>
+            <div><dt id="lbl-heights">Высоты</dt><dd id="info-range">—</dd></div>
+          </dl>
+        </section>
       </div>
     </aside>
   </main>
 
   <footer class="statusbar">
-    <span class="status-dot"></span>
+    <span class="status-dot" id="status-dot"></span>
     <span id="status">Готов к работе</span>
+    <span class="statusbar-spacer"></span>
+    <span class="status-meta" id="status-meta">—</span>
   </footer>
 
-  <div class="modal" id="color-dialog" hidden>
-    <div class="modal-box">
-      <div class="modal-title" id="color-title">Настройка цвета</div>
+  <div class="dialog" id="gallery-dialog" hidden>
+    <div class="dialog-box gallery-box">
+      <header class="dialog-head">
+        <div class="dialog-head-text">
+          <h2 class="dialog-title" id="gallery-title">Папка</h2>
+          <p class="dialog-sub" id="gallery-count">Файлы .spm не найдены</p>
+        </div>
+        <div class="dialog-head-actions">
+          <label class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+              <circle cx="11" cy="11" r="6"></circle>
+              <path d="M20 20l-4.2-4.2"></path>
+            </svg>
+            <input id="gallery-search" type="search" placeholder="Поиск по имени" autocomplete="off">
+          </label>
+          <button class="btn ghost" id="gallery-pick">Другая папка</button>
+          <button class="btn icon" id="gallery-close" aria-label="Закрыть">×</button>
+        </div>
+      </header>
+
+      <div class="gallery-grid" id="gallery-grid"></div>
+      <div class="gallery-empty" id="gallery-empty">Выберите папку — превью появятся здесь</div>
+
+      <footer class="dialog-foot">
+        <span id="gallery-progress">—</span>
+        <span class="hint">Клик по карточке открывает файл в 3D</span>
+      </footer>
+    </div>
+  </div>
+
+  <div class="palette" id="command-palette" hidden>
+    <div class="palette-box">
+      <input id="command-input" class="palette-input" placeholder="Команда или палитра…" autocomplete="off">
+      <ul class="palette-list" id="command-list"></ul>
+      <div class="palette-foot"><span>↑ ↓ — выбор</span><span>Enter — выполнить</span><span>Esc — закрыть</span></div>
+    </div>
+  </div>
+
+  <div class="dialog" id="color-dialog" hidden>
+    <div class="dialog-box">
+      <div class="dialog-title" id="color-title">Настройка цвета</div>
       <canvas id="histogram" width="380" height="110"></canvas>
       <label class="slider-row">Минимум <input type="range" id="color-min" min="0" max="1000" value="0"></label>
       <label class="slider-row">Максимум <input type="range" id="color-max" min="0" max="1000" value="1000"></label>
       <label class="slider-row">Контраст <input type="range" id="color-contrast" min="-100" max="100" value="0"></label>
       <label class="slider-row">Смещение <input type="range" id="color-offset" min="-100" max="100" value="0"></label>
-      <div class="modal-actions">
-        <button class="button" id="color-auto">Авто</button>
-        <button class="button" id="color-reset">Сбросить</button>
-        <button class="button primary" id="color-close">Закрыть</button>
+      <div class="dialog-actions">
+        <button class="btn" id="color-auto">Авто</button>
+        <button class="btn" id="color-reset">Сбросить</button>
+        <button class="btn primary" id="color-close">Закрыть</button>
       </div>
     </div>
   </div>
 
-  <div class="modal" id="settings-dialog" hidden>
-    <div class="modal-box">
-      <div class="modal-title" id="settings-title">Настройки</div>
-      <label class="setting-row"><span id="lbl-language">Язык</span>
+  <div class="dialog" id="settings-dialog" hidden>
+    <div class="dialog-box">
+      <div class="dialog-title" id="settings-title">Настройки</div>
+      <label class="field row">
+        <span id="lbl-language">Язык</span>
         <select id="language-select">
           <option value="ru">Русский</option>
           <option value="be">Беларуская</option>
           <option value="en">English</option>
         </select>
       </label>
-      <label class="setting-row"><span id="lbl-theme">Тема</span>
+      <label class="field row">
+        <span id="lbl-theme">Тема</span>
         <select id="theme-select">
-          <option value="light">Светлая</option>
           <option value="dark">Тёмная</option>
+          <option value="light">Светлая</option>
         </select>
       </label>
-      <div class="modal-actions">
-        <button class="button primary" id="settings-close">Закрыть</button>
+      <div class="dialog-actions">
+        <button class="btn primary" id="settings-close">Закрыть</button>
       </div>
     </div>
   </div>
 
   <div class="overlay" id="loading-overlay" hidden>
     <div class="spinner" aria-hidden="true"></div>
-    <div class="overlay-text">Загрузка...</div>
+    <div class="overlay-text">Загрузка…</div>
     <div class="overlay-hint">Чтение каналов на сервере</div>
   </div>
 

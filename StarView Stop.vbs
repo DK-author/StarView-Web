@@ -1,4 +1,4 @@
-' StarView Studio: остановка сервера, запущенного через StarView.vbs.
+' StarView Studio: остановка сервера, запущенного через «StarView Start.vbs».
 Option Explicit
 
 Dim shell, fso, root, script, extra, command
@@ -7,6 +7,13 @@ Set fso = CreateObject("Scripting.FileSystemObject")
 
 root = fso.GetParentFolderName(WScript.ScriptFullName)
 script = fso.BuildPath(root, "tools\StarView.ps1")
+
+If Not fso.FileExists(script) Then
+  MsgBox "Не найден скрипт остановки:" & vbCrLf & script & vbCrLf & vbCrLf & _
+    "Запускайте этот файл из папки проекта (или ярлык на него, а не копию).", _
+    48, "StarView Studio"
+  WScript.Quit 1
+End If
 
 ' Необязательный аргумент (-Quiet) прокидывается в PowerShell — нужен для проверок.
 extra = ""

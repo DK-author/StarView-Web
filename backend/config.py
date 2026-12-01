@@ -42,3 +42,6 @@ TEMP_PREFIX = "afm-upload-"
 # каналы файла (1024×1024 × 8 каналов ≈ 32 МБ), поэтому без лимита сервер
 # быстро съедает память при многократных загрузках из браузера.
 MAX_SESSIONS = int(os.getenv("AFM_MAX_SESSIONS", "8"))
+
+# Сторона миниатюры для сетки превью папки (квадрат N×N после усреднения).
+PREVIEW_THUMB_SIDE = int(os.getenv("AFM_PREVIEW_THUMB_SIDE", "128"))

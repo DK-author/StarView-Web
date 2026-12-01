@@ -9,6 +9,16 @@ Set fso = CreateObject("Scripting.FileSystemObject")
 root = fso.GetParentFolderName(WScript.ScriptFullName)
 script = fso.BuildPath(root, "tools\StarView.ps1")
 
+' Копия этого файла на рабочем столе не найдёт tools\StarView.ps1 — говорим об этом,
+' а не выходим молча.
+If Not fso.FileExists(script) Then
+  MsgBox "Не найден скрипт запуска:" & vbCrLf & script & vbCrLf & vbCrLf & _
+    "Запускайте этот файл из папки проекта. На рабочий стол лучше положить ярлык " & _
+    "(правый клик → «Отправить» → «Рабочий стол (создать ярлык)»), а не копию файла.", _
+    48, "StarView Studio"
+  WScript.Quit 1
+End If
+
 ' Необязательный аргумент (-NoBrowser) прокидывается в PowerShell — нужен для проверок.
 extra = ""
 If WScript.Arguments.Count > 0 Then

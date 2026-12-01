@@ -15,13 +15,19 @@ const THREE = window.THREE;
 export class SurfaceView {
   constructor(container) {
     this.container = container;
+    // Фон сцены рисует CSS (градиент + зерно), поэтому canvas прозрачный.
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x10171b);
+    this.scene.background = null;
 
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1e6);
     this.camera.position.set(0, 160, 220);
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      preserveDrawingBuffer: true,
+      alpha: true,
+    });
+    this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.localClippingEnabled = true;
     container.appendChild(this.renderer.domElement);
@@ -44,7 +50,7 @@ export class SurfaceView {
     fill.position.set(160, 130, -160);
     this.scene.add(fill);
 
-    this.grid = new THREE.GridHelper(400, 20, 0x35525c, 0x1d2c33);
+    this.grid = new THREE.GridHelper(400, 20, 0x33505c, 0x1a2630);
     this.grid.position.y = -0.02;
     this.scene.add(this.grid);
 
@@ -441,7 +447,12 @@ export class SurfaceView {
 
   screenshot() {
     if (!this.mesh) return null;
+    // Сцена прозрачная: для снимка подкладываем тёмный фон.
+    const previous = this.scene.background;
+    this.scene.background = new THREE.Color(0x0a0e13);
     this.renderer.render(this.scene, this.camera);
-    return this.renderer.domElement.toDataURL("image/png");
+    const dataUrl = this.renderer.domElement.toDataURL("image/png");
+    this.scene.background = previous;
+    return dataUrl;
   }
 }

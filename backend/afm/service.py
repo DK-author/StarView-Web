@@ -18,9 +18,16 @@ from backend.afm.reader import (
     SpmError,
     load_all_channels,
     pick_default,
+    read_channel,
     validate_header,
 )
-from backend.config import CHANNEL_PRIORITY, DEFAULT_CHANNEL, MAX_SESSIONS, TEMP_PREFIX
+from backend.config import (
+    CHANNEL_PRIORITY,
+    DEFAULT_CHANNEL,
+    MAX_SESSIONS,
+    PREVIEW_THUMB_SIDE,
+    TEMP_PREFIX,
+)
 
 
 def encode_float32(array: np.ndarray) -> str:
@@ -158,6 +165,70 @@ class DocumentStore:
             document = self._items.pop(session_id, None)
         if document is not None:
             document.dispose()
+
+
+def _block_mean(array: np.ndarray, side: int) -> np.ndarray:
+    """Уменьшить матрицу усреднением блоков (без «битых» пикселей на краю)."""
+    rows, cols = array.shape
+    step_r = max(1, int(np.ceil(rows / side)))
+    step_c = max(1, int(np.ceil(cols / side)))
+    rows_even = max(step_r, (rows // step_r) * step_r)
+    cols_even = max(step_c, (cols // step_c) * step_c)
+    trimmed = np.asarray(array[:rows_even, :cols_even], dtype=np.float32)
+    blocks = trimmed.reshape(rows_even // step_r, step_r, cols_even // step_c, step_c)
+    return np.ascontiguousarray(blocks.mean(axis=(1, 3), dtype=np.float32))
+
+
+def preview_document(
+    filename: str, raw: bytes, side: int = PREVIEW_THUMB_SIDE
+) -> dict:
+    """Короткое чтение файла для галереи папки: один канал и миниатюра.
+
+    Полный разбор (все каналы + сессия) для сетки превью слишком дорог:
+    на папку из десятков файлов это десятки секунд и мегабайты памяти.
+    """
+    safe_name = Path(filename or "scan.spm").name
+    if not safe_name.lower().endswith(".spm"):
+        raise SpmError("Ожидается файл с расширением .spm")
+
+    temp_dir = tempfile.TemporaryDirectory(prefix=TEMP_PREFIX)
+    try:
+        path = Path(temp_dir.name) / safe_name
+        path.write_bytes(raw)
+        validate_header(path)
+
+        errors: list[str] = []
+        channel: ChannelData | None = None
+        for name in CHANNEL_PRIORITY:
+            try:
+                channel = read_channel(path, name)
+                break
+            except SpmError as exc:
+                errors.append(str(exc))
+
+        if channel is None:
+            raise SpmError(errors[0] if errors else "Ни один канал не прочитан")
+
+        thumb = _block_mean(channel.array, side)
+        return {
+            "filename": safe_name,
+            "size_bytes": len(raw),
+            "channel": channel.name,
+            "label": channel_label(channel.name),
+            "unit": channel_unit(channel.name),
+            "rows": int(channel.array.shape[0]),
+            "cols": int(channel.array.shape[1]),
+            "min": float(np.min(channel.array)),
+            "max": float(np.max(channel.array)),
+            "scale_nm_per_pixel": float(channel.scale),
+            "thumb_rows": int(thumb.shape[0]),
+            "thumb_cols": int(thumb.shape[1]),
+            "thumb_min": float(np.min(thumb)),
+            "thumb_max": float(np.max(thumb)),
+            "thumb_b64": encode_float32(thumb),
+        }
+    finally:
+        temp_dir.cleanup()
 
 
 def open_document(filename: str, raw: bytes) -> AfmDocument:

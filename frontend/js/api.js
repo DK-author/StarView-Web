@@ -96,6 +96,13 @@ export async function uploadSpm(file) {
   return request("/api/upload", { method: "POST", body: form });
 }
 
+/** Миниатюра 2D-канала для галереи папки (без создания сессии). */
+export async function previewSpm(file) {
+  const form = new FormData();
+  form.append("file", file);
+  return request("/api/preview", { method: "POST", body: form });
+}
+
 export async function fetchChannel(sessionId, channel) {
   return request(`/api/files/${encodeURIComponent(sessionId)}/channel/${encodeURIComponent(channel)}`);
 }

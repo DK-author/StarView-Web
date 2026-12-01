@@ -5,13 +5,20 @@ from __future__ import annotations
 import numpy as np
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from backend.afm.channels import channel_unit
 from backend.afm.reader import SpmError
-from backend.afm.service import DocumentStore, channel_payload, open_document
+from backend.afm.service import (
+    DocumentStore,
+    channel_payload,
+    open_document,
+    preview_document,
+)
 from backend.api.schemas import (
     ChannelDataResponse,
     HealthResponse,
+    PreviewResponse,
     RoughnessRequest,
     RoughnessResponse,
     UploadResponse,
@@ -72,6 +79,36 @@ async def upload(file: UploadFile = File(...)):
         errors=summary["errors"],
         data=ChannelDataResponse(**channel_payload(primary)),
     )
+
+
+@router.post("/preview", response_model=PreviewResponse)
+async def preview(file: UploadFile = File(...)):
+    """Миниатюра 2D-канала для сетки превью папки.
+
+    Разбор идёт в пуле потоков: иначе папка из десятков файлов блокировала бы
+    event loop и остальные запросы сервера ждали бы очереди.
+    """
+    filename = file.filename or ""
+    if not filename.lower().endswith(".spm"):
+        raise HTTPException(status_code=400, detail="Ожидается файл с расширением .spm")
+
+    raw = await file.read()
+    await file.close()
+
+    if not raw:
+        raise HTTPException(status_code=400, detail="Загруженный файл пуст")
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Файл больше допустимых {MAX_UPLOAD_BYTES // (1024 * 1024)} МБ",
+        )
+
+    try:
+        summary = await run_in_threadpool(preview_document, filename, raw)
+    except SpmError as exc:
+        raise _http_error(exc, status=422) from exc
+
+    return PreviewResponse(**summary)
 
 
 @router.get("/files", response_model=list[dict])
