@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import shutil
 import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
 from backend.accounts import store as accounts
@@ -27,7 +30,7 @@ class RegisterIn(BaseModel):
     email: str = Field(min_length=3, max_length=160)
     name: str = Field(min_length=2, max_length=60)
     password: str = Field(min_length=6, max_length=200)
-    role: Literal["student", "teacher"] = "student"
+    role: Literal["student", "assistant", "teacher", "observer", "admin"] = "student"
 
 
 class LoginIn(BaseModel):
@@ -37,12 +40,39 @@ class LoginIn(BaseModel):
 
 class ProfileIn(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=60)
-    role: Literal["student", "teacher"] | None = None
+    role: Literal["student", "assistant", "teacher", "observer", "admin"] | None = None
+    bio: str | None = Field(default=None, max_length=500)
+    group_name: str | None = Field(default=None, max_length=80)
+    avatar_color: str | None = Field(default=None, max_length=20)
+    locale: Literal["ru", "be", "en"] | None = None
+    status: Literal["active", "disabled"] | None = None
 
 
 class ClassIn(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     subject: str = Field(default="", max_length=80)
+    description: str = Field(default="", max_length=2000)
+    semester: str = Field(default="", max_length=80)
+    group_name: str = Field(default="", max_length=80)
+    color: str = Field(default="", max_length=20)
+    starts_at: str = Field(default="", max_length=40)
+    ends_at: str = Field(default="", max_length=40)
+    allow_student_files: bool = False
+    default_deadline_days: int = Field(default=7, ge=1, le=60)
+
+
+class ClassUpdateIn(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=80)
+    subject: str | None = Field(default=None, max_length=80)
+    description: str | None = Field(default=None, max_length=2000)
+    semester: str | None = Field(default=None, max_length=80)
+    group_name: str | None = Field(default=None, max_length=80)
+    status: Literal["active", "archived"] | None = None
+    color: str | None = Field(default=None, max_length=20)
+    starts_at: str | None = Field(default=None, max_length=40)
+    ends_at: str | None = Field(default=None, max_length=40)
+    allow_student_files: bool | None = None
+    default_deadline_days: int | None = Field(default=None, ge=1, le=60)
 
 
 class JoinIn(BaseModel):
@@ -68,12 +98,80 @@ class AnnotationIn(BaseModel):
     body: str = Field(default="", max_length=2000)
     channel: str = Field(default="", max_length=80)
     class_id: int | None = None
+    status: Literal["open", "resolved"] | None = None
+    priority: Literal["low", "normal", "high"] | None = None
 
 
 class LibraryOpenResponse(UploadResponse):
     library_id: int
     annotations: list[dict] = []
     library: dict | None = None
+
+
+class StaffIn(BaseModel):
+    user_id: int
+    role: Literal["co_teacher", "assistant", "observer"] = "co_teacher"
+
+
+class GroupIn(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+
+
+class GroupMemberIn(BaseModel):
+    user_id: int
+
+
+class AssignmentIn(BaseModel):
+    title: str = Field(min_length=2, max_length=200)
+    description: str = Field(default="", max_length=4000)
+    instructions: str = Field(default="", max_length=8000)
+    kind: Literal["report", "measurement", "annotation", "file", "quiz"] = "report"
+    deadline: str = Field(default="", max_length=40)
+    max_points: int = Field(default=100, ge=1, le=1000)
+    rubric: list[dict] = Field(default_factory=list)
+    target: Literal["all", "group", "selected"] = "all"
+    target_group_id: int | None = None
+    target_user_ids: list[int] = Field(default_factory=list)
+    materials: list[int] = Field(default_factory=list)
+    status: Literal["draft", "published", "closed"] | None = None
+
+
+class AssignmentUpdateIn(BaseModel):
+    title: str | None = Field(default=None, min_length=2, max_length=200)
+    description: str | None = Field(default=None, max_length=4000)
+    instructions: str | None = Field(default=None, max_length=8000)
+    kind: Literal["report", "measurement", "annotation", "file", "quiz"] | None = None
+    deadline: str | None = Field(default=None, max_length=40)
+    max_points: int | None = Field(default=None, ge=1, le=1000)
+    rubric: list[dict] | None = None
+    target: Literal["all", "group", "selected"] | None = None
+    target_group_id: int | None = None
+    target_user_ids: list[int] | None = None
+    materials: list[int] | None = None
+    status: Literal["draft", "published", "closed"] | None = None
+
+
+class SubmissionIn(BaseModel):
+    content: dict = Field(default_factory=dict)
+    file_library_id: int | None = None
+    as_draft: bool = False
+
+
+class GradeIn(BaseModel):
+    grade: float | None = None
+    feedback: str = Field(default="", max_length=4000)
+    status: Literal["graded", "returned"] = "graded"
+
+
+class CommentIn(BaseModel):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class AnnouncementIn(BaseModel):
+    title: str = Field(min_length=2, max_length=200)
+    body: str = Field(default="", max_length=8000)
+    pinned: bool = False
+    target: Literal["all", "students", "staff"] = "all"
 
 
 # ----------------------------- зависимости -----------------------------
@@ -135,9 +233,14 @@ def logout(authorization: str | None = Header(default=None)):
 def me(user: dict | None = Depends(current_user)):
     if user is None:
         return {"user": None, "classes": [], "counts": {"library": 0, "favorites": 0}}
+    try:
+        accounts.touch_last_seen(user["id"])
+    except Exception:
+        pass
     classes = accounts.list_classes(user)
     library = accounts.list_library(user, "mine")
     favorites = accounts.list_library(user, "favorites")
+    notifications = accounts.list_notifications(user, unread_only=True, limit=5)
     return {
         "user": user,
         "classes": classes,
@@ -145,6 +248,7 @@ def me(user: dict | None = Depends(current_user)):
             "library": len(library),
             "favorites": len(favorites),
             "classes": len(classes),
+            "notifications": len(notifications),
         },
     }
 
@@ -152,9 +256,38 @@ def me(user: dict | None = Depends(current_user)):
 @router.patch("/auth/me")
 def patch_me(payload: ProfileIn, user: dict = Depends(require_user)):
     try:
-        return accounts.update_profile(user["id"], payload.name, payload.role)
+        return accounts.update_profile(
+            user["id"],
+            name=payload.name,
+            role=payload.role,
+            bio=payload.bio,
+            group_name=payload.group_name,
+            avatar_color=payload.avatar_color,
+            locale=payload.locale,
+            status=payload.status,
+        )
     except AccountError as exc:
         raise _fail(exc) from exc
+
+
+# -------------------------------- уведомления --------------------------------
+
+
+@router.get("/notifications")
+def list_notifications(unread: bool = False, user: dict = Depends(require_user)):
+    return accounts.list_notifications(user, unread_only=unread)
+
+
+@router.post("/notifications/{notification_id}/read")
+def read_notification(notification_id: int, user: dict = Depends(require_user)):
+    accounts.mark_notification_read(notification_id, user)
+    return {"success": True}
+
+
+@router.post("/notifications/read-all")
+def read_all_notifications(user: dict = Depends(require_user)):
+    accounts.mark_all_notifications_read(user)
+    return {"success": True}
 
 
 # -------------------------------- классы --------------------------------
@@ -168,7 +301,19 @@ def list_classes(user: dict = Depends(require_user)):
 @router.post("/classes")
 def create_class(payload: ClassIn, user: dict = Depends(require_user)):
     try:
-        return accounts.create_class(user, payload.name, payload.subject)
+        return accounts.create_class(
+            user,
+            payload.name,
+            payload.subject,
+            payload.description,
+            payload.semester,
+            payload.group_name,
+            payload.color,
+            payload.starts_at,
+            payload.ends_at,
+            payload.allow_student_files,
+            payload.default_deadline_days,
+        )
     except AccountError as exc:
         raise _fail(exc) from exc
 
@@ -189,6 +334,47 @@ def class_detail(class_id: int, user: dict = Depends(require_user)):
         raise _fail(exc, status=404) from exc
 
 
+@router.patch("/classes/{class_id}")
+def update_class(class_id: int, payload: ClassUpdateIn, user: dict = Depends(require_user)):
+    try:
+        fields = payload.model_dump(exclude_none=True)
+        return accounts.update_class(class_id, user, **fields)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.post("/classes/{class_id}/archive")
+def archive_class(class_id: int, user: dict = Depends(require_user)):
+    try:
+        return accounts.archive_class(class_id, user, True)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.post("/classes/{class_id}/unarchive")
+def unarchive_class(class_id: int, user: dict = Depends(require_user)):
+    try:
+        return accounts.archive_class(class_id, user, False)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.post("/classes/{class_id}/regenerate-code")
+def regenerate_code(class_id: int, user: dict = Depends(require_user)):
+    try:
+        return accounts.regenerate_code(class_id, user)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.post("/classes/{class_id}/invite-expiry")
+def set_invite_expiry(class_id: int, expires_at: str = "", user: dict = Depends(require_user)):
+    try:
+        return accounts.set_invite_expiry(class_id, user, expires_at)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
 @router.delete("/classes/{class_id}")
 def delete_class(class_id: int, user: dict = Depends(require_user)):
     try:
@@ -196,6 +382,62 @@ def delete_class(class_id: int, user: dict = Depends(require_user)):
     except AccountError as exc:
         raise _fail(exc) from exc
     return {"success": True}
+
+
+# staff
+@router.post("/classes/{class_id}/staff")
+def add_staff(class_id: int, payload: StaffIn, user: dict = Depends(require_user)):
+    try:
+        accounts.add_staff(class_id, user, payload.user_id, payload.role)
+        return accounts.class_detail(class_id, user)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.delete("/classes/{class_id}/staff/{member_id}")
+def remove_staff(class_id: int, member_id: int, user: dict = Depends(require_user)):
+    try:
+        accounts.remove_staff(class_id, user, member_id)
+        return accounts.class_detail(class_id, user)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+# groups
+@router.post("/classes/{class_id}/groups")
+def create_group(class_id: int, payload: GroupIn, user: dict = Depends(require_user)):
+    try:
+        result = accounts.create_group(class_id, user, payload.name)
+        return result
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.delete("/classes/{class_id}/groups/{group_id}")
+def delete_group(class_id: int, group_id: int, user: dict = Depends(require_user)):
+    try:
+        accounts.delete_group(class_id, group_id, user)
+        return {"success": True}
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.post("/classes/{class_id}/groups/{group_id}/members")
+def add_group_member(class_id: int, group_id: int, payload: GroupMemberIn, user: dict = Depends(require_user)):
+    try:
+        accounts.add_group_member(group_id, payload.user_id, user)
+        return {"success": True}
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.delete("/classes/{class_id}/groups/{group_id}/members/{user_id}")
+def remove_group_member(class_id: int, group_id: int, user_id: int, user: dict = Depends(require_user)):
+    try:
+        accounts.remove_group_member(group_id, user_id, user)
+        return {"success": True}
+    except AccountError as exc:
+        raise _fail(exc) from exc
 
 
 @router.post("/classes/{class_id}/files")
@@ -225,6 +467,166 @@ def remove_member(class_id: int, member_id: int, user: dict = Depends(require_us
         raise _fail(exc) from exc
 
 
+# ------------------------------ задания ------------------------------
+
+
+@router.get("/classes/{class_id}/assignments")
+def list_assignments(class_id: int, user: dict = Depends(require_user)):
+    try:
+        return accounts.list_assignments(class_id, user)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.post("/classes/{class_id}/assignments")
+def create_assignment(class_id: int, payload: AssignmentIn, user: dict = Depends(require_user)):
+    try:
+        fields = payload.model_dump()
+        return accounts.create_assignment(class_id, user, **fields)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.get("/assignments/{assignment_id}")
+def get_assignment(assignment_id: int, user: dict = Depends(require_user)):
+    try:
+        return accounts.get_assignment(assignment_id, user)
+    except AccountError as exc:
+        raise _fail(exc, status=404) from exc
+
+
+@router.patch("/assignments/{assignment_id}")
+def update_assignment(assignment_id: int, payload: AssignmentUpdateIn, user: dict = Depends(require_user)):
+    try:
+        fields = payload.model_dump(exclude_none=True)
+        return accounts.update_assignment(assignment_id, user, **fields)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.delete("/assignments/{assignment_id}")
+def delete_assignment(assignment_id: int, user: dict = Depends(require_user)):
+    try:
+        accounts.delete_assignment(assignment_id, user)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+    return {"success": True}
+
+
+@router.post("/assignments/{assignment_id}/submit")
+def submit_assignment(assignment_id: int, payload: SubmissionIn, user: dict = Depends(require_user)):
+    try:
+        return accounts.submit_assignment(
+            assignment_id,
+            user,
+            content=payload.content,
+            file_library_id=payload.file_library_id,
+            as_draft=payload.as_draft,
+        )
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.get("/submissions/{submission_id}")
+def get_submission(submission_id: int, user: dict = Depends(require_user)):
+    try:
+        return accounts.get_submission(submission_id, user)
+    except AccountError as exc:
+        raise _fail(exc, status=404) from exc
+
+
+@router.post("/submissions/{submission_id}/grade")
+def grade_submission(submission_id: int, payload: GradeIn, user: dict = Depends(require_user)):
+    try:
+        return accounts.grade_submission(submission_id, user, payload.grade, payload.feedback, payload.status)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.post("/submissions/{submission_id}/comments")
+def add_comment(submission_id: int, payload: CommentIn, user: dict = Depends(require_user)):
+    try:
+        return accounts.add_submission_comment(submission_id, user, payload.body)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+# ------------------------------ объявления ------------------------------
+
+
+@router.get("/classes/{class_id}/announcements")
+def list_announcements(class_id: int, user: dict = Depends(require_user)):
+    try:
+        return accounts.list_announcements(class_id, user)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.post("/classes/{class_id}/announcements")
+def create_announcement(class_id: int, payload: AnnouncementIn, user: dict = Depends(require_user)):
+    try:
+        return accounts.create_announcement(class_id, user, payload.title, payload.body, payload.pinned, payload.target)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.delete("/announcements/{announcement_id}")
+def delete_announcement(announcement_id: int, user: dict = Depends(require_user)):
+    try:
+        accounts.delete_announcement(announcement_id, user)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+    return {"success": True}
+
+
+@router.post("/announcements/{announcement_id}/read")
+def read_announcement(announcement_id: int, user: dict = Depends(require_user)):
+    try:
+        accounts.mark_announcement_read(announcement_id, user)
+    except Exception:
+        pass
+    return {"success": True}
+
+
+# ------------------------------ прогресс ------------------------------
+
+
+@router.get("/progress/me")
+def my_progress(class_id: int | None = None, user: dict = Depends(require_user)):
+    try:
+        return accounts.student_progress(user, class_id)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.get("/classes/{class_id}/progress")
+def class_progress(class_id: int, user: dict = Depends(require_user)):
+    try:
+        return accounts.class_progress(class_id, user)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.get("/classes/{class_id}/export.csv")
+def export_csv(class_id: int, user: dict = Depends(require_user)):
+    try:
+        csv_text = accounts.export_class_csv(class_id, user)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+    return PlainTextResponse(csv_text, media_type="text/csv; charset=utf-8")
+
+
+# ------------------------------ аудит ------------------------------
+
+
+@router.get("/audit")
+def list_audit(target_type: str = "", target_id: int | None = None, limit: int = 100, user: dict = Depends(require_user)):
+    try:
+        return accounts.list_audit(user, target_type, target_id, limit)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
 # ------------------------------ библиотека ------------------------------
 
 
@@ -246,11 +648,6 @@ def save_session(
     payload: LibrarySaveIn | None = None,
     user: dict = Depends(require_user),
 ):
-    """Сохранить уже открытый файл в личную библиотеку.
-
-    Файл не перезагружается из браузера повторно: документ уже лежит во
-    временном каталоге сервера, оттуда он и копируется в постоянное хранилище.
-    """
     try:
         document = documents.get(session_id)
     except SpmError as exc:
@@ -267,7 +664,7 @@ def save_session(
     primary = document.get(None)
     try:
         thumb = document_thumb(document)
-    except Exception:  # миниатюра не критична для сохранения
+    except Exception:
         thumb = None
 
     try:
@@ -308,6 +705,10 @@ def open_library(library_id: int, user: dict = Depends(require_user)):
     documents.add(document)
     summary = document.summary()
     annotations = accounts.list_annotations(library_id, user)
+    try:
+        accounts.touch_last_seen(user["id"])
+    except Exception:
+        pass
     return LibraryOpenResponse(
         session_id=summary["session_id"],
         filename=summary["filename"],
@@ -379,6 +780,38 @@ def add_annotation(library_id: int, payload: AnnotationIn, user: dict = Depends(
             payload.channel,
             payload.class_id,
         )
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.patch("/annotations/{annotation_id}")
+def patch_annotation(annotation_id: int, payload: AnnotationIn, user: dict = Depends(require_user)):
+    # обновление статуса/приоритета
+    try:
+        with accounts.db() as connection:
+            row = connection.execute("SELECT * FROM annotations WHERE id = ?", (annotation_id,)).fetchone()
+            if row is None:
+                raise AccountError("Пометка не найдена")
+            fields = []
+            values = []
+            if payload.status is not None:
+                fields.append("status = ?")
+                values.append(payload.status)
+            if payload.priority is not None:
+                fields.append("priority = ?")
+                values.append(payload.priority)
+            if payload.title:
+                fields.append("title = ?")
+                values.append(payload.title[:160])
+            if payload.body is not None:
+                fields.append("body = ?")
+                values.append(payload.body[:2000])
+            if fields:
+                fields.append("updated_at = ?")
+                values.append(accounts._now())
+                values.append(annotation_id)
+                connection.execute(f"UPDATE annotations SET {', '.join(fields)} WHERE id = ?", values)
+        return {"success": True}
     except AccountError as exc:
         raise _fail(exc) from exc
 

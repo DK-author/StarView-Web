@@ -54,6 +54,9 @@ export class Account {
     this._ownedLibrary = [];
     this._libraryLoaded = false;
     this._ownedLoaded = false;
+    this._progressClassId = null;
+    this._assignClassId = null;
+    this._annClassId = null;
     this.busy = false;
 
     try {
@@ -218,6 +221,10 @@ export class Account {
     if (this.tab === "profile") this._renderProfile();
     else if (this.tab === "library") this._renderLibrary();
     else if (this.tab === "classes") this._renderClasses();
+    else if (this.tab === "notifications") this._renderNotifications();
+    else if (this.tab === "assignments") this._renderAssignments();
+    else if (this.tab === "announcements") this._renderAnnouncements();
+    else if (this.tab === "progress") this._renderProgress();
     else this._renderMarks();
   }
 
@@ -371,23 +378,57 @@ export class Account {
     nameField.append(node("span", null, t("account.name")), nameInput);
 
     const roleSelect = node("select", null);
-    roleSelect.append(
-      new Option(t("account.role.student"), "student"),
-      new Option(t("account.role.teacher"), "teacher"),
-    );
+    for (const r of ["student", "assistant", "teacher", "observer", "admin"]) {
+      roleSelect.append(new Option(t(`account.role.${r}`), r));
+    }
     roleSelect.value = this.user.role;
     const roleField = node("label", "field");
     roleField.append(node("span", null, t("account.role")), roleSelect);
 
+    const bioInput = node("textarea", null);
+    bioInput.value = this.user.bio || "";
+    bioInput.maxLength = 500;
+    bioInput.rows = 3;
+    const bioField = node("label", "field");
+    bioField.append(node("span", null, t("account.bio")), bioInput);
+
+    const groupInput = node("input", null);
+    groupInput.value = this.user.group_name || "";
+    groupInput.maxLength = 80;
+    const groupField = node("label", "field");
+    groupField.append(node("span", null, t("account.group")), groupInput);
+
+    const colorInput = node("input", null);
+    colorInput.value = this.user.avatar_color || "";
+    colorInput.maxLength = 20;
+    colorInput.placeholder = "#58a6ff";
+    const colorField = node("label", "field");
+    colorField.append(node("span", null, t("account.avatarColor")), colorInput);
+
+    const localeSelect = node("select", null);
+    for (const l of ["ru", "be", "en"]) {
+      localeSelect.append(new Option(l.toUpperCase(), l));
+    }
+    localeSelect.value = this.user.locale || "ru";
+    const localeField = node("label", "field");
+    localeField.append(node("span", null, t("account.locale")), localeSelect);
+
     const save = node("button", "btn primary", t("action.save"));
     save.type = "submit";
-    form.append(nameField, roleField, save);
+    form.append(nameField, roleField, bioField, groupField, colorField, localeField, save);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       try {
         const updated = await this.api("/api/auth/me", {
           method: "PATCH",
-          body: { name: nameInput.value.trim(), role: roleSelect.value },
+          body: {
+            name: nameInput.value.trim(),
+            role: roleSelect.value,
+            bio: bioInput.value.trim(),
+            group_name: groupInput.value.trim(),
+            avatar_color: colorInput.value.trim(),
+            locale: localeSelect.value,
+          },
         });
         this.user = updated;
         this.updateHeader();
@@ -814,7 +855,160 @@ export class Account {
     wrap.append(members);
 
     if (detail.is_owner) {
-      const remove = node("button", "btn danger wide", t("class.delete"));
+      // Настройки класса
+      const settings = node("section", "class-section");
+      settings.append(node("h4", null, t("class.settings")));
+      const settingsRow = node("div", "pane-toolbar");
+      const archiveBtn = node("button", "btn small", detail.status === "archived" ? t("class.unarchive") : t("class.archive"));
+      archiveBtn.type = "button";
+      archiveBtn.addEventListener("click", async () => {
+        try {
+          if (detail.status === "archived") await this.api(`/api/classes/${detail.id}/unarchive`, { method: "POST" });
+          else await this.api(`/api/classes/${detail.id}/archive`, { method: "POST" });
+          this.classDetail = await this.api(`/api/classes/${detail.id}`);
+          this.render();
+        } catch (error) {
+          this.callbacks.toast?.(error.message, "error");
+        }
+      });
+      const regenBtn = node("button", "btn small", t("class.regenerateCode"));
+      regenBtn.type = "button";
+      regenBtn.addEventListener("click", async () => {
+        try {
+          const updated = await this.api(`/api/classes/${detail.id}/regenerate-code`, { method: "POST" });
+          this.classDetail = updated;
+          this.render();
+        } catch (error) {
+          this.callbacks.toast?.(error.message, "error");
+        }
+      });
+      settingsRow.append(archiveBtn, regenBtn);
+      settings.append(settingsRow);
+      wrap.append(settings);
+
+      // Преподаватели
+      const staffSection = node("section", "class-section");
+      staffSection.append(node("h4", null, `${t("class.staff")} · ${(detail.staff || []).length}`));
+      const staffList = node("ul", "member-list");
+      for (const s of detail.staff || []) {
+        const row = node("li", "member");
+        row.append(node("span", "member-name", s.name), node("span", "badge", s.role));
+        const remove = node("button", "btn small icon danger", "✕");
+        remove.type = "button";
+        remove.addEventListener("click", async () => {
+          try {
+            this.classDetail = await this.api(`/api/classes/${detail.id}/staff/${s.user_id}`, { method: "DELETE" });
+            this.render();
+          } catch (error) {
+            this.callbacks.toast?.(error.message, "error");
+          }
+        });
+        row.append(remove);
+        staffList.append(row);
+      }
+      staffSection.append(staffList);
+      const addStaffForm = node("form", "class-form");
+      const staffSelect = node("select", null);
+      staffSelect.append(new Option(t("class.pickFile"), ""));
+      for (const m of detail.members_detail) {
+        if (m.id === this.user.id) continue;
+        staffSelect.append(new Option(m.name, String(m.id)));
+      }
+      const staffRole = node("select", null);
+      staffRole.append(
+        new Option("co_teacher", "co_teacher"),
+        new Option("assistant", "assistant"),
+        new Option("observer", "observer"),
+      );
+      const addStaffBtn = node("button", "btn small", t("class.addStaff"));
+      addStaffBtn.type = "submit";
+      addStaffForm.append(staffSelect, staffRole, addStaffBtn);
+      addStaffForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!staffSelect.value) return;
+        try {
+          this.classDetail = await this.api(`/api/classes/${detail.id}/staff`, {
+            method: "POST",
+            body: { user_id: Number(staffSelect.value), role: staffRole.value },
+          });
+          this.render();
+        } catch (error) {
+          this.callbacks.toast?.(error.message, "error");
+        }
+      });
+      staffSection.append(addStaffForm);
+      wrap.append(staffSection);
+
+      // Группы
+      const groupsSection = node("section", "class-section");
+      groupsSection.append(node("h4", null, `${t("class.groups")} · ${(detail.groups || []).length}`));
+      const groupsList = node("ul", "member-list");
+      for (const g of detail.groups || []) {
+        const row = node("li", "member");
+        row.append(node("span", "member-name", g.name), node("span", "muted", `${g.members}`));
+        const del = node("button", "btn small icon danger", "✕");
+        del.type = "button";
+        del.addEventListener("click", async () => {
+          try {
+            await this.api(`/api/classes/${detail.id}/groups/${g.id}`, { method: "DELETE" });
+            this.classDetail = await this.api(`/api/classes/${detail.id}`);
+            this.render();
+          } catch (error) {
+            this.callbacks.toast?.(error.message, "error");
+          }
+        });
+        row.append(del);
+        groupsList.append(row);
+      }
+      groupsSection.append(groupsList);
+      const addGroupForm = node("form", "class-form");
+      const groupName = node("input", null);
+      groupName.placeholder = t("class.createGroup");
+      const addGroupBtn = node("button", "btn small", t("class.createGroup"));
+      addGroupBtn.type = "submit";
+      addGroupForm.append(groupName, addGroupBtn);
+      addGroupForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!groupName.value.trim()) return;
+        try {
+          await this.api(`/api/classes/${detail.id}/groups`, {
+            method: "POST",
+            body: { name: groupName.value.trim() },
+          });
+          groupName.value = "";
+          this.classDetail = await this.api(`/api/classes/${detail.id}`);
+          this.render();
+        } catch (error) {
+          this.callbacks.toast?.(error.message, "error");
+        }
+      });
+      groupsSection.append(addGroupForm);
+      wrap.append(groupsSection);
+
+      // Быстрые ссылки
+      const links = node("div", "pane-toolbar");
+      const assignLink = node("button", "btn small", t("class.assignments"));
+      assignLink.type = "button";
+      assignLink.addEventListener("click", () => {
+        this._assignClassId = detail.id;
+        this.setTab("assignments");
+      });
+      const annLink = node("button", "btn small", t("class.announcements"));
+      annLink.type = "button";
+      annLink.addEventListener("click", () => {
+        this._annClassId = detail.id;
+        this.setTab("announcements");
+      });
+      const progressLink = node("button", "btn small", t("class.progress"));
+      progressLink.type = "button";
+      progressLink.addEventListener("click", () => {
+        this._progressClassId = detail.id;
+        this.setTab("progress");
+      });
+      links.append(assignLink, annLink, progressLink);
+      wrap.append(links);
+
+    const remove = node("button", "btn danger wide", t("class.delete"));
       remove.type = "button";
       remove.addEventListener("click", async () => {
         if (!window.confirm(t("class.deleteConfirm", { name: detail.name }))) return;
@@ -903,6 +1097,414 @@ export class Account {
     });
     wrap.append(list);
     wrap.append(node("p", "hint", t("marks.hint")));
+    this.el.body.append(wrap);
+  }
+
+  /* ----------------------------- уведомления ----------------------------- */
+
+  async _renderNotifications() {
+    const wrap = node("div", "notifications-pane");
+    const toolbar = node("div", "pane-toolbar");
+    const readAll = node("button", "btn small", t("notification.readAll"));
+    readAll.type = "button";
+    readAll.addEventListener("click", async () => {
+      try {
+        await this.api("/api/notifications/read-all", { method: "POST" });
+        this.render();
+      } catch (error) {
+        this.callbacks.toast?.(error.message, "error");
+      }
+    });
+    toolbar.append(readAll);
+    wrap.append(toolbar);
+
+    let items = [];
+    try {
+      items = await this.api("/api/notifications");
+    } catch (error) {
+      this.callbacks.toast?.(error.message, "error");
+    }
+    if (!items.length) {
+      wrap.append(node("p", "empty-note", t("notification.empty")));
+      this.el.body.append(wrap);
+      return;
+    }
+    const list = node("div", "marks-list");
+    for (const n of items) {
+      const card = node("article", `mark${n.read ? "" : " unread"}`);
+      const body = node("div", "mark-body");
+      body.append(
+        node("strong", null, n.title),
+        n.body ? node("p", null, n.body) : null,
+        node("span", "muted", n.created_at),
+      );
+      card.append(body);
+      if (!n.read) {
+        const btn = node("button", "btn small icon", "✓");
+        btn.type = "button";
+        btn.title = t("notification.readAll");
+        btn.addEventListener("click", async () => {
+          try {
+            await this.api(`/api/notifications/${n.id}/read`, { method: "POST" });
+            this.render();
+          } catch (error) {
+            this.callbacks.toast?.(error.message, "error");
+          }
+        });
+        card.append(btn);
+      }
+      list.append(card);
+    }
+    wrap.append(list);
+    this.el.body.append(wrap);
+  }
+
+  /* ----------------------------- прогресс ----------------------------- */
+
+  async _renderProgress() {
+    const wrap = node("div", "progress-pane");
+    if (!this.classes.length) {
+      wrap.append(node("p", "empty-note", t("account.empty.classes")));
+      this.el.body.append(wrap);
+      return;
+    }
+    // выбор класса
+    const select = node("select", null);
+    for (const c of this.classes) {
+      select.append(new Option(c.name, String(c.id)));
+    }
+    if (this._progressClassId) select.value = String(this._progressClassId);
+    else this._progressClassId = Number(select.value);
+    select.addEventListener("change", () => {
+      this._progressClassId = Number(select.value);
+      this.render();
+    });
+    const toolbar = node("div", "pane-toolbar");
+    toolbar.append(select);
+    const cls = this.classes.find((c) => c.id === this._progressClassId);
+    if (cls?.is_owner) {
+      const exportBtn = node("button", "btn small", t("class.exportCsv"));
+      exportBtn.type = "button";
+      exportBtn.addEventListener("click", async () => {
+        try {
+          const base = await (await fetch("/api/health")).json().then(() => "");
+          const res = await fetch(`/api/classes/${this._progressClassId}/export.csv`, {
+            headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
+          });
+          const text = await res.text();
+          const blob = new Blob([text], { type: "text/csv" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `class-${this._progressClassId}.csv`;
+          a.click();
+          URL.revokeObjectURL(url);
+        } catch (error) {
+          this.callbacks.toast?.(error.message, "error");
+        }
+      });
+      toolbar.append(exportBtn);
+    }
+    wrap.append(toolbar);
+
+    const classId = this._progressClassId;
+    if (cls?.is_owner) {
+      let data = null;
+      try {
+        data = await this.api(`/api/classes/${classId}/progress`);
+      } catch (error) {
+        this.callbacks.toast?.(error.message, "error");
+      }
+      if (data) {
+        const table = node("table", "progress-table");
+        const thead = node("thead");
+        const headRow = node("tr");
+        headRow.append(node("th", null, t("account.name")));
+        for (const a of data.assignments) {
+          headRow.append(node("th", null, a.title));
+        }
+        thead.append(headRow);
+        table.append(thead);
+        const tbody = node("tbody");
+        for (const s of data.students) {
+          const row = node("tr");
+          row.append(node("td", null, s.student_name));
+          for (const a of data.assignments) {
+            const task = s.tasks[a.id] || {};
+            const cell = node("td", null, task.status || "not_started");
+            if (task.grade != null) cell.textContent += ` (${task.grade})`;
+            row.append(cell);
+          }
+          tbody.append(row);
+        }
+        table.append(tbody);
+        wrap.append(table);
+      }
+    } else {
+      let data = [];
+      try {
+        data = await this.api(`/api/progress/me?class_id=${classId}`);
+      } catch (error) {
+        this.callbacks.toast?.(error.message, "error");
+      }
+      const list = node("div", "marks-list");
+      if (!data.length) list.append(node("p", "empty-note", t("account.empty.marks")));
+      for (const item of data) {
+        const card = node("article", "mark");
+        const body = node("div", "mark-body");
+        body.append(
+          node("strong", null, item.title),
+          node("span", null, `${t("progress.status")}: ${item.status}${item.overdue ? " (" + t("assignment.overdue") + ")" : ""}`),
+          item.grade != null ? node("span", null, `${t("progress.grade")}: ${item.grade}`) : null,
+          item.deadline ? node("span", "muted", item.deadline) : null,
+        );
+        card.append(body);
+        list.append(card);
+      }
+      wrap.append(list);
+    }
+    this.el.body.append(wrap);
+  }
+
+  /* ----------------------------- задания ----------------------------- */
+
+  async _renderAssignments() {
+    const wrap = node("div", "assignments-pane");
+    if (!this.classes.length) {
+      wrap.append(node("p", "empty-note", t("account.empty.classes")));
+      this.el.body.append(wrap);
+      return;
+    }
+    const select = node("select", null);
+    for (const c of this.classes) select.append(new Option(c.name, String(c.id)));
+    if (this._assignClassId) select.value = String(this._assignClassId);
+    else this._assignClassId = Number(select.value);
+    select.addEventListener("change", () => {
+      this._assignClassId = Number(select.value);
+      this.render();
+    });
+    const toolbar = node("div", "pane-toolbar");
+    toolbar.append(select);
+    const cls = this.classes.find((c) => c.id === this._assignClassId);
+    if (cls?.is_owner) {
+      const createBtn = node("button", "btn primary small", t("assignment.create"));
+      createBtn.type = "button";
+      createBtn.addEventListener("click", () => this._createAssignmentDialog());
+      toolbar.append(createBtn);
+    }
+    wrap.append(toolbar);
+
+    let items = [];
+    try {
+      items = await this.api(`/api/classes/${this._assignClassId}/assignments`);
+    } catch (error) {
+      this.callbacks.toast?.(error.message, "error");
+    }
+    const list = node("div", "marks-list");
+    if (!items.length) list.append(node("p", "empty-note", t("account.empty.marks")));
+    for (const a of items) {
+      const card = node("article", "mark");
+      const body = node("div", "mark-body");
+      body.append(
+        node("strong", null, a.title),
+        a.description ? node("p", null, a.description) : null,
+        node("span", "muted", `${a.status}${a.deadline ? " · " + a.deadline : ""}`),
+      );
+      card.append(body);
+      const open = node("button", "btn small", t("account.open"));
+      open.type = "button";
+      open.addEventListener("click", () => this._openAssignment(a.id));
+      card.append(open);
+      if (cls?.is_owner) {
+        const pub = node("button", "btn small", a.status === "draft" ? t("assignment.publish") : t("assignment.close"));
+        pub.type = "button";
+        pub.addEventListener("click", async () => {
+          try {
+            await this.api(`/api/assignments/${a.id}`, {
+              method: "PATCH",
+              body: { status: a.status === "draft" ? "published" : "closed" },
+            });
+            this.render();
+          } catch (error) {
+            this.callbacks.toast?.(error.message, "error");
+          }
+        });
+        card.append(pub);
+      }
+      list.append(card);
+    }
+    wrap.append(list);
+    this.el.body.append(wrap);
+  }
+
+  async _openAssignment(id) {
+    let a = null;
+    try {
+      a = await this.api(`/api/assignments/${id}`);
+    } catch (error) {
+      this.callbacks.toast?.(error.message, "error");
+      return;
+    }
+    const wrap = node("div", "assignment-detail");
+    const back = node("button", "btn ghost small", `← ${t("class.back")}`);
+    back.type = "button";
+    back.addEventListener("click", () => this.render());
+    wrap.append(back);
+    wrap.append(node("h3", null, a.title));
+    if (a.description) wrap.append(node("p", null, a.description));
+    if (a.instructions) wrap.append(node("p", "hint", a.instructions));
+    if (a.materials?.length) {
+      const mats = node("div", "library-grid compact");
+      for (const m of a.materials) mats.append(this._libraryCard(m));
+      wrap.append(mats);
+    }
+    // сдача (для студента)
+    const cls = this.classes.find((c) => c.id === a.class_id);
+    if (!cls?.is_owner) {
+      const submitBtn = node("button", "btn primary", t("assignment.submit"));
+      submitBtn.type = "button";
+      submitBtn.addEventListener("click", async () => {
+        try {
+          await this.api(`/api/assignments/${a.id}/submit`, {
+            method: "POST",
+            body: { content: {}, as_draft: false },
+          });
+          this.callbacks.toast?.(t("account.saved"), "success");
+          this._openAssignment(a.id);
+        } catch (error) {
+          this.callbacks.toast?.(error.message, "error");
+        }
+      });
+      wrap.append(submitBtn);
+    }
+    // сдачи (для преподавателя)
+    if (cls?.is_owner && a.submissions?.length) {
+      const list = node("div", "marks-list");
+      for (const s of a.submissions) {
+        const card = node("article", "mark");
+        const body = node("div", "mark-body");
+        body.append(
+          node("strong", null, s.student_name),
+          node("span", null, `${s.status}${s.grade != null ? " · " + s.grade : ""}`),
+          s.feedback ? node("p", null, s.feedback) : null,
+        );
+        card.append(body);
+        const gradeBtn = node("button", "btn small", t("assignment.graded"));
+        gradeBtn.type = "button";
+        gradeBtn.addEventListener("click", async () => {
+          const grade = window.prompt(t("progress.grade"), s.grade ?? "");
+          if (grade === null) return;
+          const feedback = window.prompt(t("assignment.graded"), s.feedback || "") || "";
+          try {
+            await this.api(`/api/submissions/${s.id}/grade`, {
+              method: "POST",
+              body: { grade: grade === "" ? null : Number(grade), feedback, status: "graded" },
+            });
+            this._openAssignment(a.id);
+          } catch (error) {
+            this.callbacks.toast?.(error.message, "error");
+          }
+        });
+        card.append(gradeBtn);
+        list.append(card);
+      }
+      wrap.append(list);
+    }
+    // заменить тело
+    this.el.body.replaceChildren();
+    this.el.body.append(wrap);
+  }
+
+  _createAssignmentDialog() {
+    const title = window.prompt(t("assignment.title"), "");
+    if (!title) return;
+    const description = window.prompt(t("class.desc"), "") || "";
+    const deadline = window.prompt(t("assignment.title") + " deadline", "") || "";
+    this.api(`/api/classes/${this._assignClassId}/assignments`, {
+      method: "POST",
+      body: { title, description, deadline, status: "draft" },
+    })
+      .then(() => {
+        this.callbacks.toast?.(t("status.created"), "success");
+        this.render();
+      })
+      .catch((e) => this.callbacks.toast?.(e.message, "error"));
+  }
+
+  /* ----------------------------- объявления ----------------------------- */
+
+  async _renderAnnouncements() {
+    const wrap = node("div", "announcements-pane");
+    if (!this.classes.length) {
+      wrap.append(node("p", "empty-note", t("account.empty.classes")));
+      this.el.body.append(wrap);
+      return;
+    }
+    const select = node("select", null);
+    for (const c of this.classes) select.append(new Option(c.name, String(c.id)));
+    if (this._annClassId) select.value = String(this._annClassId);
+    else this._annClassId = Number(select.value);
+    select.addEventListener("change", () => {
+      this._annClassId = Number(select.value);
+      this.render();
+    });
+    const toolbar = node("div", "pane-toolbar");
+    toolbar.append(select);
+    const cls = this.classes.find((c) => c.id === this._annClassId);
+    if (cls?.is_owner) {
+      const createBtn = node("button", "btn primary small", t("announcement.create"));
+      createBtn.type = "button";
+      createBtn.addEventListener("click", async () => {
+        const title = window.prompt(t("announcement.title"), "");
+        if (!title) return;
+        const body = window.prompt(t("class.desc"), "") || "";
+        try {
+          await this.api(`/api/classes/${this._annClassId}/announcements`, {
+            method: "POST",
+            body: { title, body },
+          });
+          this.render();
+        } catch (error) {
+          this.callbacks.toast?.(error.message, "error");
+        }
+      });
+      toolbar.append(createBtn);
+    }
+    wrap.append(toolbar);
+
+    let items = [];
+    try {
+      items = await this.api(`/api/classes/${this._annClassId}/announcements`);
+    } catch (error) {
+      this.callbacks.toast?.(error.message, "error");
+    }
+    const list = node("div", "marks-list");
+    if (!items.length) list.append(node("p", "empty-note", t("account.empty.marks")));
+    for (const a of items) {
+      const card = node("article", "mark");
+      const body = node("div", "mark-body");
+      body.append(
+        node("strong", null, a.title),
+        a.body ? node("p", null, a.body) : null,
+        node("span", "muted", `${a.author_name} · ${a.created_at}`),
+      );
+      card.append(body);
+      if (cls?.is_owner) {
+        const del = node("button", "btn small icon danger", "✕");
+        del.type = "button";
+        del.addEventListener("click", async () => {
+          try {
+            await this.api(`/api/announcements/${a.id}`, { method: "DELETE" });
+            this.render();
+          } catch (error) {
+            this.callbacks.toast?.(error.message, "error");
+          }
+        });
+        card.append(del);
+      }
+      list.append(card);
+    }
+    wrap.append(list);
     this.el.body.append(wrap);
   }
 

@@ -121,7 +121,147 @@ CREATE INDEX IF NOT EXISTS idx_favorites_user ON favorites(user_id);
 CREATE INDEX IF NOT EXISTS idx_class_files_class ON class_files(class_id);
 CREATE INDEX IF NOT EXISTS idx_class_files_library ON class_files(library_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+
+-- ----------------------- новые таблицы -----------------------
+CREATE TABLE IF NOT EXISTS sessions_ext (
+    token_hash TEXT PRIMARY KEY REFERENCES sessions(token_hash) ON DELETE CASCADE,
+    user_agent TEXT DEFAULT '',
+    ip TEXT DEFAULT '',
+    last_seen_at TEXT DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS class_staff (
+    class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role TEXT NOT NULL DEFAULT 'co_teacher',
+    added_at TEXT NOT NULL,
+    PRIMARY KEY (class_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS groups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS group_members (
+    group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (group_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS assignments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    instructions TEXT DEFAULT '',
+    kind TEXT NOT NULL DEFAULT 'report',
+    deadline TEXT DEFAULT '',
+    max_points INTEGER NOT NULL DEFAULT 100,
+    rubric TEXT DEFAULT '[]',
+    status TEXT NOT NULL DEFAULT 'draft',
+    target TEXT NOT NULL DEFAULT 'all',
+    target_group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL,
+    target_user_ids TEXT DEFAULT '[]',
+    created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    published_at TEXT DEFAULT '',
+    closed_at TEXT DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS assignment_materials (
+    assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+    library_id INTEGER NOT NULL REFERENCES library(id) ON DELETE CASCADE,
+    added_at TEXT NOT NULL,
+    PRIMARY KEY (assignment_id, library_id)
+);
+
+CREATE TABLE IF NOT EXISTS submissions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+    student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'draft',
+    submitted_at TEXT DEFAULT '',
+    grade REAL,
+    feedback TEXT DEFAULT '',
+    reviewer_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    reviewed_at TEXT DEFAULT '',
+    content TEXT DEFAULT '{}',
+    file_library_id INTEGER REFERENCES library(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (assignment_id, student_id, version)
+);
+
+CREATE TABLE IF NOT EXISTS submission_comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    submission_id INTEGER NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+    author_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS announcements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+    author_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    body TEXT DEFAULT '',
+    pinned INTEGER NOT NULL DEFAULT 0,
+    target TEXT NOT NULL DEFAULT 'all',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS announcement_reads (
+    announcement_id INTEGER NOT NULL REFERENCES announcements(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    read_at TEXT NOT NULL,
+    PRIMARY KEY (announcement_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL DEFAULT 'info',
+    title TEXT NOT NULL,
+    body TEXT DEFAULT '',
+    link TEXT DEFAULT '',
+    read_at TEXT DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    action TEXT NOT NULL,
+    target_type TEXT DEFAULT '',
+    target_id INTEGER,
+    details TEXT DEFAULT '{}',
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_class_staff_class ON class_staff(class_id);
+CREATE INDEX IF NOT EXISTS idx_class_staff_user ON class_staff(user_id);
+CREATE INDEX IF NOT EXISTS idx_groups_class ON groups(class_id);
+CREATE INDEX IF NOT EXISTS idx_group_members_group ON group_members(group_id);
+CREATE INDEX IF NOT EXISTS idx_group_members_user ON group_members(user_id);
+CREATE INDEX IF NOT EXISTS idx_assignments_class ON assignments(class_id);
+CREATE INDEX IF NOT EXISTS idx_assignments_status ON assignments(status);
+CREATE INDEX IF NOT EXISTS idx_submissions_assignment ON submissions(assignment_id);
+CREATE INDEX IF NOT EXISTS idx_submissions_student ON submissions(student_id);
+CREATE INDEX IF NOT EXISTS idx_submissions_status ON submissions(status);
+CREATE INDEX IF NOT EXISTS idx_submission_comments_sub ON submission_comments(submission_id);
+CREATE INDEX IF NOT EXISTS idx_announcements_class ON announcements(class_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_read ON notifications(read_at);
+CREATE INDEX IF NOT EXISTS idx_audit_actor ON audit_log(actor_id);
+CREATE INDEX IF NOT EXISTS idx_audit_target ON audit_log(target_type, target_id);
 """
+
 
 
 def _connect() -> sqlite3.Connection:
@@ -153,6 +293,46 @@ def init_db() -> None:
             connection.execute("PRAGMA journal_mode = WAL")
             connection.execute("PRAGMA cache_size = -8000")
             connection.executescript(SCHEMA)
+            # Миграции: добавление новых колонок в существующие таблицы.
+            _MIGRATIONS = [
+                "ALTER TABLE users ADD COLUMN bio TEXT DEFAULT ''",
+                "ALTER TABLE users ADD COLUMN group_name TEXT DEFAULT ''",
+                "ALTER TABLE users ADD COLUMN avatar_color TEXT DEFAULT ''",
+                "ALTER TABLE users ADD COLUMN locale TEXT DEFAULT 'ru'",
+                "ALTER TABLE users ADD COLUMN last_seen_at TEXT DEFAULT ''",
+                "ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'active'",
+                "ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE classes ADD COLUMN description TEXT DEFAULT ''",
+                "ALTER TABLE classes ADD COLUMN semester TEXT DEFAULT ''",
+                "ALTER TABLE classes ADD COLUMN group_name TEXT DEFAULT ''",
+                "ALTER TABLE classes ADD COLUMN status TEXT DEFAULT 'active'",
+                "ALTER TABLE classes ADD COLUMN color TEXT DEFAULT ''",
+                "ALTER TABLE classes ADD COLUMN starts_at TEXT DEFAULT ''",
+                "ALTER TABLE classes ADD COLUMN ends_at TEXT DEFAULT ''",
+                "ALTER TABLE classes ADD COLUMN allow_student_files INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE classes ADD COLUMN default_deadline_days INTEGER NOT NULL DEFAULT 7",
+                "ALTER TABLE classes ADD COLUMN invite_expires_at TEXT DEFAULT ''",
+                "ALTER TABLE classes ADD COLUMN archived_at TEXT DEFAULT ''",
+                "ALTER TABLE classes ADD COLUMN cover_thumb TEXT DEFAULT ''",
+                "ALTER TABLE memberships ADD COLUMN status TEXT DEFAULT 'active'",
+                "ALTER TABLE memberships ADD COLUMN group_id INTEGER",
+                "ALTER TABLE memberships ADD COLUMN role_in_class TEXT DEFAULT 'student'",
+                "ALTER TABLE library ADD COLUMN description TEXT DEFAULT ''",
+                "ALTER TABLE library ADD COLUMN tags TEXT DEFAULT ''",
+                "ALTER TABLE library ADD COLUMN folder TEXT DEFAULT ''",
+                "ALTER TABLE library ADD COLUMN download_count INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE library ADD COLUMN last_opened_at TEXT DEFAULT ''",
+                "ALTER TABLE annotations ADD COLUMN status TEXT DEFAULT 'open'",
+                "ALTER TABLE annotations ADD COLUMN resolved_by INTEGER",
+                "ALTER TABLE annotations ADD COLUMN resolved_at TEXT DEFAULT ''",
+                "ALTER TABLE annotations ADD COLUMN priority TEXT DEFAULT 'normal'",
+                "ALTER TABLE annotations ADD COLUMN updated_at TEXT DEFAULT ''",
+            ]
+            for stmt in _MIGRATIONS:
+                try:
+                    connection.execute(stmt)
+                except sqlite3.OperationalError:
+                    pass  # колонка уже существует
         _initialized = True
 
 
@@ -171,12 +351,25 @@ def _hash_token(token: str) -> str:
 
 
 def _public_user(row: sqlite3.Row | dict) -> dict:
+    keys = row.keys() if hasattr(row, "keys") else []
+    def get(key, default=None):
+        try:
+            return row[key]
+        except (KeyError, IndexError, TypeError):
+            return default
     return {
         "id": int(row["id"]),
         "email": row["email"],
         "name": row["name"],
         "role": row["role"],
+        "bio": get("bio", "") or "",
+        "group_name": get("group_name", "") or "",
+        "avatar_color": get("avatar_color", "") or "",
+        "locale": get("locale", "ru") or "ru",
+        "status": get("status", "active") or "active",
+        "is_admin": bool(get("is_admin", 0)),
         "created_at": row["created_at"],
+        "last_seen_at": get("last_seen_at", "") or "",
     }
 
 
@@ -186,7 +379,7 @@ def _public_user(row: sqlite3.Row | dict) -> dict:
 def register(email: str, name: str, password: str, role: str = "student") -> dict:
     email = (email or "").strip().lower()
     name = (name or "").strip()
-    role = role if role in ("student", "teacher") else "student"
+    role = role if role in ("student", "assistant", "teacher", "observer", "admin") else "student"
 
     if not EMAIL_RE.match(email):
         raise AccountError("Введите корректный адрес электронной почты")
@@ -265,7 +458,16 @@ def delete_session(token: str | None) -> None:
         )
 
 
-def update_profile(user_id: int, name: str | None, role: str | None) -> dict:
+def update_profile(
+    user_id: int,
+    name: str | None = None,
+    role: str | None = None,
+    bio: str | None = None,
+    group_name: str | None = None,
+    avatar_color: str | None = None,
+    locale: str | None = None,
+    status: str | None = None,
+) -> dict:
     fields: list[str] = []
     values: list[object] = []
     if name is not None:
@@ -275,10 +477,29 @@ def update_profile(user_id: int, name: str | None, role: str | None) -> dict:
         fields.append("name = ?")
         values.append(name)
     if role is not None:
-        if role not in ("student", "teacher"):
+        if role not in ("student", "assistant", "teacher", "observer", "admin"):
             raise AccountError("Неизвестная роль")
         fields.append("role = ?")
         values.append(role)
+    if bio is not None:
+        fields.append("bio = ?")
+        values.append(bio.strip()[:500])
+    if group_name is not None:
+        fields.append("group_name = ?")
+        values.append(group_name.strip()[:80])
+    if avatar_color is not None:
+        fields.append("avatar_color = ?")
+        values.append(avatar_color.strip()[:20])
+    if locale is not None:
+        if locale not in ("ru", "be", "en"):
+            raise AccountError("Неизвестный язык")
+        fields.append("locale = ?")
+        values.append(locale)
+    if status is not None:
+        if status not in ("active", "disabled"):
+            raise AccountError("Неизвестный статус")
+        fields.append("status = ?")
+        values.append(status)
     if not fields:
         raise AccountError("Нет изменений")
     values.append(user_id)
@@ -286,6 +507,11 @@ def update_profile(user_id: int, name: str | None, role: str | None) -> dict:
         connection.execute(f"UPDATE users SET {', '.join(fields)} WHERE id = ?", values)
         row = connection.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
     return _public_user(row)
+
+
+def touch_last_seen(user_id: int) -> None:
+    with db() as connection:
+        connection.execute("UPDATE users SET last_seen_at = ? WHERE id = ?", (_now(), user_id))
 
 
 # -------------------------------- классы --------------------------------
@@ -302,8 +528,20 @@ def _class_code(connection: sqlite3.Connection) -> str:
     raise AccountError("Не удалось создать код класса, попробуйте ещё раз")
 
 
-def create_class(owner: dict, name: str, subject: str = "") -> dict:
-    if owner["role"] != "teacher":
+def create_class(
+    owner: dict,
+    name: str,
+    subject: str = "",
+    description: str = "",
+    semester: str = "",
+    group_name: str = "",
+    color: str = "",
+    starts_at: str = "",
+    ends_at: str = "",
+    allow_student_files: bool = False,
+    default_deadline_days: int = 7,
+) -> dict:
+    if owner["role"] not in ("teacher", "assistant", "admin"):
         raise AccountError("Класс может создать только преподаватель")
     name = (name or "").strip()
     if len(name) < 2:
@@ -311,15 +549,38 @@ def create_class(owner: dict, name: str, subject: str = "") -> dict:
     with db() as connection:
         code = _class_code(connection)
         cursor = connection.execute(
-            "INSERT INTO classes (code, name, subject, owner_id, created_at)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (code, name, (subject or "").strip(), owner["id"], _now()),
+            "INSERT INTO classes (code, name, subject, description, semester, group_name,"
+            " color, starts_at, ends_at, allow_student_files, default_deadline_days,"
+            " owner_id, created_at, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')",
+            (
+                code,
+                name,
+                (subject or "").strip(),
+                (description or "").strip()[:2000],
+                (semester or "").strip()[:80],
+                (group_name or "").strip()[:80],
+                (color or "").strip()[:20],
+                (starts_at or "").strip()[:40],
+                (ends_at or "").strip()[:40],
+                1 if allow_student_files else 0,
+                int(default_deadline_days or 7),
+                owner["id"],
+                _now(),
+            ),
         )
         class_id = int(cursor.lastrowid)
         connection.execute(
-            "INSERT INTO memberships (class_id, user_id, joined_at) VALUES (?, ?, ?)",
+            "INSERT INTO memberships (class_id, user_id, joined_at, status, role_in_class)"
+            " VALUES (?, ?, ?, 'active', 'student')",
             (class_id, owner["id"], _now()),
         )
+        # владелец — в class_staff
+        connection.execute(
+            "INSERT OR IGNORE INTO class_staff (class_id, user_id, role, added_at)"
+            " VALUES (?, ?, 'owner', ?)",
+            (class_id, owner["id"], _now()),
+        )
+    _audit(owner["id"], "class.create", "class", class_id, {"name": name})
     return class_summary(class_id, owner)
 
 
@@ -344,25 +605,44 @@ def join_class(user: dict, code: str) -> dict:
 CLASS_SELECT = """
 SELECT c.*,
        u.name AS owner_name,
-       (SELECT COUNT(*) FROM memberships m WHERE m.class_id = c.id) AS members,
+       (SELECT COUNT(*) FROM memberships m WHERE m.class_id = c.id AND m.status='active') AS members,
        (SELECT COUNT(*) FROM class_files f WHERE f.class_id = c.id) AS files,
-       (c.owner_id = ?) AS is_owner
+       (c.owner_id = ?) AS is_owner,
+       COALESCE((SELECT role FROM class_staff s WHERE s.class_id=c.id AND s.user_id=?), '') AS my_staff_role
 FROM classes c
 JOIN users u ON u.id = c.owner_id
 """
 
 
 def _class_row(row: sqlite3.Row) -> dict:
+    def g(key, default=None):
+        try:
+            return row[key]
+        except (KeyError, IndexError):
+            return default
     return {
         "id": int(row["id"]),
         "code": row["code"],
         "name": row["name"],
         "subject": row["subject"] or "",
+        "description": g("description", "") or "",
+        "semester": g("semester", "") or "",
+        "group_name": g("group_name", "") or "",
+        "status": g("status", "active") or "active",
+        "color": g("color", "") or "",
+        "starts_at": g("starts_at", "") or "",
+        "ends_at": g("ends_at", "") or "",
+        "allow_student_files": bool(g("allow_student_files", 0)),
+        "default_deadline_days": int(g("default_deadline_days", 7) or 7),
+        "invite_expires_at": g("invite_expires_at", "") or "",
+        "archived_at": g("archived_at", "") or "",
+        "cover_thumb": g("cover_thumb", "") or "",
         "owner_id": int(row["owner_id"]),
         "owner_name": row["owner_name"],
         "members": int(row["members"]),
         "files": int(row["files"]),
         "is_owner": bool(row["is_owner"]),
+        "my_staff_role": g("my_staff_role", "") or "",
         "created_at": row["created_at"],
     }
 
@@ -373,7 +653,7 @@ def list_classes(user: dict) -> list[dict]:
             CLASS_SELECT
             + " JOIN memberships m ON m.class_id = c.id WHERE m.user_id = ?"
             " ORDER BY c.created_at DESC",
-            (user["id"], user["id"]),
+            (user["id"], user["id"], user["id"]),
         ).fetchall()
     return [_class_row(row) for row in rows]
 
@@ -392,7 +672,7 @@ def class_summary(class_id: int, user: dict) -> dict:
         raise AccountError("Класс не найден")
     with db() as connection:
         row = connection.execute(
-            CLASS_SELECT + " WHERE c.id = ?", (user["id"], class_id)
+            CLASS_SELECT + " WHERE c.id = ?", (user["id"], user["id"], class_id)
         ).fetchone()
     if row is None:
         raise AccountError("Класс не найден")
@@ -403,7 +683,7 @@ def class_detail(class_id: int, user: dict) -> dict:
     summary = class_summary(class_id, user)
     with db() as connection:
         members = connection.execute(
-            "SELECT u.id, u.name, u.email, u.role, m.joined_at"
+            "SELECT u.id, u.name, u.email, u.role, u.group_name, m.joined_at, m.status, m.role_in_class, m.group_id"
             " FROM memberships m JOIN users u ON u.id = m.user_id"
             " WHERE m.class_id = ? ORDER BY u.role DESC, u.name",
             (class_id,),
@@ -416,18 +696,46 @@ def class_detail(class_id: int, user: dict) -> dict:
             " ORDER BY cf.added_at DESC",
             (user["id"], class_id),
         ).fetchall()
+        staff = connection.execute(
+            "SELECT s.user_id, s.role, u.name, u.email FROM class_staff s JOIN users u ON u.id=s.user_id WHERE s.class_id=?",
+            (class_id,),
+        ).fetchall()
+        groups = connection.execute(
+            "SELECT g.id, g.name, (SELECT COUNT(*) FROM group_members gm WHERE gm.group_id=g.id) AS members"
+            " FROM groups g WHERE g.class_id=? ORDER BY g.name",
+            (class_id,),
+        ).fetchall()
+        assign_count = connection.execute(
+            "SELECT COUNT(*) AS c FROM assignments WHERE class_id=?", (class_id,)
+        ).fetchone()["c"]
+        ann_count = connection.execute(
+            "SELECT COUNT(*) AS c FROM announcements WHERE class_id=?", (class_id,)
+        ).fetchone()["c"]
     summary["members_detail"] = [
         {
             "id": int(row["id"]),
             "name": row["name"],
             "email": row["email"],
             "role": row["role"],
+            "group_name": row["group_name"] or "",
             "joined_at": row["joined_at"],
+            "status": row["status"] or "active",
+            "role_in_class": row["role_in_class"] or "student",
+            "group_id": row["group_id"],
         }
         for row in members
     ]
     summary["files_detail"] = [_library_row(row) for row in files]
+    summary["staff"] = [
+        {"user_id": int(r["user_id"]), "name": r["name"], "email": r["email"], "role": r["role"]}
+        for r in staff
+    ]
+    summary["groups"] = [{"id": int(g["id"]), "name": g["name"], "members": int(g["members"])} for g in groups]
+    summary["assignments_count"] = int(assign_count)
+    summary["announcements_count"] = int(ann_count)
     summary["is_member"] = any(item["id"] == user["id"] for item in summary["members_detail"])
+    summary["can_manage"] = bool(summary["is_owner"]) or summary["my_staff_role"] in ("owner", "co_teacher", "assistant") or user.get("is_admin")
+    summary["can_grade"] = bool(summary["is_owner"]) or summary["my_staff_role"] in ("owner", "co_teacher", "assistant") or user.get("is_admin")
     return summary
 
 
@@ -748,6 +1056,896 @@ def delete_annotation(annotation_id: int, user: dict) -> None:
         if int(row["author_id"]) != user["id"] and int(row["owner_id"]) != user["id"]:
             raise AccountError("Удалить пометку может автор или владелец файла")
         connection.execute("DELETE FROM annotations WHERE id = ?", (annotation_id,))
+
+
+
+# ------------------------------- аудит -------------------------------
+
+
+def _audit(actor_id: int | None, action: str, target_type: str = "", target_id: int | None = None, details: dict | None = None) -> None:
+    try:
+        with db() as connection:
+            connection.execute(
+                "INSERT INTO audit_log (actor_id, action, target_type, target_id, details, created_at)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                (actor_id, action, target_type, int(target_id) if target_id is not None else None,
+                 json.dumps(details or {}, ensure_ascii=False), _now()),
+            )
+    except Exception:
+        pass
+
+
+# ------------------------------- уведомления -------------------------------
+
+
+def notify(user_id: int, kind: str, title: str, body: str = "", link: str = "") -> None:
+    with db() as connection:
+        connection.execute(
+            "INSERT INTO notifications (user_id, kind, title, body, link, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (user_id, kind, title[:200], (body or "")[:2000], (link or "")[:500], _now()),
+        )
+
+
+def list_notifications(user: dict, unread_only: bool = False, limit: int = 50) -> list[dict]:
+    with db() as connection:
+        query = "SELECT * FROM notifications WHERE user_id = ?"
+        params: list[object] = [user["id"]]
+        if unread_only:
+            query += " AND read_at = ''"
+        query += " ORDER BY created_at DESC LIMIT ?"
+        params.append(int(limit))
+        rows = connection.execute(query, params).fetchall()
+    return [
+        {
+            "id": int(r["id"]),
+            "kind": r["kind"],
+            "title": r["title"],
+            "body": r["body"] or "",
+            "link": r["link"] or "",
+            "read": bool(r["read_at"]),
+            "read_at": r["read_at"] or "",
+            "created_at": r["created_at"],
+        }
+        for r in rows
+    ]
+
+
+def mark_notification_read(notification_id: int, user: dict) -> None:
+    with db() as connection:
+        connection.execute(
+            "UPDATE notifications SET read_at = ? WHERE id = ? AND user_id = ?",
+            (_now(), notification_id, user["id"]),
+        )
+
+
+def mark_all_notifications_read(user: dict) -> None:
+    with db() as connection:
+        connection.execute(
+            "UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at = ''",
+            (_now(), user["id"]),
+        )
+
+
+# ------------------------------- управление классом -------------------------------
+
+
+def is_class_manager(class_id: int, user: dict) -> bool:
+    if user.get("is_admin"):
+        return True
+    with db() as connection:
+        row = connection.execute(
+            "SELECT owner_id FROM classes WHERE id = ?", (class_id,)
+        ).fetchone()
+        if row is None:
+            return False
+        if int(row["owner_id"]) == user["id"]:
+            return True
+        staff = connection.execute(
+            "SELECT role FROM class_staff WHERE class_id = ? AND user_id = ?",
+            (class_id, user["id"]),
+        ).fetchone()
+        return staff is not None and staff["role"] in ("owner", "co_teacher", "assistant")
+
+
+def update_class(class_id: int, user: dict, **fields) -> dict:
+    if not is_class_manager(class_id, user):
+        raise AccountError("Изменять класс может только преподаватель")
+    allowed = {
+        "name", "subject", "description", "semester", "group_name", "status", "color",
+        "starts_at", "ends_at", "allow_student_files", "default_deadline_days",
+    }
+    updates: list[str] = []
+    values: list[object] = []
+    for key, value in fields.items():
+        if key not in allowed:
+            continue
+        if key == "name":
+            value = (value or "").strip()
+            if len(value) < 2:
+                raise AccountError("Название класса слишком короткое")
+        if key == "allow_student_files":
+            value = 1 if value else 0
+        if key in ("subject", "description", "semester", "group_name", "color", "starts_at", "ends_at"):
+            value = (value or "").strip()
+        updates.append(f"{key} = ?")
+        values.append(value)
+    if not updates:
+        raise AccountError("Нет изменений")
+    values.append(class_id)
+    with db() as connection:
+        connection.execute(f"UPDATE classes SET {', '.join(updates)} WHERE id = ?", values)
+    _audit(user["id"], "class.update", "class", class_id, {k: v for k, v in fields.items() if k in allowed})
+    return class_summary(class_id, user)
+
+
+def archive_class(class_id: int, user: dict, archive: bool = True) -> dict:
+    if not is_class_manager(class_id, user):
+        raise AccountError("Архивировать класс может только преподаватель")
+    with db() as connection:
+        connection.execute(
+            "UPDATE classes SET status = ?, archived_at = ? WHERE id = ?",
+            ("archived" if archive else "active", _now() if archive else "", class_id),
+        )
+    _audit(user["id"], "class.archive" if archive else "class.unarchive", "class", class_id, {})
+    return class_summary(class_id, user)
+
+
+def regenerate_code(class_id: int, user: dict) -> dict:
+    if not is_class_manager(class_id, user):
+        raise AccountError("Изменять код может только преподаватель")
+    with db() as connection:
+        code = _class_code(connection)
+        connection.execute("UPDATE classes SET code = ? WHERE id = ?", (code, class_id))
+    _audit(user["id"], "class.regenerate_code", "class", class_id, {"code": code})
+    return class_summary(class_id, user)
+
+
+def set_invite_expiry(class_id: int, user: dict, expires_at: str = "") -> dict:
+    if not is_class_manager(class_id, user):
+        raise AccountError("Изменять срок приглашения может только преподаватель")
+    with db() as connection:
+        connection.execute("UPDATE classes SET invite_expires_at = ? WHERE id = ?", ((expires_at or "").strip(), class_id))
+    return class_summary(class_id, user)
+
+
+def add_staff(class_id: int, user: dict, member_id: int, role: str = "co_teacher") -> None:
+    if not is_class_manager(class_id, user):
+        raise AccountError("Добавлять преподавателей может только владелец")
+    if role not in ("co_teacher", "assistant", "observer"):
+        raise AccountError("Неизвестная роль")
+    with db() as connection:
+        # только владелец/админ может добавлять staff
+        owner_row = connection.execute("SELECT owner_id FROM classes WHERE id = ?", (class_id,)).fetchone()
+        if owner_row is None or (int(owner_row["owner_id"]) != user["id"] and not user.get("is_admin")):
+            raise AccountError("Добавлять преподавателей может только владелец")
+        connection.execute(
+            "INSERT OR REPLACE INTO class_staff (class_id, user_id, role, added_at) VALUES (?, ?, ?, ?)",
+            (class_id, member_id, role, _now()),
+        )
+        # добавляем в memberships если ещё не там
+        connection.execute(
+            "INSERT OR IGNORE INTO memberships (class_id, user_id, joined_at, status, role_in_class)"
+            " VALUES (?, ?, ?, 'active', 'student')",
+            (class_id, member_id, _now()),
+        )
+    _audit(user["id"], "class.add_staff", "class", class_id, {"member_id": member_id, "role": role})
+
+
+def remove_staff(class_id: int, user: dict, member_id: int) -> None:
+    if not is_class_manager(class_id, user):
+        raise AccountError("Удалять преподавателей может только владелец")
+    with db() as connection:
+        owner_row = connection.execute("SELECT owner_id FROM classes WHERE id = ?", (class_id,)).fetchone()
+        if owner_row is None or (int(owner_row["owner_id"]) != user["id"] and not user.get("is_admin")):
+            raise AccountError("Удалять преподавателей может только владелец")
+        connection.execute(
+            "DELETE FROM class_staff WHERE class_id = ? AND user_id = ?", (class_id, member_id)
+        )
+    _audit(user["id"], "class.remove_staff", "class", class_id, {"member_id": member_id})
+
+
+def create_group(class_id: int, user: dict, name: str) -> dict:
+    if not is_class_manager(class_id, user):
+        raise AccountError("Создавать группы может только преподаватель")
+    name = (name or "").strip()
+    if len(name) < 2:
+        raise AccountError("Название группы слишком короткое")
+    with db() as connection:
+        cursor = connection.execute(
+            "INSERT INTO groups (class_id, name, created_at) VALUES (?, ?, ?)",
+            (class_id, name, _now()),
+        )
+        group_id = int(cursor.lastrowid)
+    _audit(user["id"], "group.create", "group", group_id, {"class_id": class_id, "name": name})
+    return {"id": group_id, "name": name}
+
+
+def delete_group(class_id: int, group_id: int, user: dict) -> None:
+    if not is_class_manager(class_id, user):
+        raise AccountError("Удалять группы может только преподаватель")
+    with db() as connection:
+        connection.execute("DELETE FROM groups WHERE id = ? AND class_id = ?", (group_id, class_id))
+        connection.execute("UPDATE memberships SET group_id = NULL WHERE group_id = ?", (group_id,))
+    _audit(user["id"], "group.delete", "group", group_id, {"class_id": class_id})
+
+
+def add_group_member(group_id: int, user_id: int, actor: dict) -> None:
+    with db() as connection:
+        g = connection.execute("SELECT class_id FROM groups WHERE id = ?", (group_id,)).fetchone()
+        if g is None:
+            raise AccountError("Группа не найдена")
+        class_id = int(g["class_id"])
+        if not is_class_manager(class_id, actor):
+            raise AccountError("Добавлять в группу может только преподаватель")
+        connection.execute("INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)", (group_id, user_id))
+        connection.execute("UPDATE memberships SET group_id = ? WHERE class_id = ? AND user_id = ?", (group_id, class_id, user_id))
+    _audit(actor["id"], "group.add_member", "group", group_id, {"user_id": user_id})
+
+
+def remove_group_member(group_id: int, user_id: int, actor: dict) -> None:
+    with db() as connection:
+        g = connection.execute("SELECT class_id FROM groups WHERE id = ?", (group_id,)).fetchone()
+        if g is None:
+            raise AccountError("Группа не найдена")
+        class_id = int(g["class_id"])
+        if not is_class_manager(class_id, actor):
+            raise AccountError("Удалять из группы может только преподаватель")
+        connection.execute("DELETE FROM group_members WHERE group_id = ? AND user_id = ?", (group_id, user_id))
+        connection.execute("UPDATE memberships SET group_id = NULL WHERE class_id = ? AND user_id = ? AND group_id = ?", (class_id, user_id, group_id))
+    _audit(actor["id"], "group.remove_member", "group", group_id, {"user_id": user_id})
+
+
+def join_class(user: dict, code: str) -> dict:
+    code = (code or "").strip().upper()
+    if not code:
+        raise AccountError("Введите код класса")
+    with db() as connection:
+        row = connection.execute("SELECT * FROM classes WHERE code = ?", (code,)).fetchone()
+        if row is None:
+            raise AccountError("Класс с таким кодом не найден")
+        class_id = int(row["id"])
+        # срок приглашения
+        invite_expires = row["invite_expires_at"] if "invite_expires_at" in row.keys() else ""
+        if invite_expires:
+            try:
+                if datetime.fromisoformat(invite_expires) < datetime.now(timezone.utc):
+                    raise AccountError("Срок действия кода приглашения истёк")
+            except ValueError:
+                pass
+        if (row["status"] if "status" in row.keys() else "active") == "archived":
+            raise AccountError("Класс архивирован")
+        connection.execute(
+            "INSERT OR IGNORE INTO memberships (class_id, user_id, joined_at, status, role_in_class)"
+            " VALUES (?, ?, ?, 'active', 'student')",
+            (class_id, user["id"], _now()),
+        )
+    _audit(user["id"], "class.join", "class", class_id, {"code": code})
+    # уведомление владельцу
+    try:
+        with db() as connection:
+            owner = connection.execute("SELECT owner_id FROM classes WHERE id = ?", (class_id,)).fetchone()
+        if owner:
+            notify(int(owner["owner_id"]), "class_join", f"Новый участник в классе", f"{user['name']} присоединился по коду {code}", f"class:{class_id}")
+    except Exception:
+        pass
+    return class_detail(class_id, user)
+
+
+def delete_class(class_id: int, user: dict) -> None:
+    with db() as connection:
+        row = connection.execute("SELECT owner_id FROM classes WHERE id = ?", (class_id,)).fetchone()
+        if row is None:
+            raise AccountError("Класс не найден")
+        if int(row["owner_id"]) != user["id"] and not user.get("is_admin"):
+            raise AccountError("Удалить класс может только его создатель")
+        connection.execute("DELETE FROM classes WHERE id = ?", (class_id,))
+    _audit(user["id"], "class.delete", "class", class_id, {})
+
+
+def add_class_file(class_id: int, library_id: int, user: dict) -> None:
+    if not is_class_manager(class_id, user):
+        raise AccountError("Добавлять файлы в класс может только преподаватель")
+    with db() as connection:
+        owned = connection.execute("SELECT 1 FROM library WHERE id = ?", (library_id,)).fetchone()
+        if owned is None:
+            raise AccountError("Файл библиотеки не найден")
+        connection.execute(
+            "INSERT OR IGNORE INTO class_files (class_id, library_id, added_at) VALUES (?, ?, ?)",
+            (class_id, library_id, _now()),
+        )
+    _audit(user["id"], "class.add_file", "class", class_id, {"library_id": library_id})
+
+
+def remove_class_file(class_id: int, library_id: int, user: dict) -> None:
+    if not is_class_manager(class_id, user):
+        raise AccountError("Убирать файлы из класса может только преподаватель")
+    with db() as connection:
+        connection.execute("DELETE FROM class_files WHERE class_id = ? AND library_id = ?", (class_id, library_id))
+    _audit(user["id"], "class.remove_file", "class", class_id, {"library_id": library_id})
+
+
+def remove_member(class_id: int, member_id: int, user: dict) -> None:
+    if not is_class_manager(class_id, user):
+        raise AccountError("Удалять участников может только преподаватель")
+    if member_id == user["id"]:
+        raise AccountError("Нельзя удалить себя из класса")
+    with db() as connection:
+        connection.execute("DELETE FROM memberships WHERE class_id = ? AND user_id = ?", (class_id, member_id))
+        connection.execute("DELETE FROM class_staff WHERE class_id = ? AND user_id = ?", (class_id, member_id))
+        connection.execute("DELETE FROM group_members WHERE user_id = ? AND group_id IN (SELECT id FROM groups WHERE class_id = ?)", (member_id, class_id))
+    _audit(user["id"], "class.remove_member", "class", class_id, {"member_id": member_id})
+
+
+# ------------------------------- задания -------------------------------
+
+
+def _assignment_row(row) -> dict:
+    def g(key, default=None):
+        try:
+            return row[key]
+        except (KeyError, IndexError):
+            return default
+    try:
+        rubric = json.loads(g("rubric", "[]") or "[]")
+    except (TypeError, ValueError):
+        rubric = []
+    try:
+        target_user_ids = json.loads(g("target_user_ids", "[]") or "[]")
+    except (TypeError, ValueError):
+        target_user_ids = []
+    return {
+        "id": int(row["id"]),
+        "class_id": int(row["class_id"]),
+        "title": row["title"],
+        "description": g("description", "") or "",
+        "instructions": g("instructions", "") or "",
+        "kind": g("kind", "report") or "report",
+        "deadline": g("deadline", "") or "",
+        "max_points": int(g("max_points", 100) or 100),
+        "rubric": rubric,
+        "status": g("status", "draft") or "draft",
+        "target": g("target", "all") or "all",
+        "target_group_id": g("target_group_id"),
+        "target_user_ids": target_user_ids,
+        "created_by": int(row["created_by"]),
+        "created_at": row["created_at"],
+        "updated_at": g("updated_at", "") or "",
+        "published_at": g("published_at", "") or "",
+        "closed_at": g("closed_at", "") or "",
+    }
+
+
+def create_assignment(class_id: int, user: dict, **fields) -> dict:
+    if not is_class_manager(class_id, user):
+        raise AccountError("Создавать задания может только преподаватель")
+    title = (fields.get("title") or "").strip()
+    if len(title) < 2:
+        raise AccountError("Название задания слишком короткое")
+    now = _now()
+    with db() as connection:
+        cursor = connection.execute(
+            "INSERT INTO assignments (class_id, title, description, instructions, kind, deadline,"
+            " max_points, rubric, status, target, target_group_id, target_user_ids, created_by,"
+            " created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?)",
+            (
+                class_id,
+                title,
+                (fields.get("description") or "").strip()[:4000],
+                (fields.get("instructions") or "").strip()[:8000],
+                fields.get("kind") or "report",
+                (fields.get("deadline") or "").strip()[:40],
+                int(fields.get("max_points") or 100),
+                json.dumps(fields.get("rubric") or [], ensure_ascii=False),
+                fields.get("target") or "all",
+                fields.get("target_group_id"),
+                json.dumps(fields.get("target_user_ids") or [], ensure_ascii=False),
+                user["id"],
+                now,
+                now,
+            ),
+        )
+        assignment_id = int(cursor.lastrowid)
+        # материалы
+        for lid in fields.get("materials") or []:
+            try:
+                connection.execute(
+                    "INSERT OR IGNORE INTO assignment_materials (assignment_id, library_id, added_at) VALUES (?, ?, ?)",
+                    (assignment_id, int(lid), now),
+                )
+            except Exception:
+                pass
+    _audit(user["id"], "assignment.create", "assignment", assignment_id, {"class_id": class_id, "title": title})
+    return get_assignment(assignment_id, user)
+
+
+def get_assignment(assignment_id: int, user: dict) -> dict:
+    with db() as connection:
+        row = connection.execute("SELECT * FROM assignments WHERE id = ?", (assignment_id,)).fetchone()
+        if row is None:
+            raise AccountError("Задание не найдено")
+        a = _assignment_row(row)
+        class_id = a["class_id"]
+        if not class_visible(class_id, user) and not is_class_manager(class_id, user):
+            raise AccountError("Задание не найдено")
+        mats = connection.execute(
+            "SELECT l.*, u.name AS owner_name, EXISTS(SELECT 1 FROM favorites f WHERE f.library_id=l.id AND f.user_id=?) AS favorite"
+            " FROM assignment_materials am JOIN library l ON l.id=am.library_id JOIN users u ON u.id=l.owner_id WHERE am.assignment_id=?",
+            (user["id"], assignment_id),
+        ).fetchall()
+        a["materials"] = [_library_row(r) for r in mats]
+        # сдачи
+        subs = connection.execute(
+            "SELECT s.*, u.name AS student_name FROM submissions s JOIN users u ON u.id=s.student_id"
+            " WHERE s.assignment_id = ? ORDER BY s.version DESC, s.created_at DESC",
+            (assignment_id,),
+        ).fetchall()
+        a["submissions"] = [_submission_row(s) for s in subs]
+        # комментарии по сдачам не тянем здесь
+    return a
+
+
+def _submission_row(row) -> dict:
+    def g(key, default=None):
+        try:
+            return row[key]
+        except (KeyError, IndexError):
+            return default
+    try:
+        content = json.loads(g("content", "{}") or "{}")
+    except (TypeError, ValueError):
+        content = {}
+    return {
+        "id": int(row["id"]),
+        "assignment_id": int(row["assignment_id"]),
+        "student_id": int(row["student_id"]),
+        "student_name": g("student_name", "") or "",
+        "version": int(row["version"]),
+        "status": g("status", "draft") or "draft",
+        "submitted_at": g("submitted_at", "") or "",
+        "grade": g("grade"),
+        "feedback": g("feedback", "") or "",
+        "reviewer_id": g("reviewer_id"),
+        "reviewed_at": g("reviewed_at", "") or "",
+        "content": content,
+        "file_library_id": g("file_library_id"),
+        "created_at": row["created_at"],
+        "updated_at": g("updated_at", "") or "",
+    }
+
+
+def list_assignments(class_id: int, user: dict) -> list[dict]:
+    if not class_visible(class_id, user) and not is_class_manager(class_id, user):
+        raise AccountError("Класс не найден")
+    with db() as connection:
+        rows = connection.execute(
+            "SELECT * FROM assignments WHERE class_id = ? ORDER BY created_at DESC", (class_id,)
+        ).fetchall()
+    result = []
+    for r in rows:
+        a = _assignment_row(r)
+        # студенты видят только published/closed
+        if not is_class_manager(class_id, user) and a["status"] == "draft":
+            continue
+        result.append(a)
+    return result
+
+
+def update_assignment(assignment_id: int, user: dict, **fields) -> dict:
+    a = get_assignment(assignment_id, user)
+    class_id = a["class_id"]
+    if not is_class_manager(class_id, user):
+        raise AccountError("Изменять задание может только преподаватель")
+    allowed = {"title", "description", "instructions", "kind", "deadline", "max_points", "rubric", "status", "target", "target_group_id", "target_user_ids"}
+    updates: list[str] = []
+    values: list[object] = []
+    for key, value in fields.items():
+        if key not in allowed:
+            continue
+        if key == "title":
+            value = (value or "").strip()
+            if len(value) < 2:
+                raise AccountError("Название задания слишком короткое")
+        if key in ("description", "instructions"):
+            value = (value or "").strip()
+        if key == "rubric":
+            value = json.dumps(value or [], ensure_ascii=False)
+        if key == "target_user_ids":
+            value = json.dumps(value or [], ensure_ascii=False)
+        if key == "status":
+            if value not in ("draft", "published", "closed"):
+                raise AccountError("Неизвестный статус задания")
+            if value == "published":
+                updates.append("published_at = ?")
+                values.append(_now())
+            if value == "closed":
+                updates.append("closed_at = ?")
+                values.append(_now())
+        updates.append(f"{key} = ?")
+        values.append(value)
+    if not updates:
+        raise AccountError("Нет изменений")
+    updates.append("updated_at = ?")
+    values.append(_now())
+    values.append(assignment_id)
+    with db() as connection:
+        connection.execute(f"UPDATE assignments SET {', '.join(updates)} WHERE id = ?", values)
+        # материалы: замена если передано
+        if "materials" in fields:
+            connection.execute("DELETE FROM assignment_materials WHERE assignment_id = ?", (assignment_id,))
+            for lid in fields.get("materials") or []:
+                try:
+                    connection.execute(
+                        "INSERT OR IGNORE INTO assignment_materials (assignment_id, library_id, added_at) VALUES (?, ?, ?)",
+                        (assignment_id, int(lid), _now()),
+                    )
+                except Exception:
+                    pass
+    _audit(user["id"], "assignment.update", "assignment", assignment_id, {k: v for k, v in fields.items() if k in allowed})
+    # уведомление студентам при публикации
+    if fields.get("status") == "published":
+        try:
+            with db() as connection:
+                members = connection.execute(
+                    "SELECT user_id FROM memberships WHERE class_id = ? AND status='active'", (class_id,)
+                ).fetchall()
+            for m in members:
+                notify(int(m["user_id"]), "assignment", "Новое задание", a["title"], f"assignment:{assignment_id}")
+        except Exception:
+            pass
+    return get_assignment(assignment_id, user)
+
+
+def delete_assignment(assignment_id: int, user: dict) -> None:
+    a = get_assignment(assignment_id, user)
+    if not is_class_manager(a["class_id"], user):
+        raise AccountError("Удалять задание может только преподаватель")
+    with db() as connection:
+        connection.execute("DELETE FROM assignments WHERE id = ?", (assignment_id,))
+    _audit(user["id"], "assignment.delete", "assignment", assignment_id, {})
+
+
+def submit_assignment(assignment_id: int, user: dict, content: dict | None = None, file_library_id: int | None = None, as_draft: bool = False) -> dict:
+    a = get_assignment(assignment_id, user)
+    class_id = a["class_id"]
+    if not class_visible(class_id, user):
+        raise AccountError("Задание не найдено")
+    if a["status"] not in ("published", "closed"):
+        raise AccountError("Задание ещё не опубликовано")
+    now = _now()
+    status = "draft" if as_draft else "submitted"
+    submitted_at = "" if as_draft else now
+    with db() as connection:
+        # версия
+        last = connection.execute(
+            "SELECT MAX(version) AS v FROM submissions WHERE assignment_id = ? AND student_id = ?",
+            (assignment_id, user["id"]),
+        ).fetchone()
+        version = int((last["v"] if last and last["v"] is not None else 0)) + 1
+        # если уже есть сданная — новая версия
+        cursor = connection.execute(
+            "INSERT INTO submissions (assignment_id, student_id, version, status, submitted_at, content,"
+            " file_library_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (assignment_id, user["id"], version, status, submitted_at,
+             json.dumps(content or {}, ensure_ascii=False), file_library_id, now, now),
+        )
+        sub_id = int(cursor.lastrowid)
+        # уведомление преподавателям
+    try:
+        with db() as connection:
+            managers = connection.execute(
+                "SELECT user_id FROM class_staff WHERE class_id = ?", (class_id,)
+            ).fetchall()
+            owner = connection.execute("SELECT owner_id FROM classes WHERE id = ?", (class_id,)).fetchone()
+        recipients = {int(m["user_id"]) for m in managers}
+        if owner:
+            recipients.add(int(owner["owner_id"]))
+        for rid in recipients:
+            notify(rid, "submission", "Новая сдача", f"{user['name']}: {a['title']}", f"submission:{sub_id}")
+    except Exception:
+        pass
+    _audit(user["id"], "submission.create", "submission", sub_id, {"assignment_id": assignment_id, "status": status})
+    return get_submission(sub_id, user)
+
+
+def get_submission(submission_id: int, user: dict) -> dict:
+    with db() as connection:
+        row = connection.execute(
+            "SELECT s.*, u.name AS student_name FROM submissions s JOIN users u ON u.id=s.student_id WHERE s.id = ?",
+            (submission_id,),
+        ).fetchone()
+        if row is None:
+            raise AccountError("Сдача не найдена")
+        sub = _submission_row(row)
+        a = None
+        try:
+            a = get_assignment(sub["assignment_id"], user)
+        except Exception:
+            pass
+        class_id = a["class_id"] if a else None
+        # доступ: студент-владелец или менеджер класса
+        if sub["student_id"] != user["id"] and not (class_id and is_class_manager(class_id, user)):
+            raise AccountError("Сдача не найдена")
+        comments = connection.execute(
+            "SELECT c.*, u.name AS author_name FROM submission_comments c JOIN users u ON u.id=c.author_id"
+            " WHERE c.submission_id = ? ORDER BY c.created_at", (submission_id,),
+        ).fetchall()
+        sub["comments"] = [
+            {"id": int(c["id"]), "author_id": int(c["author_id"]), "author_name": c["author_name"],
+             "body": c["body"], "created_at": c["created_at"]}
+            for c in comments
+        ]
+    return sub
+
+
+def grade_submission(submission_id: int, user: dict, grade: float | None, feedback: str = "", status: str = "graded") -> dict:
+    sub = get_submission(submission_id, user)
+    a = get_assignment(sub["assignment_id"], user)
+    if not is_class_manager(a["class_id"], user):
+        raise AccountError("Оценивать может только преподаватель")
+    if status not in ("graded", "returned"):
+        raise AccountError("Неизвестный статус оценки")
+    with db() as connection:
+        connection.execute(
+            "UPDATE submissions SET grade = ?, feedback = ?, status = ?, reviewer_id = ?, reviewed_at = ?, updated_at = ?"
+            " WHERE id = ?",
+            (grade, (feedback or "").strip()[:4000], status, user["id"], _now(), _now(), submission_id),
+        )
+    _audit(user["id"], "submission.grade", "submission", submission_id, {"grade": grade, "status": status})
+    # уведомление студенту
+    try:
+        notify(sub["student_id"], "grade", "Оценка по заданию", f"{a['title']}: {grade}", f"submission:{submission_id}")
+    except Exception:
+        pass
+    return get_submission(submission_id, user)
+
+
+def add_submission_comment(submission_id: int, user: dict, body: str) -> dict:
+    sub = get_submission(submission_id, user)
+    a = get_assignment(sub["assignment_id"], user)
+    if sub["student_id"] != user["id"] and not is_class_manager(a["class_id"], user):
+        raise AccountError("Нет доступа")
+    body = (body or "").strip()
+    if not body:
+        raise AccountError("Введите текст комментария")
+    with db() as connection:
+        cursor = connection.execute(
+            "INSERT INTO submission_comments (submission_id, author_id, body, created_at) VALUES (?, ?, ?, ?)",
+            (submission_id, user["id"], body[:4000], _now()),
+        )
+        cid = int(cursor.lastrowid)
+    # уведомление другой стороне
+    try:
+        if sub["student_id"] != user["id"]:
+            notify(sub["student_id"], "comment", "Новый комментарий", body[:200], f"submission:{submission_id}")
+        else:
+            # уведомить менеджеров
+            with db() as connection:
+                managers = connection.execute(
+                    "SELECT user_id FROM class_staff WHERE class_id = ?", (a["class_id"],)
+                ).fetchall()
+                owner = connection.execute("SELECT owner_id FROM classes WHERE id = ?", (a["class_id"],)).fetchone()
+            recipients = {int(m["user_id"]) for m in managers}
+            if owner:
+                recipients.add(int(owner["owner_id"]))
+            for rid in recipients:
+                notify(rid, "comment", "Новый комментарий", body[:200], f"submission:{submission_id}")
+    except Exception:
+        pass
+    _audit(user["id"], "submission.comment", "submission", submission_id, {})
+    return {"id": cid}
+
+
+# ------------------------------- объявления -------------------------------
+
+
+def create_announcement(class_id: int, user: dict, title: str, body: str = "", pinned: bool = False, target: str = "all") -> dict:
+    if not is_class_manager(class_id, user):
+        raise AccountError("Публиковать объявления может только преподаватель")
+    title = (title or "").strip()
+    if len(title) < 2:
+        raise AccountError("Заголовок слишком короткий")
+    with db() as connection:
+        cursor = connection.execute(
+            "INSERT INTO announcements (class_id, author_id, title, body, pinned, target, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (class_id, user["id"], title, (body or "").strip()[:8000], 1 if pinned else 0, target or "all", _now()),
+        )
+        ann_id = int(cursor.lastrowid)
+        members = connection.execute(
+            "SELECT user_id FROM memberships WHERE class_id = ? AND status='active'", (class_id,)
+        ).fetchall()
+    for m in members:
+        if int(m["user_id"]) != user["id"]:
+            notify(int(m["user_id"]), "announcement", title, (body or "")[:200], f"announcement:{ann_id}")
+    _audit(user["id"], "announcement.create", "announcement", ann_id, {"class_id": class_id})
+    return get_announcement(ann_id, user)
+
+
+def get_announcement(announcement_id: int, user: dict) -> dict:
+    with db() as connection:
+        row = connection.execute(
+            "SELECT a.*, u.name AS author_name FROM announcements a JOIN users u ON u.id=a.author_id WHERE a.id = ?",
+            (announcement_id,),
+        ).fetchone()
+        if row is None:
+            raise AccountError("Объявление не найдено")
+        return _announcement_row(row)
+
+
+def _announcement_row(row) -> dict:
+    return {
+        "id": int(row["id"]),
+        "class_id": int(row["class_id"]),
+        "author_id": int(row["author_id"]),
+        "author_name": row["author_name"] if "author_name" in row.keys() else "",
+        "title": row["title"],
+        "body": row["body"] or "",
+        "pinned": bool(row["pinned"]),
+        "target": row["target"] or "all",
+        "created_at": row["created_at"],
+    }
+
+
+def list_announcements(class_id: int, user: dict) -> list[dict]:
+    if not class_visible(class_id, user) and not is_class_manager(class_id, user):
+        raise AccountError("Класс не найден")
+    with db() as connection:
+        rows = connection.execute(
+            "SELECT a.*, u.name AS author_name FROM announcements a JOIN users u ON u.id=a.author_id"
+            " WHERE a.class_id = ? ORDER BY a.pinned DESC, a.created_at DESC", (class_id,)
+        ).fetchall()
+    return [_announcement_row(r) for r in rows]
+
+
+def delete_announcement(announcement_id: int, user: dict) -> None:
+    with db() as connection:
+        row = connection.execute("SELECT class_id, author_id FROM announcements WHERE id = ?", (announcement_id,)).fetchone()
+        if row is None:
+            raise AccountError("Объявление не найдено")
+        class_id = int(row["class_id"])
+        if not is_class_manager(class_id, user) and int(row["author_id"]) != user["id"]:
+            raise AccountError("Удалять объявление может только автор или преподаватель")
+        connection.execute("DELETE FROM announcements WHERE id = ?", (announcement_id,))
+    _audit(user["id"], "announcement.delete", "announcement", announcement_id, {})
+
+
+def mark_announcement_read(announcement_id: int, user: dict) -> None:
+    with db() as connection:
+        connection.execute(
+            "INSERT OR IGNORE INTO announcement_reads (announcement_id, user_id, read_at) VALUES (?, ?, ?)",
+            (announcement_id, user["id"], _now()),
+        )
+
+
+# ------------------------------- прогресс -------------------------------
+
+
+def student_progress(user: dict, class_id: int | None = None) -> list[dict]:
+    """Прогресс студента по заданиям класса/всех классов."""
+    classes = [class_id] if class_id else [c["id"] for c in list_classes(user)]
+    result = []
+    for cid in classes:
+        try:
+            assignments = list_assignments(cid, user)
+            assignments = [get_assignment(a["id"], user) for a in assignments]
+        except Exception:
+            continue
+        for a in assignments:
+            subs = [s for s in a.get("submissions", []) if s["student_id"] == user["id"]]
+            latest = subs[0] if subs else None
+            status = "not_started"
+            if latest:
+                status = latest["status"]
+                if latest["status"] == "graded":
+                    status = "graded"
+                elif latest["status"] == "returned":
+                    status = "needs_revision"
+            # просрочка
+            overdue = False
+            if a.get("deadline") and status in ("not_started", "draft"):
+                try:
+                    if datetime.fromisoformat(a["deadline"]) < datetime.now(timezone.utc):
+                        overdue = True
+                except ValueError:
+                    pass
+            result.append({
+                "class_id": cid,
+                "assignment_id": a["id"],
+                "title": a["title"],
+                "status": status,
+                "grade": latest["grade"] if latest else None,
+                "deadline": a.get("deadline", ""),
+                "overdue": overdue,
+                "submitted_at": latest["submitted_at"] if latest else "",
+            })
+    return result
+
+
+def class_progress(class_id: int, user: dict) -> dict:
+    """Сводка прогресса класса для преподавателя."""
+    if not is_class_manager(class_id, user):
+        raise AccountError("Доступ запрещён")
+    assignments = [get_assignment(a["id"], user) for a in list_assignments(class_id, user)]
+    members = [m for m in class_detail(class_id, user).get("members_detail", []) if m["role"] != "teacher"]
+    matrix = []
+    for m in members:
+        row = {"student_id": m["id"], "student_name": m["name"], "tasks": {}}
+        for a in assignments:
+            subs = [s for s in a.get("submissions", []) if s["student_id"] == m["id"]]
+            latest = subs[0] if subs else None
+            row["tasks"][a["id"]] = {
+                "status": latest["status"] if latest else "not_started",
+                "grade": latest["grade"] if latest else None,
+            }
+        matrix.append(row)
+    return {
+        "class_id": class_id,
+        "assignments": [{"id": a["id"], "title": a["title"], "deadline": a.get("deadline", "")} for a in assignments],
+        "students": matrix,
+    }
+
+
+# ------------------------------- экспорт -------------------------------
+
+
+def export_class_csv(class_id: int, user: dict) -> str:
+    if not is_class_manager(class_id, user):
+        raise AccountError("Доступ запрещён")
+    progress = class_progress(class_id, user)
+    lines = []
+    header = ["student"] + [a["title"] for a in progress["assignments"]]
+    lines.append(",".join(_csv_escape(h) for h in header))
+    for s in progress["students"]:
+        row = [s["student_name"]]
+        for a in progress["assignments"]:
+            t = s["tasks"].get(a["id"], {})
+            val = t.get("status", "not_started")
+            if t.get("grade") is not None:
+                val = f"{val}:{t['grade']}"
+            row.append(val)
+        lines.append(",".join(_csv_escape(v) for v in row))
+    return "\n".join(lines)
+
+
+def _csv_escape(value) -> str:
+    text = str(value or "")
+    if "," in text or '"' in text or "\n" in text:
+        return '"' + text.replace('"', '""') + '"'
+    return text
+
+
+# ------------------------------- аудит чтение -------------------------------
+
+
+def list_audit(user: dict, target_type: str = "", target_id: int | None = None, limit: int = 100) -> list[dict]:
+    if not user.get("is_admin") and user["role"] not in ("teacher", "assistant"):
+        raise AccountError("Доступ запрещён")
+    with db() as connection:
+        query = "SELECT a.*, u.name AS actor_name FROM audit_log a LEFT JOIN users u ON u.id=a.actor_id WHERE 1=1"
+        params: list[object] = []
+        if target_type:
+            query += " AND a.target_type = ?"
+            params.append(target_type)
+        if target_id is not None:
+            query += " AND a.target_id = ?"
+            params.append(target_id)
+        query += " ORDER BY a.created_at DESC LIMIT ?"
+        params.append(int(limit))
+        rows = connection.execute(query, params).fetchall()
+    return [
+        {
+            "id": int(r["id"]),
+            "actor_id": r["actor_id"],
+            "actor_name": r["actor_name"] if "actor_name" in r.keys() else "",
+            "action": r["action"],
+            "target_type": r["target_type"] or "",
+            "target_id": r["target_id"],
+            "details": r["details"] or "{}",
+            "created_at": r["created_at"],
+        }
+        for r in rows
+    ]
 
 
 init_db()
