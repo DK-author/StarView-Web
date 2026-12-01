@@ -1,14 +1,18 @@
 /*
  * StarView Studio — точка входа UI.
  *
- * Новый каркас: шапка с действиями, левая панель (файлы, каналы, палитра),
- * сцена с режимами 3D / 2D / Split, инспектор справа. Логика работы с
- * файлами, разрезом и шероховатостью повторяет viewer3d.py.
+ * Шапка с действиями, левая панель (файлы, каналы, палитра), сцена с режимами
+ * 3D / 2D / Split, инспектор справа (слои, инструменты, обработка, свет, вид).
+ * Разрез, шероховатость и обработка повторяют логику viewer3d.py, профиль и
+ * измерения считает сервер по исходным данным канала.
  */
 import {
   apiBase,
   decodeFloat32,
   fetchChannel,
+  requestDistance,
+  requestProcessing,
+  requestProfile,
   requestRoughness,
   resetApiBase,
   uploadSpm,
@@ -17,6 +21,8 @@ import { PALETTES, gradientCss, palette, sampleColor } from "./palette.js";
 import { SurfaceView } from "./surface.js";
 import { MapView } from "./map.js";
 import { Gallery } from "./gallery.js";
+import { ProfilePanel, formatLength, formatValue } from "./profile.js";
+import { applyStatic, setLang, t } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -26,11 +32,15 @@ const el = {
   browseBtn: $("browse-btn"),
   btnFolder: $("btn-folder"),
   btnOpen: $("btn-open"),
+  btnHelp: $("btn-help"),
   btnCommand: $("btn-command"),
   btnSettings: $("btn-settings"),
   emptyOpen: $("empty-open"),
   emptyFolder: $("empty-folder"),
   crumbFile: document.querySelector("#crumb .crumb-file"),
+  sidebar: $("sidebar"),
+  inspector: $("inspector"),
+  layout: $("layout"),
   fileList: $("file-list"),
   channelList: $("channel-list"),
   paletteGrid: $("palette-grid"),
@@ -39,6 +49,8 @@ const el = {
   stage: $("stage"),
   viewSwitch: $("view-switch"),
   mapCanvas: $("map-canvas"),
+  mapOverlay: $("map-overlay"),
+  mapWrap: $("map-wrap"),
   mapEmpty: $("map-empty"),
   emptyState: $("empty-state"),
   colorScale: $("color-scale"),
@@ -49,14 +61,42 @@ const el = {
   metricRq: $("metric-rq"),
   metricDz: $("metric-dz"),
   metricSize: $("metric-size"),
+  profilePanel: $("profile-panel"),
+  profileCanvas: $("profile-canvas"),
+  profileMetrics: $("profile-metrics"),
+  profileClose: $("profile-close"),
   geometry: $("geometry-channel"),
   overlay: $("overlay-channel"),
   cutBtn: $("cut-btn"),
   roughnessBtn: $("roughness-btn"),
+  distanceBtn: $("distance-btn"),
   btnResetCut: $("btn-reset-cut"),
+  selectMode: $("select-mode"),
   modeHint: $("mode-hint"),
   btnResetView: $("btn-reset-view"),
+  btnFly: $("btn-fly"),
+  btnAxes: $("btn-axes"),
   btnScreenshot: $("btn-screenshot"),
+  procPlane: $("proc-plane"),
+  procMedian: $("proc-median"),
+  procRowLevel: $("proc-rowlevel"),
+  procSmooth: $("proc-smooth"),
+  procReset: $("proc-reset"),
+  lightAzimuth: $("light-azimuth"),
+  lightElevation: $("light-elevation"),
+  lightIntensity: $("light-intensity"),
+  lightShadows: $("light-shadows"),
+  lightReset: $("light-reset"),
+  lightAzimuthVal: $("light-azimuth-val"),
+  lightElevationVal: $("light-elevation-val"),
+  lightIntensityVal: $("light-intensity-val"),
+  viewDetail: $("view-detail"),
+  viewZScale: $("view-zscale"),
+  viewAspect: $("view-aspect"),
+  viewZScaleVal: $("view-zscale-val"),
+  viewAspectVal: $("view-aspect-val"),
+  viewAxes: $("view-axes"),
+  viewGrid: $("view-grid"),
   infoFile: $("info-file"),
   infoSize: $("info-size"),
   infoChannel: $("info-channel"),
@@ -77,13 +117,20 @@ const el = {
   settingsDialog: $("settings-dialog"),
   language: $("language-select"),
   theme: $("theme-select"),
+  settingsAxes: $("settings-axes"),
+  settingsGrid: $("settings-grid"),
+  settingsDetail: $("settings-detail"),
+  settingsResetLayout: $("settings-reset-layout"),
   settingsClose: $("settings-close"),
+  helpDialog: $("help-dialog"),
+  helpClose: $("help-close"),
   galleryDialog: $("gallery-dialog"),
   galleryGrid: $("gallery-grid"),
   galleryEmpty: $("gallery-empty"),
   galleryCount: $("gallery-count"),
   galleryTitle: $("gallery-title"),
   gallerySearch: $("gallery-search"),
+  gallerySort: $("gallery-sort"),
   galleryPick: $("gallery-pick"),
   galleryClose: $("gallery-close"),
   galleryProgress: $("gallery-progress"),
@@ -93,6 +140,37 @@ const el = {
   overlayEl: $("loading-overlay"),
   toast: $("toast"),
 };
+
+const DEFAULT_PREFS = {
+  theme: "dark",
+  lang: "ru",
+  detail: 512,
+  axes: "extent",
+  grid: true,
+  zScale: 1,
+  aspect: 1,
+  light: { azimuth: 140, elevation: 42, intensity: 0.85, shadows: true },
+  cmap: "copper",
+  view: "split",
+  split: 55,
+  sidebar: 232,
+  inspector: 306,
+};
+
+function loadPrefs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem("afm-prefs") || "{}");
+    return {
+      ...DEFAULT_PREFS,
+      ...raw,
+      light: { ...DEFAULT_PREFS.light, ...(raw.light || {}) },
+    };
+  } catch (err) {
+    return { ...DEFAULT_PREFS, light: { ...DEFAULT_PREFS.light } };
+  }
+}
+
+const prefs = loadPrefs();
 
 const state = {
   sessionId: null,
@@ -106,30 +184,50 @@ const state = {
   colorValues: null,
   rows: 0,
   cols: 0,
+  gmin: 0,
+  gmax: 1,
   min: 0,
   max: 1,
-  cmap: "copper",
   unit: "",
   scale: 0,
+  cmap: prefs.cmap,
   mode: null,
-  view: "split",
+  view: prefs.view,
   busy: false,
   files: [],
   rangeMin: null,
   rangeMax: null,
   contrast: 0,
   offset: 0,
+  selectShape: "rect",
+  cutLine: null,
+  status: { key: "status.readyHint", vars: null, kind: "idle" },
 };
 
 let surface = null;
 let map = null;
 let gallery = null;
+let profilePanel = null;
 let toastTimer = null;
 
 /* ------------------------------ сообщения ------------------------------ */
 
-function setStatus(message, kind = "idle") {
-  el.status.textContent = message;
+function setStatus(key, vars = null, kind = "idle") {
+  state.status = { key, vars, kind };
+  renderStatus();
+}
+
+function setStatusRaw(text, kind = "idle") {
+  state.status = { raw: text, kind };
+  renderStatus();
+}
+
+function renderStatus() {
+  const { key, vars, raw, kind } = state.status;
+  // Названия режимов осей храним ключом, а не готовым текстом: иначе после
+  // смены языка в строке остаётся перевод предыдущего языка.
+  const resolved = vars && vars.modeKey ? { ...vars, mode: t(`view.axes.${vars.modeKey}`) } : vars;
+  el.status.textContent = raw || t(key, resolved);
   el.statusDot.classList.toggle("ok", kind === "ok");
   el.statusDot.classList.toggle("busy", kind === "busy");
   el.statusDot.classList.toggle("error", kind === "error");
@@ -141,18 +239,21 @@ function showToast(message, kind = "info") {
   el.toast.classList.toggle("success", kind === "success");
   el.toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    el.toast.hidden = true;
-  }, kind === "error" ? 9000 : 4000);
+  toastTimer = setTimeout(
+    () => {
+      el.toast.hidden = true;
+    },
+    kind === "error" ? 9000 : 4200,
+  );
 }
 
-function setBusy(value, text = "Загрузка…") {
+function setBusy(value, key = "loading.upload") {
   state.busy = value;
   el.overlayEl.hidden = !value;
-  el.overlayEl.querySelector(".overlay-text").textContent = text;
+  el.overlayEl.querySelector(".overlay-text").textContent = t(key);
   el.fileInput.disabled = value;
   el.btnOpen.classList.toggle("disabled", value);
-  if (value) setStatus(text, "busy");
+  if (value) setStatus(key, null, "busy");
 }
 
 /* ----------------------------- цвет и диапазон ----------------------------- */
@@ -174,18 +275,12 @@ function applyColors() {
   el.scaleGradient.style.background = gradientCss(palette(state.cmap));
   const lo = state.rangeMin !== null ? state.rangeMin : state.min;
   const hi = state.rangeMax !== null ? state.rangeMax : state.max;
-  el.scaleMin.textContent = fmt(lo);
-  el.scaleMax.textContent = fmt(hi);
+  el.scaleMin.textContent = formatValue(lo);
+  el.scaleMax.textContent = formatValue(hi);
 }
 
-function fmt(value) {
-  const abs = Math.abs(value);
-  if (abs !== 0 && (abs >= 1e4 || abs < 1e-2)) return value.toExponential(2);
-  return value.toFixed(3);
-}
-
-function cssVar(name) {
-  return getComputedStyle(document.body).getPropertyValue(name).trim();
+function cssVar(name, fallback = "") {
+  return getComputedStyle(document.body).getPropertyValue(name).trim() || fallback;
 }
 
 /* -------------------------------- палитра -------------------------------- */
@@ -216,11 +311,17 @@ function syncPalette() {
 function setCmap(name) {
   if (!PALETTES[name]) return;
   state.cmap = name;
+  prefs.cmap = name;
+  savePrefs();
   syncPalette();
   applyColors();
 }
 
 /* --------------------------------- каналы --------------------------------- */
+
+function channelLabel(name) {
+  return state.labels[name] || name;
+}
 
 function renderChannels() {
   el.geometry.replaceChildren();
@@ -228,11 +329,11 @@ function renderChannels() {
 
   const relief = document.createElement("option");
   relief.value = "";
-  relief.textContent = "(Рельеф)";
+  relief.textContent = t("field.relief");
   el.overlay.append(relief);
 
   for (const channel of state.channels) {
-    const label = state.labels[channel] || channel;
+    const label = channelLabel(channel);
     const geo = document.createElement("option");
     geo.value = channel;
     geo.textContent = label;
@@ -259,15 +360,15 @@ function renderChannels() {
   if (!state.channels.length) {
     const empty = document.createElement("li");
     empty.className = "channel-empty";
-    empty.textContent = "Откройте файл";
+    empty.textContent = t("channels.empty");
     el.channelList.append(empty);
     return;
   }
 
   for (const channel of state.channels) {
     const item = document.createElement("li");
-    item.textContent = state.labels[channel] || channel;
-    item.title = `Показать канал «${channel}»`;
+    item.textContent = channelLabel(channel);
+    item.title = channel;
     item.classList.toggle("active", channel === state.geometryChannel);
     item.addEventListener("click", () => {
       if (state.geometryChannel === channel) return;
@@ -281,18 +382,22 @@ function renderChannels() {
 
 /* --------------------------------- метрики --------------------------------- */
 
-function updateInfo(gmin, gmax) {
-  const label = state.labels[state.geometryChannel] || state.geometryChannel || "—";
+function updateInfo() {
+  const label = channelLabel(state.geometryChannel) || "—";
   el.infoFile.textContent = state.filename || "—";
   el.infoSize.textContent = state.rows ? `${state.rows} × ${state.cols} px` : "—";
   el.infoChannel.textContent = label;
-  el.infoRange.textContent = state.rows ? `${fmt(gmin)} … ${fmt(gmax)}` : "—";
-  el.crumbFile.textContent = state.filename || "нет файла";
+  el.infoRange.textContent = state.rows
+    ? `${formatValue(state.gmin)} … ${formatValue(state.gmax)}`
+    : "—";
+  el.crumbFile.textContent = state.filename || "—";
   el.inspectorNote.textContent = state.rows
     ? `${state.unit || ""}${state.scale ? ` · ${state.scale.toFixed(2)} нм/px` : ""}`.trim() || "—"
     : "—";
 
-  el.metricDz.textContent = state.rows ? `${fmt(gmax - gmin)} ${state.unit}`.trim() : "—";
+  el.metricDz.textContent = state.rows
+    ? `${formatValue(state.gmax - state.gmin)} ${state.unit}`.trim()
+    : "—";
   el.metricSize.textContent = state.rows ? `${state.rows}×${state.cols}` : "—";
   el.statusMeta.textContent = state.rows
     ? `${label} · ${state.rows}×${state.cols}${state.scale ? ` · ${state.scale.toFixed(2)} нм/px` : ""}`
@@ -300,40 +405,70 @@ function updateInfo(gmin, gmax) {
 }
 
 function setRoughness(ra, rq, unit) {
-  el.metricRa.textContent = Number.isFinite(ra) ? `${ra.toFixed(2)} ${unit}`.trim() : "—";
-  el.metricRq.textContent = Number.isFinite(rq) ? `${rq.toFixed(2)} ${unit}`.trim() : "—";
+  el.metricRa.textContent = Number.isFinite(ra) ? `${formatValue(ra)} ${unit}`.trim() : "—";
+  el.metricRq.textContent = Number.isFinite(rq) ? `${formatValue(rq)} ${unit}`.trim() : "—";
 }
 
 /* ------------------------------ отрисовка сцены ------------------------------ */
 
-function presentSurface({ heights, colorValues, rows, cols, gmin, gmax, cmin, cmax, unit, scale }) {
-  state.heights = heights;
-  state.colorValues = colorValues;
-  state.rows = rows;
-  state.cols = cols;
-  state.min = cmin;
-  state.max = cmax;
-  state.unit = unit || "";
-  state.scale = Number.isFinite(scale) ? scale : 0;
+function surfaceOptions() {
+  surface.setTheme(prefs.theme === "dark");
+  surface.setDetail(prefs.detail);
+  surface.setLight(prefs.light);
+  surface.setAxesMode(prefs.axes);
+  surface.setGridVisible(prefs.grid);
+}
+
+function presentSurface(payload, { keepCut = false } = {}) {
+  state.heights = payload.heights;
+  state.colorValues = payload.colorValues || payload.heights;
+  state.rows = payload.rows;
+  state.cols = payload.cols;
+  state.gmin = payload.gmin;
+  state.gmax = payload.gmax;
+  state.min = payload.cmin;
+  state.max = payload.cmax;
+  state.unit = payload.unit || "";
+  state.scale = Number.isFinite(payload.scale) ? payload.scale : 0;
   state.rangeMin = null;
   state.rangeMax = null;
   state.contrast = 0;
   state.offset = 0;
 
-  surface.build(heights, rows, cols, gmin, gmax);
-  map.setData(colorValues, rows, cols);
+  surface.setScale(state.scale, state.unit);
+  surface.setAxesMode(prefs.axes);
+  surface.build(state.heights, state.rows, state.cols, state.gmin, state.gmax);
+  surface.setZScale(prefs.zScale);
+  surface.setAspect(prefs.aspect);
+
+  map.setData(state.colorValues, state.rows, state.cols);
+  map.setScale(state.scale, state.unit);
   map.setPartVisibility(true, true);
   applyColors();
 
+  if (!keepCut) {
+    profilePanel.clear();
+    state.cutLine = null;
+    el.stage.classList.remove("has-profile");
+  }
+
   el.emptyState.classList.add("hidden");
   el.colorScale.hidden = false;
+  paletteRangeSync();
   setRoughness(NaN, NaN, "");
-  updateInfo(gmin, gmax);
+  updateInfo();
+}
+
+function paletteRangeSync() {
+  el.colorMin.value = "0";
+  el.colorMax.value = "1000";
+  el.colorContrast.value = "0";
+  el.colorOffset.value = "0";
 }
 
 async function loadChannels() {
   if (!state.sessionId || state.busy) return;
-  setBusy(true, "Чтение канала…");
+  setBusy(true, "loading.channel");
   try {
     const geometry = await fetchChannel(state.sessionId, state.geometryChannel);
     const heights = decodeFloat32(geometry.data_b64, geometry.rows, geometry.cols);
@@ -344,7 +479,7 @@ async function loadChannels() {
       colorChannel = await fetchChannel(state.sessionId, state.overlayChannel);
       colorValues = decodeFloat32(colorChannel.data_b64, colorChannel.rows, colorChannel.cols);
       if (colorValues.length !== heights.length) {
-        showToast("Размеры канала наложения не совпадают — наложение отключено", "error");
+        showToast(t("toast.overlayMismatch"), "error");
         colorValues = heights;
         state.overlayChannel = null;
         el.overlay.value = "";
@@ -363,16 +498,17 @@ async function loadChannels() {
       unit: colorChannel.unit || geometry.unit,
       scale: geometry.scale_nm_per_pixel,
     });
-    setStatus(`Канал: ${state.labels[state.geometryChannel] || state.geometryChannel}`, "ok");
+    updateFileThumb();
+    setStatus("status.channel", { name: channelLabel(state.geometryChannel) }, "ok");
   } catch (error) {
     if (error.status === 404) {
       state.files = state.files.filter((file) => file.session_id !== state.sessionId);
       renderFileList();
-      showToast("Сессия файла на сервере истекла — откройте файл снова", "error");
-      setStatus("Файл недоступен — откройте его снова", "error");
+      showToast(t("status.expired"), "error");
+      setStatus("status.unavailable", null, "error");
     } else {
       showToast(error.message, "error");
-      setStatus("Ошибка чтения канала", "error");
+      setStatus("status.channelFailed", null, "error");
     }
   } finally {
     setBusy(false);
@@ -381,16 +517,49 @@ async function loadChannels() {
 
 /* -------------------------------- загрузка -------------------------------- */
 
-async function handleFile(file) {
+function captureThumb(source, side = 30) {
+  const canvas = document.createElement("canvas");
+  canvas.width = side;
+  canvas.height = side;
+  const ctx = canvas.getContext("2d");
+  const sourceWidth = source.width;
+  const sourceHeight = source.height;
+  const crop = Math.min(sourceWidth, sourceHeight);
+  ctx.drawImage(
+    source,
+    (sourceWidth - crop) / 2,
+    (sourceHeight - crop) / 2,
+    crop,
+    crop,
+    0,
+    0,
+    side,
+    side,
+  );
+  return canvas;
+}
+
+function updateFileThumb() {
+  const entry = state.files.find((file) => file.session_id === state.sessionId);
+  if (!entry || !state.rows) return;
+  try {
+    entry.thumb = captureThumb(map.canvas);
+    renderFileList();
+  } catch (err) {
+    /* миниатюра не критична */
+  }
+}
+
+async function handleFile(file, options = {}) {
   if (state.busy) return;
   if (!file || !file.name.toLowerCase().endsWith(".spm")) {
-    showToast("Поддерживаются только файлы .spm", "error");
+    showToast(t("toast.notSpm"), "error");
     return;
   }
 
   if (gallery && gallery.isOpen) gallery.close();
   resetApiBase();
-  setBusy(true, "Загрузка и чтение каналов…");
+  setBusy(true, "loading.upload");
 
   try {
     const result = await uploadSpm(file);
@@ -419,14 +588,16 @@ async function handleFile(file) {
       scale: result.data.scale_nm_per_pixel,
     });
 
-    addFileToList(result);
+    addFileToList(result, options.thumb);
     renderFileList();
-    setStatus(`Открыт ${result.filename}`, "ok");
-    showToast(`Открыт ${result.filename}`, "success");
+    // Миниатюра для списка слева: либо из галереи папки, либо из 2D-карты.
+    updateFileThumb();
+    setStatus("status.opened", { name: result.filename }, "ok");
+    showToast(t("status.opened", { name: result.filename }), "success");
   } catch (error) {
     console.error(error);
     showToast(error.message, "error");
-    setStatus("Не удалось открыть файл", "error");
+    setStatus("status.openFailed", null, "error");
   } finally {
     setBusy(false);
     el.fileInput.value = "";
@@ -435,7 +606,7 @@ async function handleFile(file) {
 
 /* ------------------------------ список файлов ------------------------------ */
 
-function addFileToList(result) {
+function addFileToList(result, thumb) {
   if (state.files.some((file) => file.session_id === result.session_id)) return;
   state.files.unshift({
     session_id: result.session_id,
@@ -445,6 +616,7 @@ function addFileToList(result) {
     units: result.units || {},
     rows: result.rows,
     cols: result.cols,
+    thumb: thumb || null,
   });
 }
 
@@ -453,15 +625,29 @@ function renderFileList() {
   if (!state.files.length) {
     const empty = document.createElement("li");
     empty.className = "empty-files";
-    empty.textContent = "Файлы не загружены";
+    empty.textContent = t("files.empty");
     el.fileList.append(empty);
     return;
   }
   for (const file of state.files) {
     const item = document.createElement("li");
-    item.textContent = file.filename;
-    item.title = `${file.filename}\n${file.rows}×${file.cols} px`;
     item.classList.toggle("selected", file.session_id === state.sessionId);
+    item.title = `${file.filename}\n${file.rows}×${file.cols} px`;
+
+    if (file.thumb) {
+      const thumb = document.createElement("canvas");
+      thumb.className = "file-thumb";
+      thumb.width = 26;
+      thumb.height = 26;
+      thumb.getContext("2d").drawImage(file.thumb, 0, 0, 26, 26);
+      item.append(thumb);
+    }
+
+    const name = document.createElement("span");
+    name.className = "file-name";
+    name.textContent = file.filename;
+    item.append(name);
+
     item.addEventListener("click", () => activateFile(file.session_id));
     el.fileList.append(item);
   }
@@ -485,89 +671,228 @@ async function activateFile(id) {
 
 /* -------------------------------- инструменты -------------------------------- */
 
+const TOOL_BUTTONS = () => [
+  ["cut", el.cutBtn],
+  ["roughness", el.roughnessBtn],
+  ["distance", el.distanceBtn],
+];
+
+function syncToolButtons() {
+  for (const [mode, button] of TOOL_BUTTONS()) {
+    button.classList.toggle("active", state.mode === mode);
+  }
+  el.selectMode.hidden = state.mode !== "roughness";
+  el.selectMode.querySelectorAll("button").forEach((button) => {
+    button.classList.toggle("active", button.dataset.select === state.selectShape);
+  });
+}
+
+function setHint(key) {
+  state.hintKey = key;
+  el.modeHint.textContent = t(key);
+}
+
 function setMode(mode) {
   if (!state.heights) {
-    showToast("Сначала откройте файл .spm", "error");
-    el.cutBtn.classList.remove("active");
-    el.roughnessBtn.classList.remove("active");
+    showToast(t("status.noFile"), "error");
     state.mode = null;
+    syncToolButtons();
     return;
   }
 
   const next = state.mode === mode ? null : mode;
   state.mode = next;
+  map.setMode(next === "roughness" ? "roughness" : next);
+  map.setSelectShape(state.selectShape);
 
   if (next === "cut") {
-    el.roughnessBtn.classList.remove("active");
-    map.setMode("cut");
-    el.modeHint.textContent = "Точка A → точка B на 2D-карте";
-    setStatus("Режим разреза включён");
+    setHint("hint.cutA");
+    setStatus("status.cutOn");
   } else if (next === "roughness") {
-    el.cutBtn.classList.remove("active");
-    map.setMode("roughness");
-    el.modeHint.textContent = "Выделите прямоугольник на 2D-карте";
-    setStatus("Режим шероховатости включён");
+    setHint(state.selectShape === "lasso" ? "hint.lasso" : "hint.rect");
+    setStatus("status.roughOn");
+  } else if (next === "distance") {
+    setHint("hint.distance");
+    setStatus("status.distanceOn");
   } else {
-    map.setMode(null);
-    el.modeHint.textContent = "Выберите инструмент и работайте на 2D-карте.";
-    setStatus("Режим отключён");
+    setHint("hint.toolsIdle");
+    setStatus("status.modeOff");
   }
-
-  el.cutBtn.classList.toggle("active", next === "cut");
-  el.roughnessBtn.classList.toggle("active", next === "roughness");
+  syncToolButtons();
 }
 
 function onCutReady(line) {
+  state.cutLine = line;
   surface.splitData(line);
-  // Режим разреза завершён: сбрасываем состояние, иначе следующий клик по
-  // «Разрез» воспринимается как выключение уже неактивного режима.
-  state.mode = null;
-  el.cutBtn.classList.remove("active");
   map.setPartVisibility(surface.part1Visible, surface.part2Visible);
-  el.modeHint.textContent = "Клик по стороне линии скрывает/показывает эту половину";
-  setStatus("Разрез выполнен", "ok");
+  state.mode = null;
+  syncToolButtons();
+  setHint("hint.cutToggle");
+  setStatus("status.cutDone", null, "ok");
+  buildProfile(line);
 }
 
 function onTogglePart(side) {
   surface.togglePart(side);
   map.setPartVisibility(surface.part1Visible, surface.part2Visible);
   const visible = side === 1 ? surface.part1Visible : surface.part2Visible;
-  setStatus(`Половина ${side} ${visible ? "показана" : "скрыта"}`);
+  setStatus(visible ? "status.halfShown" : "status.halfHidden", { side }, "ok");
 }
 
 function resetCut() {
   surface.resetCut();
-  map.cutLine = null;
-  map.cutA = null;
-  map.cutB = null;
-  map.mousePos = null;
-  map.setPartVisibility(true, true);
-  map.render();
+  map.clearCut();
+  state.cutLine = null;
   state.mode = null;
-  el.cutBtn.classList.remove("active");
-  el.roughnessBtn.classList.remove("active");
-  map.setMode(null);
-  el.modeHint.textContent = "Разрез сброшен";
-  setStatus("Разрез сброшен");
+  el.stage.classList.remove("has-profile");
+  profilePanel.clear();
+  syncToolButtons();
+  setHint("hint.toolsIdle");
+  setStatus("status.cutReset");
 }
 
-async function calculateRoughness(rect) {
-  setBusy(true, "Расчёт шероховатости…");
+async function buildProfile(line) {
+  if (!state.sessionId || !line) return;
   try {
-    const result = await requestRoughness({
+    const payload = await requestProfile({
       session_id: state.sessionId,
       channel: state.geometryChannel,
-      x1: rect.x1,
-      y1: rect.y1,
-      x2: rect.x2,
-      y2: rect.y2,
+      a: { col: line.a.col, row: line.a.row },
+      b: { col: line.b.col, row: line.b.row },
     });
-    setRoughness(result.Ra, result.Rq, result.unit);
-    setStatus(`Ra = ${result.Ra.toFixed(3)} ${result.unit} · Rq = ${result.Rq.toFixed(3)} ${result.unit}`, "ok");
-    el.modeHint.textContent = `Ra = ${result.Ra.toFixed(3)} · Rq = ${result.Rq.toFixed(3)} ${result.unit}`;
-    showToast(`Ra = ${result.Ra.toFixed(3)} ${result.unit}, Rq = ${result.Rq.toFixed(3)} ${result.unit}`, "success");
+    profilePanel.show(payload);
+    el.stage.classList.add("has-profile");
+    setStatus(
+      "status.profile",
+      { l: formatLength(payload.length_nm), dz: `${formatValue(payload.dz)} ${payload.unit}`.trim() },
+      "ok",
+    );
   } catch (error) {
     showToast(error.message, "error");
+    setStatus("status.profileFailed", null, "error");
+  }
+}
+
+async function calculateRoughness(selection) {
+  if (!state.sessionId) return;
+  setBusy(true, "loading.rough");
+  try {
+    const payload = {
+      session_id: state.sessionId,
+      channel: state.geometryChannel,
+    };
+    if (selection.polygon) {
+      payload.polygon = selection.polygon;
+    } else {
+      const { rect } = selection;
+      Object.assign(payload, { x1: rect.x1, y1: rect.y1, x2: rect.x2, y2: rect.y2 });
+    }
+
+    const result = await requestRoughness(payload);
+    setRoughness(result.Ra, result.Rq, result.unit);
+    setStatus(
+      "status.roughResult",
+      { ra: result.Ra.toFixed(3), rq: result.Rq.toFixed(3), unit: result.unit },
+      "ok",
+    );
+    el.modeHint.textContent = t("status.roughResult", {
+      ra: result.Ra.toFixed(3),
+      rq: result.Rq.toFixed(3),
+      unit: result.unit,
+    });
+    showToast(
+      t("status.roughResult", { ra: result.Ra.toFixed(3), rq: result.Rq.toFixed(3), unit: result.unit }),
+      "success",
+    );
+  } catch (error) {
+    showToast(error.message, "error");
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function measureDistance(pair) {
+  if (!state.sessionId) return;
+  try {
+    const result = await requestDistance({
+      session_id: state.sessionId,
+      channel: state.geometryChannel,
+      a: { col: pair.a.col, row: pair.a.row },
+      b: { col: pair.b.col, row: pair.b.row },
+    });
+    map.setDistanceResult(result);
+    setStatus(
+      "status.distance",
+      {
+        l: formatLength(result.lateral_nm),
+        dz: `${formatValue(result.dz)} ${state.unit}`.trim(),
+        slope: result.slope_deg.toFixed(1),
+      },
+      "ok",
+    );
+    showToast(
+      t("status.distance", {
+        l: formatLength(result.lateral_nm),
+        dz: `${formatValue(result.dz)} ${state.unit}`.trim(),
+        slope: result.slope_deg.toFixed(1),
+      }),
+      "success",
+    );
+  } catch (error) {
+    showToast(error.message, "error");
+  }
+}
+
+/* -------------------------------- обработка -------------------------------- */
+
+const PROCESSING_LABELS = {
+  plane: "proc.plane",
+  median: "proc.median",
+  rowlevel: "proc.rowlevel",
+  smooth: "proc.smooth",
+  reset: "proc.reset",
+};
+
+async function applyProcessing(action) {
+  if (!state.sessionId) {
+    showToast(t("status.noFile"), "error");
+    return;
+  }
+  setBusy(true, "loading.proc");
+  try {
+    const result = await requestProcessing({
+      session_id: state.sessionId,
+      channel: state.geometryChannel,
+      action,
+      size: 3,
+    });
+
+    const data = result.data;
+    const heights = decodeFloat32(data.data_b64, data.rows, data.cols);
+    presentSurface({
+      heights,
+      colorValues: heights,
+      rows: data.rows,
+      cols: data.cols,
+      gmin: data.min,
+      gmax: data.max,
+      cmin: data.min,
+      cmax: data.max,
+      unit: data.unit,
+      scale: data.scale_nm_per_pixel,
+    });
+    updateFileThumb();
+
+    if (action === "plane") {
+      setStatus("status.planeDone", { a: result.info.a?.toFixed(4) ?? "0", b: result.info.b?.toFixed(4) ?? "0" }, "ok");
+    } else if (action === "reset") {
+      setStatus("status.original", null, "ok");
+    } else {
+      setStatus("status.filterDone", { name: t(PROCESSING_LABELS[action] || "card.processing") }, "ok");
+    }
+  } catch (error) {
+    showToast(error.message, "error");
+    setStatus("status.processFail", null, "error");
   } finally {
     setBusy(false);
   }
@@ -578,11 +903,16 @@ async function calculateRoughness(rect) {
 function setView(view) {
   const next = ["3d", "2d", "split"].includes(view) ? view : "split";
   state.view = next;
+  prefs.view = next;
+  savePrefs();
   el.stage.dataset.view = next;
   el.viewSwitch.querySelectorAll("button").forEach((button) => {
     button.classList.toggle("active", button.dataset.view === next);
   });
-  if (state.colorValues) map.render();
+  if (state.colorValues) {
+    map.render();
+    surface.drawAxes();
+  }
 }
 
 /* --------------------------------- гистограмма --------------------------------- */
@@ -609,7 +939,7 @@ function drawHistogram() {
   }
 
   const maxCount = Math.max(1, ...counts);
-  context.fillStyle = cssVar("--accent") || "#5ee9c6";
+  context.fillStyle = cssVar("--accent", "#5ee9c6");
   for (let bin = 0; bin < bins; bin += 1) {
     const barHeight = (counts[bin] / maxCount) * (height - 6);
     context.fillRect((bin / bins) * width, height - barHeight, width / bins - 1, barHeight);
@@ -617,7 +947,10 @@ function drawHistogram() {
 
   const rangeLo = state.rangeMin !== null ? state.rangeMin : lo;
   const rangeHi = state.rangeMax !== null ? state.rangeMax : hi;
-  for (const [value, color] of [[rangeLo, cssVar("--warn") || "#f5b759"], [rangeHi, cssVar("--danger") || "#f27d7d"]]) {
+  for (const [value, color] of [
+    [rangeLo, cssVar("--warn", "#f5b759")],
+    [rangeHi, cssVar("--danger", "#f27d7d")],
+  ]) {
     const x = ((value - lo) / span) * width;
     context.strokeStyle = color;
     context.lineWidth = 2;
@@ -640,7 +973,7 @@ function syncColorSliders() {
 
 function openColorDialog() {
   if (!state.heights) {
-    showToast("Сначала откройте файл .spm", "error");
+    showToast(t("status.noFile"), "error");
     return;
   }
   syncColorSliders();
@@ -660,52 +993,160 @@ function applyColorRange() {
   drawHistogram();
 }
 
-/* ------------------------------ языки интерфейса ------------------------------ */
+/* --------------------------------- язык --------------------------------- */
 
-// Тексты из LANGUAGES viewer3d.py (подписи полей и заголовки диалогов).
-const LANG = {
-  ru: {
-    "lbl-geometry": "Рельеф", "lbl-overlay": "Наложение",
-    "lbl-file": "Файл", "lbl-size": "Размер", "lbl-channel": "Канал", "lbl-heights": "Высоты",
-    "color-title": "Настройка цвета", "settings-title": "Настройки",
-    "lbl-language": "Язык", "lbl-theme": "Тема",
-  },
-  be: {
-    "lbl-geometry": "Рэльеф", "lbl-overlay": "Накладанне",
-    "lbl-file": "Файл", "lbl-size": "Памер", "lbl-channel": "Канал", "lbl-heights": "Вышыні",
-    "color-title": "Налада колеру", "settings-title": "Налады",
-    "lbl-language": "Мова", "lbl-theme": "Тэма",
-  },
-  en: {
-    "lbl-geometry": "Relief", "lbl-overlay": "Overlay",
-    "lbl-file": "File", "lbl-size": "Size", "lbl-channel": "Channel", "lbl-heights": "Heights",
-    "color-title": "Color settings", "settings-title": "Settings",
-    "lbl-language": "Language", "lbl-theme": "Theme",
-  },
-};
+function hintKeyForMode() {
+  if (state.cutLine) return "hint.cutToggle";
+  if (state.mode === "cut") return "hint.cutA";
+  if (state.mode === "roughness") return state.selectShape === "lasso" ? "hint.lasso" : "hint.rect";
+  if (state.mode === "distance") return "hint.distance";
+  return "hint.toolsIdle";
+}
 
 function applyLanguage(code) {
-  const dict = LANG[code] || LANG.ru;
-  for (const [id, text] of Object.entries(dict)) {
-    const node = document.getElementById(id);
-    if (node) node.textContent = text;
-  }
-  document.documentElement.lang = code;
+  prefs.lang = setLang(code);
+  el.language.value = prefs.lang;
+  savePrefs();
+
+  applyStatic();
+  renderStatus();
+  renderChannels();
+  renderFileList();
+  setHint(hintKeyForMode());
+  profilePanel.setEmptyText(t("profile.empty"));
+  profilePanel.refresh();
+  updateInfo();
+  if (state.files.length) gallery?.applyFilter();
+  if (!el.commandPalette.hidden) renderCommands(el.commandInput.value);
+  el.gallerySearch.placeholder = t("gallery.search");
+  el.commandInput.placeholder = t("command.placeholder");
 }
 
 /* --------------------------------- тема --------------------------------- */
 
 function applyTheme(theme) {
   const value = theme === "light" ? "light" : "dark";
+  prefs.theme = value;
   document.body.classList.toggle("dark-theme", value === "dark");
   document.body.classList.toggle("light-theme", value === "light");
   el.theme.value = value;
-  localStorage.setItem("afm-theme", value);
-  if (state.heights) drawHistogram();
+  if (surface) {
+    surface.setTheme(value === "dark");
+    surface.drawAxes();
+  }
+  if (map) map.render();
+  if (profilePanel) profilePanel.refresh();
+  if (!el.colorDialog.hidden) drawHistogram();
 }
 
 function isDark() {
   return document.body.classList.contains("dark-theme");
+}
+
+/* --------------------------------- настройки --------------------------------- */
+
+function savePrefs() {
+  try {
+    localStorage.setItem("afm-prefs", JSON.stringify(prefs));
+  } catch (err) {
+    /* приватный режим браузера — настройки просто не сохранятся */
+  }
+}
+
+function setLayoutVar(name, value) {
+  document.documentElement.style.setProperty(name, `${Math.round(value)}px`);
+}
+
+function applyLayout() {
+  setLayoutVar("--sidebar-w", prefs.sidebar);
+  setLayoutVar("--inspector-w", prefs.inspector);
+  el.stage.style.setProperty("--split", `${prefs.split}%`);
+}
+
+function resetLayout() {
+  prefs.sidebar = DEFAULT_PREFS.sidebar;
+  prefs.inspector = DEFAULT_PREFS.inspector;
+  prefs.split = DEFAULT_PREFS.split;
+  applyLayout();
+  savePrefs();
+  map.drawOverlay();
+  surface.drawAxes();
+}
+
+function applyLight() {
+  const { azimuth, elevation, intensity, shadows } = prefs.light;
+  el.lightAzimuth.value = String(azimuth);
+  el.lightElevation.value = String(elevation);
+  el.lightIntensity.value = String(intensity);
+  el.lightShadows.checked = Boolean(shadows);
+  el.lightAzimuthVal.textContent = `${azimuth}°`;
+  el.lightElevationVal.textContent = `${elevation}°`;
+  el.lightIntensityVal.textContent = intensity.toFixed(2);
+  if (surface) surface.setLight(prefs.light);
+}
+
+function applyAxes(mode) {
+  prefs.axes = ["off", "extent", "ticks"].includes(mode) ? mode : "extent";
+  el.viewAxes.value = prefs.axes;
+  el.settingsAxes.value = prefs.axes;
+  el.btnAxes.classList.toggle("active", prefs.axes !== "off");
+  if (surface) surface.setAxesMode(prefs.axes);
+  setStatus("status.axes", { modeKey: prefs.axes });
+}
+
+function applyGrid(visible) {
+  prefs.grid = Boolean(visible);
+  el.viewGrid.checked = prefs.grid;
+  el.settingsGrid.checked = prefs.grid;
+  if (surface) surface.setGridVisible(prefs.grid);
+}
+
+function applyDetail(value) {
+  prefs.detail = Number(value) || 512;
+  el.viewDetail.value = String(prefs.detail);
+  el.settingsDetail.value = String(prefs.detail);
+  savePrefs();
+  if (!surface || !state.heights) return;
+  surface.setDetail(prefs.detail);
+  surface.build(state.heights, state.rows, state.cols, state.gmin, state.gmax);
+  surface.setZScale(prefs.zScale);
+  surface.setAspect(prefs.aspect);
+  applyColors();
+  profilePanel.clear();
+  el.stage.classList.remove("has-profile");
+  state.cutLine = null;
+}
+
+function applyZScale(value) {
+  prefs.zScale = Math.max(0.2, Math.min(4, Number(value) || 1));
+  el.viewZScale.value = String(prefs.zScale);
+  el.viewZScaleVal.textContent = `${prefs.zScale.toFixed(1)}×`;
+  savePrefs();
+  if (surface) surface.setZScale(prefs.zScale);
+}
+
+function applyAspect(value) {
+  prefs.aspect = Math.max(0.3, Math.min(2, Number(value) || 1));
+  el.viewAspect.value = String(prefs.aspect);
+  el.viewAspectVal.textContent = `${prefs.aspect.toFixed(2)}×`;
+  savePrefs();
+  if (surface) surface.setAspect(prefs.aspect);
+}
+
+function applyPrefs() {
+  applyTheme(prefs.theme);
+  applyLayout();
+  applyLight();
+  applyAxes(prefs.axes);
+  applyGrid(prefs.grid);
+  applyDetail(prefs.detail);
+  el.viewZScale.value = String(prefs.zScale);
+  el.viewZScaleVal.textContent = `${prefs.zScale.toFixed(1)}×`;
+  el.viewAspect.value = String(prefs.aspect);
+  el.viewAspectVal.textContent = `${prefs.aspect.toFixed(2)}×`;
+  setCmap(prefs.cmap);
+  applyLanguage(prefs.lang);
+  setView(prefs.view);
 }
 
 /* ---------------------------- командная палитра ---------------------------- */
@@ -715,26 +1156,37 @@ let commandIndex = 0;
 
 function commandItems() {
   return [
-    { label: "Открыть файл .spm", hint: "Ctrl O", run: () => el.fileInput.click() },
-    { label: "Просмотр папки с превью", hint: "галерея", run: () => el.folderInput.click() },
-    { label: "Режим: 3D", run: () => setView("3d") },
-    { label: "Режим: 2D", run: () => setView("2d") },
-    { label: "Режим: Split", run: () => setView("split") },
-    { label: "Сбросить вид", hint: "R", run: resetView },
-    { label: "Скриншот 3D", run: takeScreenshot },
-    { label: "Инструмент: разрез", hint: "C", run: () => setMode("cut") },
-    { label: "Инструмент: Ra / Rq", run: () => setMode("roughness") },
-    { label: "Сбросить разрез", run: resetCut },
-    { label: "Диапазон и контраст", run: openColorDialog },
-    { label: "Настройки", run: () => { el.settingsDialog.hidden = false; } },
-    { label: "Тема: переключить", run: () => applyTheme(isDark() ? "light" : "dark") },
-    ...Object.keys(PALETTES).map((name) => ({ label: `Палитра: ${name}`, run: () => setCmap(name) })),
+    { label: t("cmd.open"), hint: "Ctrl O", run: () => el.fileInput.click() },
+    { label: t("cmd.folder"), run: openFolderPicker },
+    { label: t("cmd.view3d"), run: () => setView("3d") },
+    { label: t("cmd.view2d"), run: () => setView("2d") },
+    { label: t("cmd.viewsplit"), run: () => setView("split") },
+    { label: t("cmd.resetView"), hint: "R", run: resetView },
+    { label: t("cmd.fly"), hint: "F", run: toggleFly },
+    { label: t("cmd.screenshot"), run: takeScreenshot },
+    { label: t("cmd.cut"), hint: "C", run: () => setMode("cut") },
+    { label: t("cmd.roughness"), hint: "M", run: () => setMode("roughness") },
+    { label: t("cmd.distance"), hint: "D", run: () => setMode("distance") },
+    { label: t("cmd.resetCut"), run: resetCut },
+    { label: t("cmd.plane"), run: () => applyProcessing("plane") },
+    { label: t("cmd.median"), run: () => applyProcessing("median") },
+    { label: t("cmd.rowlevel"), run: () => applyProcessing("rowlevel") },
+    { label: t("cmd.smooth"), run: () => applyProcessing("smooth") },
+    { label: t("cmd.original"), run: () => applyProcessing("reset") },
+    { label: t("cmd.color"), run: openColorDialog },
+    { label: t("cmd.settings"), run: () => { el.settingsDialog.hidden = false; } },
+    { label: t("cmd.help"), hint: "?", run: () => { el.helpDialog.hidden = false; } },
+    { label: t("cmd.theme"), run: () => applyTheme(isDark() ? "light" : "dark") },
+    ...Object.keys(PALETTES).map((name) => ({
+      label: t("cmd.palette", { name }),
+      run: () => setCmap(name),
+    })),
   ];
 }
 
 function renderCommands(query) {
-  commandList = commandItems().filter((item) =>
-    !query || item.label.toLowerCase().includes(query.toLowerCase()),
+  commandList = commandItems().filter(
+    (item) => !query || item.label.toLowerCase().includes(query.toLowerCase()),
   );
   commandIndex = 0;
   el.commandList.replaceChildren();
@@ -742,7 +1194,7 @@ function renderCommands(query) {
   if (!commandList.length) {
     const empty = document.createElement("li");
     empty.className = "palette-empty";
-    empty.textContent = "Ничего не найдено";
+    empty.textContent = t("command.empty");
     el.commandList.append(empty);
     return;
   }
@@ -799,20 +1251,75 @@ function closeCommands() {
 
 function resetView() {
   surface.resetView();
-  setStatus("Вид сброшен");
+  setStatus("status.viewReset");
+}
+
+function toggleFly() {
+  surface.setFly(!surface.isFlying);
+}
+
+function cycleAxes() {
+  const modes = ["off", "extent", "ticks"];
+  const next = modes[(modes.indexOf(prefs.axes) + 1) % modes.length];
+  prefs.axes = next;
+  applyAxes(next);
+  savePrefs();
 }
 
 function takeScreenshot() {
-  const dataUrl = surface.screenshot();
-  if (!dataUrl) {
-    showToast("Сначала загрузите файл", "error");
+  let shot = null;
+  try {
+    shot = surface.screenshotCanvas(2);
+  } catch (error) {
+    console.error(error);
+  }
+  if (!shot) {
+    showToast(t("status.shotFailed"), "error");
     return;
   }
-  const link = document.createElement("a");
-  link.href = dataUrl;
-  link.download = `${(state.filename || "afm").replace(/\.spm$/i, "")}-3d.png`;
-  link.click();
-  setStatus(`Скриншот сохранён: ${link.download}`, "ok");
+
+  let output = shot;
+  if (state.view !== "3d" && state.rows) {
+    const mapCanvas = el.mapCanvas;
+    const overlay = el.mapOverlay;
+    const background = isDark() ? "#0a0e13" : "#eef2f7";
+
+    if (state.view === "2d") {
+      output = document.createElement("canvas");
+      output.width = mapCanvas.width;
+      output.height = mapCanvas.height;
+      const ctx = output.getContext("2d");
+      ctx.fillStyle = background;
+      ctx.fillRect(0, 0, output.width, output.height);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(mapCanvas, 0, 0);
+      if (overlay.width) ctx.drawImage(overlay, 0, 0, output.width, output.height);
+    } else {
+      const mapHeight = Math.max(1, shot.height - 24);
+      const mapWidth = Math.round((mapCanvas.width / Math.max(1, mapCanvas.height)) * mapHeight);
+      output = document.createElement("canvas");
+      output.width = shot.width + mapWidth + 36;
+      output.height = shot.height;
+      const ctx = output.getContext("2d");
+      ctx.fillStyle = background;
+      ctx.fillRect(0, 0, output.width, output.height);
+      ctx.drawImage(shot, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(mapCanvas, shot.width + 24, 12, mapWidth, mapHeight);
+      if (overlay.width) ctx.drawImage(overlay, shot.width + 24, 12, mapWidth, mapHeight);
+    }
+  }
+
+  try {
+    const link = document.createElement("a");
+    link.href = output.toDataURL("image/png");
+    link.download = `${(state.filename || "afm").replace(/\.spm$/i, "")}-${state.view}.png`;
+    link.click();
+    setStatus("status.shotSaved", { name: link.download }, "ok");
+  } catch (error) {
+    console.error(error);
+    showToast(t("status.shotFailed"), "error");
+  }
 }
 
 function openFolderPicker() {
@@ -821,7 +1328,7 @@ function openFolderPicker() {
 
 function folderName(files) {
   const relative = files[0]?.webkitRelativePath || "";
-  return relative.split("/")[0] || "выбранная папка";
+  return relative.split("/")[0] || "";
 }
 
 function handleFolderInput() {
@@ -874,11 +1381,53 @@ function bindEvents() {
   });
 
   el.btnResetView.addEventListener("click", resetView);
+  el.btnFly.addEventListener("click", toggleFly);
+  el.btnAxes.addEventListener("click", cycleAxes);
   el.btnScreenshot.addEventListener("click", takeScreenshot);
 
   el.cutBtn.addEventListener("click", () => setMode("cut"));
   el.roughnessBtn.addEventListener("click", () => setMode("roughness"));
+  el.distanceBtn.addEventListener("click", () => setMode("distance"));
   el.btnResetCut.addEventListener("click", resetCut);
+
+  el.selectMode.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-select]");
+    if (!button) return;
+    state.selectShape = button.dataset.select;
+    map.setSelectShape(state.selectShape);
+    syncToolButtons();
+    setHint(state.mode === "roughness" ? hintKeyForMode() : "hint.toolsIdle");
+  });
+
+  el.procPlane.addEventListener("click", () => applyProcessing("plane"));
+  el.procMedian.addEventListener("click", () => applyProcessing("median"));
+  el.procRowLevel.addEventListener("click", () => applyProcessing("rowlevel"));
+  el.procSmooth.addEventListener("click", () => applyProcessing("smooth"));
+  el.procReset.addEventListener("click", () => applyProcessing("reset"));
+
+  const lightInputs = [
+    [el.lightAzimuth, "azimuth"],
+    [el.lightElevation, "elevation"],
+    [el.lightIntensity, "intensity"],
+  ];
+  for (const [input, key] of lightInputs) {
+    input.addEventListener("input", () => {
+      prefs.light[key] = Number(input.value);
+      applyLight();
+      savePrefs();
+    });
+  }
+  el.lightShadows.addEventListener("change", () => {
+    prefs.light.shadows = el.lightShadows.checked;
+    applyLight();
+    savePrefs();
+  });
+  el.lightReset.addEventListener("click", () => {
+    prefs.light = { ...DEFAULT_PREFS.light };
+    applyLight();
+    savePrefs();
+    setStatus("status.filterDone", { name: t("light.reset") });
+  });
 
   el.geometry.addEventListener("change", () => {
     state.geometryChannel = el.geometry.value;
@@ -888,6 +1437,29 @@ function bindEvents() {
   el.overlay.addEventListener("change", () => {
     state.overlayChannel = el.overlay.value || null;
     loadChannels();
+  });
+
+  el.viewDetail.addEventListener("change", () => applyDetail(el.viewDetail.value));
+  el.settingsDetail.addEventListener("change", () => applyDetail(el.settingsDetail.value));
+  el.viewZScale.addEventListener("input", () => applyZScale(el.viewZScale.value));
+  el.viewAspect.addEventListener("input", () => applyAspect(el.viewAspect.value));
+  el.viewAxes.addEventListener("change", () => {
+    prefs.axes = el.viewAxes.value;
+    applyAxes(el.viewAxes.value);
+    savePrefs();
+  });
+  el.settingsAxes.addEventListener("change", () => {
+    prefs.axes = el.settingsAxes.value;
+    applyAxes(el.settingsAxes.value);
+    savePrefs();
+  });
+  el.viewGrid.addEventListener("change", () => {
+    applyGrid(el.viewGrid.checked);
+    savePrefs();
+  });
+  el.settingsGrid.addEventListener("change", () => {
+    applyGrid(el.settingsGrid.checked);
+    savePrefs();
   });
 
   el.btnColor.addEventListener("click", openColorDialog);
@@ -905,7 +1477,7 @@ function bindEvents() {
     syncColorSliders();
     applyColors();
     drawHistogram();
-    setStatus("Автоматический диапазон 2–98% применён", "ok");
+    setStatus("status.filterDone", { name: "2–98%" }, "ok");
   });
   el.colorReset.addEventListener("click", () => {
     state.rangeMin = null;
@@ -915,7 +1487,7 @@ function bindEvents() {
     syncColorSliders();
     applyColors();
     drawHistogram();
-    setStatus("Настройки цвета сброшены");
+    setStatus("status.modeOff");
   });
   el.colorClose.addEventListener("click", () => {
     el.colorDialog.hidden = true;
@@ -927,23 +1499,27 @@ function bindEvents() {
   el.settingsClose.addEventListener("click", () => {
     el.settingsDialog.hidden = true;
   });
+  el.settingsResetLayout.addEventListener("click", resetLayout);
 
-  el.theme.addEventListener("change", () => applyTheme(el.theme.value));
-
-  // Язык интерфейса — как change_language в viewer3d.py.
-  el.language.value = localStorage.getItem("afm-lang") || "ru";
-  applyLanguage(el.language.value);
-  el.language.addEventListener("change", () => {
-    applyLanguage(el.language.value);
-    localStorage.setItem("afm-lang", el.language.value);
+  el.btnHelp.addEventListener("click", () => {
+    el.helpDialog.hidden = false;
   });
+  el.helpClose.addEventListener("click", () => {
+    el.helpDialog.hidden = true;
+  });
+
+  el.theme.addEventListener("change", () => {
+    applyTheme(el.theme.value);
+    savePrefs();
+  });
+  el.language.addEventListener("change", () => applyLanguage(el.language.value));
 
   el.galleryClose.addEventListener("click", () => gallery.close());
   el.galleryDialog.addEventListener("click", (event) => {
     if (event.target === el.galleryDialog) gallery.close();
   });
 
-  for (const dialog of [el.colorDialog, el.settingsDialog]) {
+  for (const dialog of [el.colorDialog, el.settingsDialog, el.helpDialog]) {
     dialog.addEventListener("click", (event) => {
       if (event.target === dialog) dialog.hidden = true;
     });
@@ -968,15 +1544,115 @@ function bindEvents() {
       return;
     }
 
-    if (key === "r") resetView();
-    if (key === "c") setMode("cut");
+    // Одиночные буквы не должны перехватывать системные сочетания
+    // (Ctrl+Shift+R = перезагрузка страницы, а не «сбросить вид»).
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+
     if (key === "escape") {
       el.colorDialog.hidden = true;
       el.settingsDialog.hidden = true;
+      el.helpDialog.hidden = true;
       closeCommands();
       if (gallery) gallery.close();
+      if (surface && surface.isFlying) surface.setFly(false);
+      return;
     }
+
+    // В режиме полёта WASD принадлежат камере, а не горячим клавишам.
+    if (surface && surface.isFlying) return;
+
+    if (key === "r") resetView();
+    if (key === "c") setMode("cut");
+    if (key === "m") setMode("roughness");
+    if (key === "d") setMode("distance");
+    if (key === "f") toggleFly();
   });
+
+  window.addEventListener("resize", () => {
+    map.drawOverlay();
+    profilePanel.refresh();
+    surface.drawAxes();
+  });
+}
+
+function bindResizers() {
+  document.querySelectorAll(".resizer").forEach((handle) => {
+    handle.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      const target = handle.dataset.resize;
+      const panel = target === "sidebar" ? el.sidebar : el.inspector;
+      const startWidth = panel.getBoundingClientRect().width;
+      const startX = event.clientX;
+      handle.classList.add("dragging");
+      try {
+        handle.setPointerCapture(event.pointerId);
+      } catch (err) {
+        /* синтетические события */
+      }
+
+      const move = (moveEvent) => {
+        const delta = moveEvent.clientX - startX;
+        const width = Math.min(520, Math.max(168, target === "sidebar" ? startWidth + delta : startWidth - delta));
+        if (target === "sidebar") {
+          prefs.sidebar = width;
+          setLayoutVar("--sidebar-w", width);
+        } else {
+          prefs.inspector = width;
+          setLayoutVar("--inspector-w", width);
+        }
+        map.drawOverlay();
+      };
+
+      const up = () => {
+        handle.classList.remove("dragging");
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        savePrefs();
+        map.drawOverlay();
+        profilePanel.refresh();
+        surface.drawAxes();
+      };
+
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    });
+    handle.addEventListener("dblclick", resetLayout);
+  });
+
+  const splitHandle = document.getElementById("split-resizer");
+  if (splitHandle) {
+    splitHandle.addEventListener("pointerdown", (event) => {
+      if (state.view !== "split") return;
+      event.preventDefault();
+      const stageRect = el.stage.getBoundingClientRect();
+      splitHandle.classList.add("dragging");
+      try {
+        splitHandle.setPointerCapture(event.pointerId);
+      } catch (err) {
+        /* синтетические события */
+      }
+
+      const move = (moveEvent) => {
+        const percent = ((moveEvent.clientX - stageRect.left) / Math.max(1, stageRect.width)) * 100;
+        prefs.split = Math.min(80, Math.max(20, percent));
+        el.stage.style.setProperty("--split", `${prefs.split}%`);
+        map.drawOverlay();
+      };
+
+      const up = () => {
+        splitHandle.classList.remove("dragging");
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        savePrefs();
+        map.drawOverlay();
+        surface.drawAxes();
+      };
+
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    });
+    splitHandle.addEventListener("dblclick", resetLayout);
+  }
 }
 
 function bindDrop() {
@@ -1007,10 +1683,10 @@ function bindDrop() {
     }
     const spm = files.filter((file) => file.name.toLowerCase().endsWith(".spm"));
     if (!spm.length) {
-      showToast("Поддерживаются только файлы .spm", "error");
+      showToast(t("toast.notSpm"), "error");
       return;
     }
-    gallery.show(spm, "перетащенные файлы");
+    gallery.show(spm, "");
   });
 
   // Браузер иначе открывает файл вместо страницы.
@@ -1021,26 +1697,42 @@ function bindDrop() {
 /* ---------------------------------- запуск ---------------------------------- */
 
 async function boot() {
-  surface = new SurfaceView($("canvas-container"));
-  map = new MapView(el.mapCanvas, el.mapEmpty);
+  profilePanel = new ProfilePanel({
+    panel: el.profilePanel,
+    canvas: el.profileCanvas,
+    metricsEl: el.profileMetrics,
+    closeEl: el.profileClose,
+    emptyText: t("profile.empty"),
+    onClose: () => el.stage.classList.remove("has-profile"),
+  });
 
+  surface = new SurfaceView($("canvas-container"), $("axes-canvas"));
+  surface.onFlyChange = (on) => {
+    el.btnFly.classList.toggle("active", on);
+    setStatus(on ? "status.flyOn" : "status.flyOff");
+  };
+
+  map = new MapView(el.mapCanvas, el.mapOverlay, el.mapEmpty, el.mapWrap);
   map.onRoughness = calculateRoughness;
   map.onCut = onCutReady;
-  // Новый разрез начинается с точки A — старый срез снимаем с 3D.
   map.onCutCleared = () => {
     surface.resetCut();
     map.setPartVisibility(true, true);
+    state.cutLine = null;
+    profilePanel.clear();
+    el.stage.classList.remove("has-profile");
   };
-  // Двойной клик по 2D-карте сбрасывает разрез и режимы и на 3D, и на 2D.
+  map.onDistance = measureDistance;
+  map.onTogglePart = onTogglePart;
   map.onReset = () => {
     resetCut();
-    el.modeHint.textContent = "Режимы сброшены";
-    setStatus("Режимы сброшены");
+    setHint("hint.toolsIdle");
+    setStatus("status.cutReset");
   };
-  map.onTogglePart = onTogglePart;
-  map.onHint = (text) => {
-    el.modeHint.textContent = text;
-    setStatus(text);
+  map.onHint = (kind) => {
+    if (kind === "cutB") setHint("hint.cutPickB");
+    else if (kind === "distanceSecond") setHint("hint.distance");
+    else setHint("hint.small");
   };
 
   gallery = new Gallery({
@@ -1050,34 +1742,36 @@ async function boot() {
     countEl: el.galleryCount,
     titleEl: el.galleryTitle,
     searchEl: el.gallerySearch,
+    sortEl: el.gallerySort,
     progressEl: el.galleryProgress,
     onOpen: (file) => {
+      const thumb = gallery.thumbCanvas(file.name, 30);
       gallery.close();
-      handleFile(file);
+      handleFile(file, { thumb });
     },
     getColorFn: () => (value, lo, hi) => sampleColor(palette(state.cmap), value, lo, hi),
   });
 
-  applyTheme(localStorage.getItem("afm-theme") || "dark");
+  applyPrefs();
+  applyStatic();
   renderPalettes();
   renderChannels();
   renderFileList();
+  syncToolButtons();
   setView(state.view);
   bindEvents();
+  bindResizers();
   bindDrop();
+  setHint("hint.toolsIdle");
 
   const base = await apiBase();
   try {
-    const response = await fetch(`${base}/api/health`);
+    const response = await fetch(`${base}/api/health`, { cache: "no-store" });
     if (!response.ok) throw new Error(String(response.status));
-    setStatus("Готов к работе. Откройте файл .spm или папку.", "ok");
+    setStatus("status.readyHint", null, "ok");
   } catch (err) {
-    setStatus("Backend недоступен", "error");
-    showToast(
-      "Backend недоступен. Запустите: python -m uvicorn backend.main:app --port 8000 " +
-        "и откройте http://127.0.0.1:8000/",
-      "error",
-    );
+    setStatus("toast.offline", null, "error");
+    showToast(t("toast.offline"), "error");
   }
 }
 

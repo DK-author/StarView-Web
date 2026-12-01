@@ -1,13 +1,18 @@
 /*
- * Галерея папки.
+ * Менеджер файлов папки.
  *
  * Браузер не умеет читать .spm — миниатюры строит сервер (/api/preview):
  * он отдаёт один канал файла, уже усреднённый до 128×128. Полный разбор
  * всех файлов папки был бы слишком дорогим, поэтому на каждый файл идёт
  * лёгкий запрос с ограничением параллельности.
+ *
+ * Дополнительно к превью: поиск, сортировка по имени/размеру/дате, метаданные
+ * (канал, размер скана, размер файла, масштаб) и переиспользование миниатюр в
+ * списке файлов слева.
  */
 
 import { decodeFloat32, previewSpm } from "./api.js";
+import { t } from "./i18n.js";
 
 const CONCURRENCY = 3;
 
@@ -19,6 +24,7 @@ export class Gallery {
     countEl,
     titleEl,
     searchEl,
+    sortEl,
     progressEl,
     onOpen,
     getColorFn,
@@ -30,6 +36,7 @@ export class Gallery {
     this.countEl = countEl;
     this.titleEl = titleEl;
     this.searchEl = searchEl;
+    this.sortEl = sortEl || null;
     this.progressEl = progressEl;
     this.onOpen = onOpen;
     this.getColorFn = getColorFn;
@@ -37,6 +44,7 @@ export class Gallery {
 
     this.items = [];
     this.token = 0;
+    this.sortMode = "name";
 
     this.searchEl.addEventListener("input", () => this.applyFilter());
     this.searchEl.addEventListener("keydown", (event) => {
@@ -45,12 +53,24 @@ export class Gallery {
         this.close();
       }
     });
+    if (this.sortEl) {
+      this.sortEl.addEventListener("change", () => {
+        this.sortMode = this.sortEl.value;
+        this.applySort();
+      });
+    }
     this.grid.addEventListener("click", (event) => {
       const tile = event.target.closest(".tile");
       if (!tile) return;
       const item = this.items[Number(tile.dataset.index)];
       if (!item || item.status !== "ready") return;
       this.onOpen(item.file);
+    });
+    this.grid.addEventListener("dblclick", (event) => {
+      const tile = event.target.closest(".tile");
+      if (!tile) return;
+      const item = this.items[Number(tile.dataset.index)];
+      if (item && item.status === "ready") this.onOpen(item.file);
     });
   }
 
@@ -64,29 +84,34 @@ export class Gallery {
     const token = this.token;
 
     const all = Array.from(files || []);
-    const spm = all
-      .filter((file) => file.name.toLowerCase().endsWith(".spm"))
-      .sort((a, b) => a.name.localeCompare(b.name, "ru", { numeric: true, sensitivity: "base" }));
+    const spm = all.filter((file) => file.name.toLowerCase().endsWith(".spm"));
     const skipped = all.length - spm.length;
 
     this.items = spm.map((file) => ({
       file,
       name: file.name,
-      size: formatBytes(file.size),
+      size: file.size || 0,
+      date: file.lastModified || 0,
       status: "pending",
       channel: "",
       meta: "",
+      scale: "",
       error: "",
+      values: null,
+      rows: 0,
+      cols: 0,
       canvas: null,
       tile: null,
     }));
 
     this.dialog.hidden = false;
-    this.titleEl.textContent = label ? `Папка · ${label}` : "Папка";
+    this.titleEl.textContent = label ? `${t("gallery.title")} · ${label}` : t("gallery.title");
+    this.searchEl.placeholder = t("gallery.search");
+    if (this.sortEl) this.sortEl.value = this.sortMode;
+
     this.countEl.textContent = spm.length
-      ? `${spm.length} ${plural(spm.length, "файл", "файла", "файлов")} .spm` +
-        (skipped ? ` · пропущено ${skipped} других` : "")
-      : "Файлы .spm в папке не найдены";
+      ? `${t("gallery.files", { n: spm.length })}` + (skipped ? ` · ${t("gallery.skipped", { n: skipped })}` : "")
+      : t("gallery.noFiles");
     this.searchEl.value = "";
     this.render();
     this.setProgress(0, spm.length);
@@ -146,9 +171,22 @@ export class Gallery {
     item.status = "ready";
     item.channel = preview.label || preview.channel || "";
     item.meta = `${preview.rows}×${preview.cols}`;
-    item.size = formatBytes(preview.size_bytes);
+    item.scale = preview.scale_nm_per_pixel
+      ? `${formatScale(preview.scale_nm_per_pixel)}/px`
+      : "";
+    item.values = values;
+    item.rows = preview.thumb_rows;
+    item.cols = preview.thumb_cols;
+    item.unit = preview.unit || "";
     item.canvas = drawThumb(values, preview.thumb_rows, preview.thumb_cols, this.getColorFn());
     this.paintTile(item);
+  }
+
+  /** Миниатюра для списка файлов слева (новый canvas нужного размера). */
+  thumbCanvas(name, side = 30) {
+    const item = this.items.find((entry) => entry.name === name && entry.values);
+    if (!item) return null;
+    return drawThumb(item.values, item.rows, item.cols, this.getColorFn(), side);
   }
 
   /* ------------------------------ разметка ------------------------------ */
@@ -157,9 +195,7 @@ export class Gallery {
     this.grid.replaceChildren();
     this.emptyEl.hidden = this.items.length > 0;
 
-    for (let index = 0; index < this.items.length; index += 1) {
-      const item = this.items[index];
-
+    this.items.forEach((item, index) => {
       const tile = document.createElement("button");
       tile.type = "button";
       tile.className = "tile";
@@ -185,14 +221,19 @@ export class Gallery {
       channel.textContent = "…";
       const size = document.createElement("span");
       size.className = "tile-size";
-      size.textContent = item.size;
+      size.textContent = formatBytes(item.size);
       meta.append(channel, size);
 
-      tile.append(thumb, name, meta);
+      const detail = document.createElement("span");
+      detail.className = "tile-detail";
+      detail.textContent = "";
+
+      tile.append(thumb, name, meta, detail);
       item.tile = tile;
       this.grid.append(tile);
-    }
+    });
 
+    this.applySort();
     this.applyFilter();
   }
 
@@ -204,6 +245,8 @@ export class Gallery {
 
     const thumb = item.tile.querySelector(".tile-thumb");
     const channel = item.tile.querySelector(".tile-channel");
+    const size = item.tile.querySelector(".tile-size");
+    const detail = item.tile.querySelector(".tile-detail");
     const errorMark = item.tile.querySelector(".tile-error-mark");
 
     if (ready && item.canvas && thumb) {
@@ -213,13 +256,33 @@ export class Gallery {
     }
 
     if (channel) channel.textContent = ready ? item.channel || item.meta : "";
-    if (item.tile.querySelector(".tile-size")) {
-      item.tile.querySelector(".tile-size").textContent = ready ? item.meta : item.size;
+    if (size) size.textContent = ready ? item.meta : formatBytes(item.size);
+    if (detail) {
+      detail.textContent = ready
+        ? [item.scale, item.unit ? item.unit : ""].filter(Boolean).join(" · ")
+        : "";
     }
     if (errorMark && item.status === "error") {
-      errorMark.textContent = item.error || "Ошибка чтения";
+      errorMark.textContent = item.error || "—";
       item.tile.title = `${item.name}\n${item.error}`;
     }
+  }
+
+  applySort() {
+    const mode = this.sortMode;
+    const sorted = [...this.items].sort((a, b) => {
+      if (mode === "size") return b.size - a.size;
+      if (mode === "date") return b.date - a.date;
+      return a.name.localeCompare(b.name, "ru", { numeric: true, sensitivity: "base" });
+    });
+
+    // Переставляем существующие узлы: canvas-превью внутри плиток не теряются.
+    sorted.forEach((item, index) => {
+      if (!item.tile) return;
+      item.tile.dataset.index = String(index);
+      this.grid.append(item.tile);
+    });
+    this.items = sorted;
   }
 
   applyFilter() {
@@ -232,23 +295,25 @@ export class Gallery {
 
   setProgress(done, total) {
     if (!total) {
-      this.progressEl.textContent = "Нет файлов .spm";
+      this.progressEl.textContent = t("gallery.none");
       return;
     }
     this.progressEl.textContent =
-      done >= total ? `Готово: ${total} ${plural(total, "файл", "файла", "файлов")}` : `Превью: ${done} / ${total}`;
+      done >= total
+        ? t("gallery.done", { n: total })
+        : t("gallery.progress", { done, total });
   }
 }
 
 /* ------------------------------- утилиты ------------------------------- */
 
-function drawThumb(values, rows, cols, colorFn) {
+function drawThumb(values, rows, cols, colorFn, side = 0) {
   const canvas = document.createElement("canvas");
-  canvas.width = cols;
-  canvas.height = rows;
+  canvas.width = side || cols;
+  canvas.height = side || rows;
 
-  const context = canvas.getContext("2d");
-  const image = context.createImageData(cols, rows);
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  const image = context.createImageData(canvas.width, canvas.height);
 
   // Контраст по перцентилям: одиночные выпадающие пиксели рельефа не должны
   // «съедать» весь диапазон и превращать миниатюру в плоское пятно.
@@ -256,13 +321,17 @@ function drawThumb(values, rows, cols, colorFn) {
   const lo = sorted[Math.floor(sorted.length * 0.02)] ?? 0;
   const hi = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.98))] ?? 1;
 
-  for (let i = 0; i < values.length; i += 1) {
-    const { r, g, b } = colorFn(values[i], lo, hi);
-    const offset = i * 4;
-    image.data[offset] = Math.round(clamp01(r) * 255);
-    image.data[offset + 1] = Math.round(clamp01(g) * 255);
-    image.data[offset + 2] = Math.round(clamp01(b) * 255);
-    image.data[offset + 3] = 255;
+  for (let y = 0; y < canvas.height; y += 1) {
+    const sourceRow = Math.min(rows - 1, Math.floor((y / canvas.height) * rows));
+    for (let x = 0; x < canvas.width; x += 1) {
+      const sourceCol = Math.min(cols - 1, Math.floor((x / canvas.width) * cols));
+      const { r, g, b } = colorFn(values[sourceRow * cols + sourceCol], lo, hi);
+      const offset = (y * canvas.width + x) * 4;
+      image.data[offset] = Math.round(clamp01(r) * 255);
+      image.data[offset + 1] = Math.round(clamp01(g) * 255);
+      image.data[offset + 2] = Math.round(clamp01(b) * 255);
+      image.data[offset + 3] = 255;
+    }
   }
 
   context.putImageData(image, 0, 0);
@@ -283,10 +352,8 @@ function formatBytes(bytes) {
   return `${value.toFixed(value >= 10 || index === 0 ? 0 : 1)} ${units[index]}`;
 }
 
-function plural(count, one, few, many) {
-  const mod10 = count % 10;
-  const mod100 = count % 100;
-  if (mod10 === 1 && mod100 !== 11) return one;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
-  return many;
+function formatScale(value) {
+  if (value >= 10) return `${value.toFixed(0)} нм`;
+  if (value >= 1) return `${value.toFixed(1)} нм`;
+  return `${value.toFixed(2)} нм`;
 }

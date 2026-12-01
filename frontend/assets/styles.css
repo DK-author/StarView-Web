@@ -616,11 +616,30 @@ body.light-theme .pane-2d { background: var(--surface-2); }
 /* ------------------------------ инспектор ------------------------------ */
 
 .inspector-body {
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.card { min-width: 0; }
+
+/* Длинные подписи («Сбросить разрез») не должны вылезать за карточку. */
+.btn-row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.btn-row .btn {
+  flex: 1 1 calc(50% - 3px);
+  min-width: 0;
+  height: auto;
+  min-height: 32px;
+  padding: 5px 9px;
+  line-height: 1.22;
+  white-space: normal;
+  text-align: center;
 }
 
 .card {
@@ -1120,4 +1139,289 @@ input[type="range"]::-moz-range-thumb {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+/* ========================================================================
+ * Раскладка с перетаскиваемыми границами, профиль разреза, оси, справка.
+ * ===================================================================== */
+
+:root {
+  --sidebar-w: 232px;
+  --inspector-w: 306px;
+  --split: 55%;
+}
+
+.layout {
+  grid-template-columns: var(--sidebar-w) 6px minmax(0, 1fr) 6px var(--inspector-w);
+  gap: 8px;
+}
+
+.resizer {
+  position: relative;
+  align-self: stretch;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+.resizer::after {
+  content: "";
+  position: absolute;
+  inset: 0 2px;
+  border-radius: 999px;
+  background: var(--line);
+  transition: background 0.16s var(--ease);
+}
+.resizer:hover::after,
+.resizer.dragging::after,
+.resizer:focus-visible::after {
+  background: var(--accent);
+}
+.resizer:focus-visible { outline: none; }
+
+.stage[data-view="split"] .stage-views {
+  grid-template-columns: minmax(0, var(--split)) 6px minmax(0, 1fr);
+}
+
+.vresizer {
+  position: relative;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+.vresizer::after {
+  content: "";
+  position: absolute;
+  inset: 0 2px;
+  background: var(--line);
+  transition: background 0.16s var(--ease);
+}
+.vresizer:hover::after,
+.vresizer.dragging::after { background: var(--accent); }
+.stage[data-view="3d"] .vresizer,
+.stage[data-view="2d"] .vresizer { display: none; }
+
+#axes-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* ---------------------------------- 2D ---------------------------------- */
+
+.pane-2d {
+  display: grid;
+  place-items: stretch;
+  /* Справа — шкала цвета, снизу — панель профиля: карта не должна под них заходить. */
+  padding: 12px 46px 12px 12px;
+}
+.stage.has-profile .pane-2d { padding-bottom: 190px; }
+
+@media (max-width: 900px) {
+  .pane-2d { padding: 10px 42px 10px 10px; }
+  .stage.has-profile .pane-2d { padding-bottom: 160px; }
+}
+.map-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+}
+#map-canvas {
+  width: auto;
+  height: auto;
+}
+#map-overlay {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* ------------------------------ профиль ------------------------------ */
+
+.profile-panel {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--glass);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-soft);
+}
+.profile-panel[hidden] { display: none; }
+.profile-head { display: flex; align-items: center; gap: 10px; }
+.profile-title {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.profile-metrics {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#profile-canvas {
+  display: block;
+  width: 100%;
+  height: 130px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 45%, transparent);
+  cursor: crosshair;
+}
+.stage.has-profile .metrics { bottom: 188px; }
+.stage.has-profile .color-scale { top: calc(50% - 70px); }
+
+/* ------------------------------ инспектор ------------------------------ */
+
+.field.slider > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.field.slider output {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-2);
+}
+.field.slider input[type="range"] { margin-top: 2px; }
+
+input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.segmented.small { width: 100%; margin-top: 10px; }
+.segmented.small button { flex: 1; height: 24px; padding: 0 6px; font-size: 11px; }
+
+#proc-plane,
+#proc-median,
+#proc-rowlevel,
+#proc-smooth {
+  white-space: normal;
+  height: auto;
+  min-height: 34px;
+  padding: 6px 10px;
+  line-height: 1.25;
+  text-align: center;
+}
+.btn-row + .btn-row { margin-top: 8px; }
+
+.btn.icon.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: rgba(94, 233, 198, 0.45);
+}
+body.light-theme .btn.icon.active { border-color: var(--accent); }
+
+.empty-icon img { width: 38px; height: 38px; display: block; }
+.brand-mark { display: block; }
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.sort select {
+  width: auto;
+  min-width: 118px;
+  height: 30px;
+  padding: 0 26px 0 10px;
+  background-position: calc(100% - 13px) 13px, calc(100% - 8px) 13px;
+}
+
+.tile-detail {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+  min-height: 12px;
+}
+
+/* -------------------------------- справка -------------------------------- */
+
+.help-box {
+  width: min(720px, calc(100vw - 32px));
+  max-height: min(780px, calc(100vh - 40px));
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.help-body {
+  overflow: auto;
+  padding: 2px 20px 18px;
+}
+.help-body section {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.help-body section:last-child { border-bottom: 0; }
+.help-body h3 {
+  font-family: var(--font-display);
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.help-body p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-2);
+}
+
+/* ------------------------------ светлая тема ------------------------------ */
+
+body.light-theme .stage { background: var(--surface-2); }
+body.light-theme .pane-2d { background: var(--surface-2); }
+body.light-theme .pane-3d::after { opacity: 0.12; }
+body.light-theme #map-canvas { box-shadow: 0 14px 34px -22px rgba(15, 23, 42, 0.5); }
+body.light-theme .tile-thumb::after { opacity: 0.18; }
+body.light-theme .overlay { background: rgba(232, 238, 246, 0.72); }
+body.light-theme .dialog { background: rgba(15, 23, 42, 0.28); }
+body.light-theme .palette { background: rgba(15, 23, 42, 0.24); }
+body.light-theme .segmented,
+body.light-theme .stage-tools .btn {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+}
+body.light-theme .profile-panel,
+body.light-theme .metric,
+body.light-theme .color-scale {
+  box-shadow: var(--shadow-soft);
+}
+body.light-theme .statusbar { background: color-mix(in srgb, var(--surface) 88%, transparent); }
+
+@media (max-width: 900px) {
+  .resizer { display: none; }
+  .vresizer { display: none; }
+  .layout { overflow-x: hidden; }
+  .panel, .stage { min-width: 0; max-width: 100%; }
+  .stage[data-view="split"] .stage-views {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  #profile-canvas { height: 104px; }
+  .stage.has-profile .metrics { bottom: 158px; }
+  .dialog-head-actions { flex-wrap: wrap; }
+  .sort { display: none; }
 }

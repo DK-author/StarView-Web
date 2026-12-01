@@ -52,6 +52,12 @@ async def scripts(script: str) -> FileResponse:
     return _serve(f"js/{script}")
 
 
+@app.get("/favicon.svg", include_in_schema=False)
+async def favicon_svg() -> FileResponse:
+    """Иконка дубового листочка — она же марка в шапке."""
+    return _serve("assets/oak-leaf.svg")
+
+
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
     raise HTTPException(status_code=404)

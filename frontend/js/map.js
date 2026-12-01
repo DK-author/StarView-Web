@@ -1,22 +1,24 @@
 /*
- * 2D-карта канала: рендер матрицы, линия разреза A-B, выбор видимой половины
- * и выделение области для Ra/Rq.
+ * 2D-карта канала.
  *
- * Повторяет CutView2D из viewer3d.py:
- *   cut_mode — два клика (A, затем B) задают линию, после чего режим гаснет;
- *   после разреза клик по стороне линии переключает половину 1 или 2
- *   (по знаку векторного произведения, как в mousePressEvent);
- *   скрытые половины заштриховываются (красный — половина 1, жёлтый — 2).
+ * Данные рисуются в canvas с разрешением скана (pixelated), а вся векторная
+ * графика — линия разреза, метки A/B, выделение области, измерение расстояния,
+ * масштабная линейка — в отдельном overlay-canvas с учётом devicePixelRatio.
+ * Раньше всё рисовалось в data-canvas и выглядело «пиксельным»; теперь линии
+ * и подписи остаются гладкими при любом масштабе карты.
  */
 
-import { sampleColor } from "./palette.js";
+import { formatLength, formatValue } from "./profile.js";
 
 const MAX_CANVAS_SIDE = 1024;
+const SELECT_MODES = ["rect", "lasso"];
 
 export class MapView {
-  constructor(canvas, emptyEl) {
+  constructor(canvas, overlay, emptyEl, wrap) {
     this.canvas = canvas;
-    this.context = canvas.getContext("2d");
+    this.overlay = overlay;
+    this.wrap = wrap || null;
+    this.overlayCtx = overlay ? overlay.getContext("2d") : null;
     this.emptyEl = emptyEl;
 
     this.rows = 0;
@@ -24,29 +26,67 @@ export class MapView {
     this.values = null;
     this.colorFn = null;
     this.ratio = 1;
+    this.nmPerPixel = 0;
+    this.unit = "nm";
 
-    this.mode = null; // null | "cut" | "roughness"
+    this.mode = null; // null | "cut" | "roughness" | "distance"
+    this.selectShape = "rect";
+
     this.cutA = null;
     this.cutB = null;
-    this.cutLine = null; // { a, b } после применения разреза
+    this.cutLine = null;
     this.part1Visible = true;
     this.part2Visible = true;
+
     this.mousePos = null;
     this.rect = null;
     this.selecting = false;
+    this.lasso = null;
+
+    this.measure = null;
+    this.measureResult = null;
 
     this.onRoughness = null;
     this.onCut = null;
+    this.onCutCleared = null;
     this.onTogglePart = null;
     this.onHint = null;
+    this.onReset = null;
+    this.onDistance = null;
 
     this._bindEvents();
+
+    if (this.wrap && typeof ResizeObserver !== "undefined") {
+      // Карта масштабируется под панель, а не остаётся размером скана
+      // в пикселях (на большом экране иначе терялась половина площади).
+      new ResizeObserver(() => this.fit()).observe(this.wrap);
+    }
+  }
+
+  /** Вписать карту в панель с сохранением пропорций скана. */
+  fit() {
+    if (!this.wrap || !this.values) return;
+    const boxWidth = this.wrap.clientWidth;
+    const boxHeight = this.wrap.clientHeight;
+    if (!boxWidth || !boxHeight) return;
+
+    const aspect = this.cols / this.rows;
+    let width = boxWidth;
+    let height = width / aspect;
+    if (height > boxHeight) {
+      height = boxHeight;
+      width = height * aspect;
+    }
+
+    this.canvas.style.width = `${Math.max(1, Math.floor(width))}px`;
+    this.canvas.style.height = `${Math.max(1, Math.floor(height))}px`;
+    this.drawOverlay();
   }
 
   _bindEvents() {
     this.canvas.addEventListener("pointerdown", (event) => this._pointerDown(event));
     this.canvas.addEventListener("pointermove", (event) => this._pointerMove(event));
-    this.canvas.addEventListener("pointerup", (event) => this._pointerUp(event));
+    this.canvas.addEventListener("pointerup", () => this._pointerUp());
     this.canvas.addEventListener("pointercancel", () => {
       this.selecting = false;
     });
@@ -57,7 +97,7 @@ export class MapView {
     this.canvas.addEventListener("pointerleave", () => {
       if (this.mode === "cut" && this.cutA && !this.cutB) {
         this.mousePos = null;
-        this.render();
+        this.drawOverlay();
       }
     });
   }
@@ -73,10 +113,17 @@ export class MapView {
     this.ratio = ratio;
 
     if (this.emptyEl) this.emptyEl.classList.add("hidden");
+    this.fit();
+    this.drawOverlay();
   }
 
   setColorFn(colorFn) {
     this.colorFn = colorFn;
+  }
+
+  setScale(nmPerPixel, unit) {
+    this.nmPerPixel = Number.isFinite(nmPerPixel) ? nmPerPixel : 0;
+    if (unit) this.unit = unit;
   }
 
   setPartVisibility(part1Visible, part2Visible) {
@@ -89,7 +136,7 @@ export class MapView {
     if (!this.values || !this.colorFn) return;
 
     const { width, height } = this.canvas;
-    const image = this.context.createImageData(width, height);
+    const image = this.contextCreate();
     const ratio = this.ratio;
 
     for (let y = 0; y < height; y += 1) {
@@ -99,32 +146,100 @@ export class MapView {
         const value = this.values[sourceRow * this.cols + sourceCol];
         const { r, g, b } = this.colorFn(value);
         const i = (y * width + x) * 4;
-        image.data[i] = Math.round(Math.min(1, Math.max(0, r)) * 255);
-        image.data[i + 1] = Math.round(Math.min(1, Math.max(0, g)) * 255);
-        image.data[i + 2] = Math.round(Math.min(1, Math.max(0, b)) * 255);
+        image.data[i] = Math.round(clamp01(r) * 255);
+        image.data[i + 1] = Math.round(clamp01(g) * 255);
+        image.data[i + 2] = Math.round(clamp01(b) * 255);
         image.data[i + 3] = 255;
       }
     }
-    this.context.putImageData(image, 0, 0);
-
-    this._drawHatchedHalves();
-    this._drawOverlays();
+    this.canvas.getContext("2d").putImageData(image, 0, 0);
+    this.drawOverlay();
   }
 
-  /* ---------------- штриховка скрытых половин разреза ---------------- */
+  contextCreate() {
+    const ctx = this.canvas.getContext("2d", { willReadFrequently: true });
+    return ctx.createImageData(this.canvas.width, this.canvas.height);
+  }
 
-  _drawHatchedHalves() {
+  /* ------------------------------ координаты ------------------------------ */
+
+  _box() {
+    const rect = this.canvas.getBoundingClientRect();
+    return { width: Math.max(1, rect.width), height: Math.max(1, rect.height) };
+  }
+
+  _toCss(col, row) {
+    const box = this._box();
+    return {
+      x: (col / Math.max(1, this.cols - 1)) * box.width,
+      y: (row / Math.max(1, this.rows - 1)) * box.height,
+    };
+  }
+
+  _toGrid(event) {
+    const rect = this.canvas.getBoundingClientRect();
+    const col = ((event.clientX - rect.left) / Math.max(1, rect.width)) * (this.cols - 1);
+    const row = ((event.clientY - rect.top) / Math.max(1, rect.height)) * (this.rows - 1);
+    return {
+      col: Math.min(this.cols - 1, Math.max(0, col)),
+      row: Math.min(this.rows - 1, Math.max(0, row)),
+    };
+  }
+
+  /* -------------------------------- overlay -------------------------------- */
+
+  drawOverlay() {
+    const overlay = this.overlay;
+    if (!overlay || !this.overlayCtx) return;
+
+    // Overlay повторяет прямоугольник карты внутри её обёртки: CSS-проценты
+    // не годятся, потому что canvas вписывается по пропорциям и не растянут.
+    const parent = overlay.offsetParent;
+    const rect = this.canvas.getBoundingClientRect();
+    if (parent) {
+      const parentRect = parent.getBoundingClientRect();
+      overlay.style.left = `${rect.left - parentRect.left}px`;
+      overlay.style.top = `${rect.top - parentRect.top}px`;
+      overlay.style.width = `${rect.width}px`;
+      overlay.style.height = `${rect.height}px`;
+    }
+
+    const box = this._box();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const width = Math.round(box.width * dpr);
+    const height = Math.round(box.height * dpr);
+    if (overlay.width !== width || overlay.height !== height) {
+      overlay.width = width;
+      overlay.height = height;
+    }
+
+    const ctx = this.overlayCtx;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, box.width, box.height);
+    if (!this.values) return;
+
+    const accent = cssVar("--accent", "#5ee9c6");
+    const danger = cssVar("--danger", "#f27d7d");
+    const warn = cssVar("--warn", "#f5b759");
+    const text = cssVar("--text", "#e8eef5");
+    const surface = cssVar("--surface", "#0d1016");
+
+    this._drawHiddenHalves(ctx, accent, danger, warn);
+    this._drawCut(ctx, { accent, surface });
+    this._drawSelection(ctx, accent);
+    this._drawMeasure(ctx, { accent, surface, text });
+    this._drawScaleBar(ctx, { accent, surface, text });
+  }
+
+  _drawHiddenHalves(ctx, accent, danger, warn) {
     if (!this.cutLine) return;
-
     const { a, b } = this.cutLine;
-    const scale = this.ratio;
-    const ax = a.col * scale;
-    const ay = a.row * scale;
-    const bx = b.col * scale;
-    const by = b.row * scale;
+    if (this.part1Visible && this.part2Visible) return;
 
-    let dx = bx - ax;
-    let dy = by - ay;
+    const A = this._toCss(a.col, a.row);
+    const B = this._toCss(b.col, b.row);
+    let dx = B.x - A.x;
+    let dy = B.y - A.y;
     const len = Math.hypot(dx, dy);
     if (len < 1e-6) return;
     dx /= len;
@@ -132,114 +247,213 @@ export class MapView {
     const nx = -dy;
     const ny = dx;
 
-    // cross = dx*(py-ay) - dy*(px-ax) = n·(p-A); cross>0 — половина 1.
-    if (!this.part1Visible) this._hatchHalf(ax, ay, dx, dy, nx, ny, +1, "#b43c3c");
-    if (!this.part2Visible) this._hatchHalf(ax, ay, dx, dy, nx, ny, -1, "#b4a03c");
+    const drawHalf = (side, color, alpha) => {
+      const BIG = 20000;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(A.x - dx * BIG, A.y - dy * BIG);
+      ctx.lineTo(A.x + dx * BIG, A.y + dy * BIG);
+      ctx.lineTo(A.x + dx * BIG + nx * side * BIG, A.y + dy * BIG + ny * side * BIG);
+      ctx.lineTo(A.x - dx * BIG + nx * side * BIG, A.y - dy * BIG + ny * side * BIG);
+      ctx.closePath();
+      ctx.clip();
+
+      ctx.fillStyle = hexToRgba(color, alpha);
+      ctx.fillRect(0, 0, this._box().width, this._box().height);
+
+      ctx.strokeStyle = hexToRgba(color, 0.5);
+      ctx.lineWidth = 1;
+      for (let i = -this._box().height; i < this._box().width + this._box().height; i += 10) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i + this._box().height, this._box().height);
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+
+    if (!this.part1Visible) drawHalf(1, danger, 0.16);
+    if (!this.part2Visible) drawHalf(-1, warn, 0.16);
   }
 
-  _hatchHalf(ax, ay, dx, dy, nx, ny, side, color) {
-    const ctx = this.context;
-    const BIG = 20000;
+  _drawCut(ctx, { accent, surface }) {
+    if (!this.cutLine) return;
+    const { a, b } = this.cutLine;
+    const A = this._toCss(a.col, a.row);
+    const B = this._toCss(b.col, b.row);
 
+    ctx.save();
+    ctx.lineCap = "round";
+    // Мягкое свечение вместо «пиксельной» красной линии.
+    ctx.shadowColor = hexToRgba(accent, 0.55);
+    ctx.shadowBlur = 10;
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(A.x, A.y);
+    ctx.lineTo(B.x, B.y);
+    ctx.stroke();
+    ctx.restore();
+
+    this._drawHandle(ctx, A, "A", accent, surface);
+    this._drawHandle(ctx, B, "B", accent, surface);
+  }
+
+  _drawHandle(ctx, point, label, color, surface) {
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(ax - dx * BIG, ay - dy * BIG);
-    ctx.lineTo(ax + dx * BIG, ay + dy * BIG);
-    ctx.lineTo(ax + dx * BIG + nx * side * BIG, ay + dy * BIG + ny * side * BIG);
-    ctx.lineTo(ax - dx * BIG + nx * side * BIG, ay - dy * BIG + ny * side * BIG);
-    ctx.closePath();
-    ctx.clip();
-
-    ctx.fillStyle = side > 0 ? "rgba(180,60,60,0.18)" : "rgba(180,160,60,0.18)";
-    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-
+    ctx.arc(point.x, point.y, 8, 0, Math.PI * 2);
+    ctx.fillStyle = hexToRgba(surface, 0.92);
+    ctx.fill();
     ctx.strokeStyle = color;
-    ctx.globalAlpha = 0.55;
-    ctx.lineWidth = 1;
-    const W = this.canvas.width;
-    const H = this.canvas.height;
-    for (let i = -H; i < W + H; i += 12) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i + H, H);
-      ctx.stroke();
-    }
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.font = '600 9px "JetBrains Mono", ui-monospace, monospace';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, point.x, point.y + 0.5);
     ctx.restore();
   }
 
-  /* --------------------------- маркеры и линии --------------------------- */
-
-  _drawOverlays() {
-    const ctx = this.context;
-    const scale = this.ratio;
-
-    ctx.save();
-
+  _drawSelection(ctx, accent) {
     if (this.rect) {
       const { x1, y1, x2, y2 } = this.rect;
-      ctx.fillStyle = "rgba(47, 184, 166, 0.18)";
-      ctx.strokeStyle = "rgba(120, 240, 220, 0.95)";
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([]);
-      ctx.fillRect(x1 * scale, y1 * scale, (x2 - x1) * scale, (y2 - y1) * scale);
-      ctx.strokeRect(x1 * scale, y1 * scale, (x2 - x1) * scale, (y2 - y1) * scale);
-    }
+      const A = this._toCss(x1, y1);
+      const B = this._toCss(x2, y2);
+      const width = B.x - A.x;
+      const height = B.y - A.y;
 
-    // Применённый разрез — сплошная красная линия.
-    if (this.cutLine) {
-      const { a, b } = this.cutLine;
-      ctx.strokeStyle = "#ff0000";
-      ctx.lineWidth = 3;
-      ctx.setLineDash([]);
-      ctx.beginPath();
-      ctx.moveTo(a.col * scale, a.row * scale);
-      ctx.lineTo(b.col * scale, b.row * scale);
-      ctx.stroke();
-    }
-
-    // Пунктир A → курсор, пока выбирается точка B.
-    if (this.cutA && !this.cutB && this.mousePos && this.mode === "cut") {
-      ctx.strokeStyle = "#ff9600";
-      ctx.lineWidth = 2;
+      ctx.save();
+      ctx.fillStyle = hexToRgba(accent, 0.14);
+      ctx.fillRect(A.x, A.y, width, height);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.4;
       ctx.setLineDash([6, 4]);
-      ctx.beginPath();
-      ctx.moveTo(this.cutA.col * scale, this.cutA.row * scale);
-      ctx.lineTo(this.mousePos.col * scale, this.mousePos.row * scale);
-      ctx.stroke();
+      ctx.strokeRect(A.x + 0.5, A.y + 0.5, width, height);
+      ctx.restore();
     }
 
-    // Точки A и B.
-    ctx.setLineDash([]);
-    for (const [point, fill, label] of [
-      [this.cutA, "#ffff00", "A"],
-      [this.cutB, "#00ff00", "B"],
-    ]) {
-      if (!point) continue;
-      const x = point.col * scale;
-      const y = point.row * scale;
-      ctx.fillStyle = fill;
+    if (this.lasso && this.lasso.length > 1) {
+      ctx.save();
       ctx.beginPath();
-      ctx.arc(x, y, 7, 0, Math.PI * 2);
+      this.lasso.forEach((point, index) => {
+        const css = this._toCss(point.col, point.row);
+        if (index === 0) ctx.moveTo(css.x, css.y);
+        else ctx.lineTo(css.x, css.y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = hexToRgba(accent, 0.12);
       ctx.fill();
-      ctx.fillStyle = "#111";
-      ctx.font = "bold 11px Arial";
-      ctx.fillText(label, x + 10, y + 4);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([6, 4]);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  _drawMeasure(ctx, { accent, surface, text }) {
+    if (!this.measure) return;
+    const { a, b } = this.measure;
+    const A = this._toCss(a.col, a.row);
+    const B = this._toCss(b.col, b.row);
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.shadowColor = hexToRgba(accent, 0.5);
+    ctx.shadowBlur = 8;
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(A.x, A.y);
+    ctx.lineTo(B.x, B.y);
+    ctx.stroke();
+    ctx.restore();
+
+    for (const point of [A, B]) {
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = accent;
+      ctx.fill();
     }
 
+    const result = this.measureResult;
+    const parts = result
+      ? [
+          `L ${formatLength(result.lateral_nm)}`,
+          `ΔZ ${formatValue(result.dz)} ${this.unit}`.trim(),
+          `${result.slope_deg.toFixed(1)}°`,
+        ]
+      : [`L ${formatLength(this._lengthPx(a, b) * this.nmPerPixel)}`];
+
+    const label = parts.join(" · ");
+    ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
+    const width = ctx.measureText(label).width + 14;
+    const midX = (A.x + B.x) / 2;
+    const midY = (A.y + B.y) / 2;
+    const boxX = Math.min(this._box().width - width - 4, Math.max(4, midX - width / 2));
+    const boxY = Math.max(4, midY - 26);
+
+    ctx.fillStyle = hexToRgba(surface, 0.9);
+    roundRect(ctx, boxX, boxY, width, 18, 5);
+    ctx.fill();
+    ctx.strokeStyle = hexToRgba(accent, 0.55);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = text;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, boxX + 7, boxY + 9.5);
+  }
+
+  _drawScaleBar(ctx, { accent, surface, text }) {
+    const nmPerPixel = this.nmPerPixel;
+    if (!nmPerPixel || !this.values) return;
+    const box = this._box();
+    const nmPerCss = ((this.cols - 1) * nmPerPixel) / box.width;
+    if (!Number.isFinite(nmPerCss) || nmPerCss <= 0) return;
+
+    const targetPx = 88;
+    const raw = nmPerCss * targetPx;
+    const nice = niceNumber(raw);
+    const width = nice / nmPerCss;
+
+    const x = 12;
+    const y = box.height - 16;
+    const label = formatLength(nice);
+
+    ctx.save();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + width, y);
+    ctx.moveTo(x, y - 3);
+    ctx.lineTo(x, y + 3);
+    ctx.moveTo(x + width, y - 3);
+    ctx.lineTo(x + width, y + 3);
+    ctx.stroke();
+
+    ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
+    const textWidth = ctx.measureText(label).width + 10;
+    ctx.fillStyle = hexToRgba(surface, 0.78);
+    roundRect(ctx, x + width / 2 - textWidth / 2, y - 20, textWidth, 14, 4);
+    ctx.fill();
+    ctx.fillStyle = text;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, x + width / 2, y - 13);
     ctx.restore();
+  }
+
+  _lengthPx(a, b) {
+    return Math.hypot(b.col - a.col, b.row - a.row);
   }
 
   /* ------------------------------- события ------------------------------- */
-
-  _toGrid(event) {
-    const rect = this.canvas.getBoundingClientRect();
-    const col = Math.floor(((event.clientX - rect.left) / rect.width) * this.cols);
-    const row = Math.floor(((event.clientY - rect.top) / rect.height) * this.rows);
-    return {
-      col: Math.min(this.cols - 1, Math.max(0, col)),
-      row: Math.min(this.rows - 1, Math.max(0, row)),
-    };
-  }
 
   _pointerDown(event) {
     if (!this.values) return;
@@ -247,9 +461,9 @@ export class MapView {
     // После разреза клик по стороне линии переключает эту половину.
     if (this.cutLine && !this.mode) {
       event.preventDefault();
-      const p = this._toGrid(event);
+      const point = this._toGrid(event);
       const { a, b } = this.cutLine;
-      const cross = (b.col - a.col) * (p.row - a.row) - (b.row - a.row) * (p.col - a.col);
+      const cross = (b.col - a.col) * (point.row - a.row) - (b.row - a.row) * (point.col - a.col);
       if (this.onTogglePart) this.onTogglePart(cross > 0 ? 1 : 2);
       return;
     }
@@ -260,8 +474,6 @@ export class MapView {
     if (this.mode === "cut") {
       const point = this._toGrid(event);
       if (!this.cutA || this.cutB) {
-        // Новый разрез заменяет старый: старый срез снимаем сразу, как только
-        // выбрана точка A.
         if (this.cutLine) {
           this.cutLine = null;
           if (this.onCutCleared) this.onCutCleared();
@@ -269,34 +481,58 @@ export class MapView {
         this.cutA = point;
         this.cutB = null;
         this.mousePos = point;
-        this.onHint("Точка A выбрана → кликните для точки B");
+        this.onHint?.("cutB");
       } else {
         this.cutB = point;
-        if (Math.hypot(this.cutB.col - this.cutA.col, this.cutB.row - this.cutA.row) < 1) {
+        if (this._lengthPx(this.cutA, this.cutB) < 1) {
           this.cutB = null;
           return;
         }
-        const a2 = this.cutA;
-        const b2 = this.cutB;
-        this.cutLine = { a: a2, b: b2 };
+        const line = { a: this.cutA, b: this.cutB };
+        this.cutLine = line;
+        // Режим гаснет сам: следующий клик по стороне линии скрывает половину.
         this.mode = null;
         this.mousePos = null;
-        if (this.onCut) this.onCut({ a: a2, b: b2 });
+        if (this.onCut) this.onCut(line);
       }
-      this.render();
+      this.drawOverlay();
       return;
     }
 
     if (this.mode === "roughness") {
       this.selecting = true;
-      this.anchor = this._toGrid(event);
-      this.rect = { x1: this.anchor.col, y1: this.anchor.row, x2: this.anchor.col, y2: this.anchor.row };
+      this.measure = null;
+      this.measureResult = null;
+      if (this.selectShape === "lasso") {
+        this.lasso = [this._toGrid(event)];
+        this.rect = null;
+      } else {
+        const anchor = this._toGrid(event);
+        this.anchor = anchor;
+        this.rect = { x1: anchor.col, y1: anchor.row, x2: anchor.col, y2: anchor.row };
+        this.lasso = null;
+      }
       try {
         this.canvas.setPointerCapture(event.pointerId);
       } catch (err) {
         /* синтетические pointerId — выделение работает и без capture */
       }
-      this.render();
+      this.drawOverlay();
+      return;
+    }
+
+    if (this.mode === "distance") {
+      const point = this._toGrid(event);
+      if (!this.measure || this.measureResult) {
+        this.measure = { a: point, b: point };
+        this.measureResult = null;
+        this.onHint?.("distanceSecond");
+      } else {
+        this.measure = { a: this.measure.a, b: point };
+        this.measureResult = null;
+        if (this.onDistance) this.onDistance(this.measure);
+      }
+      this.drawOverlay();
     }
   }
 
@@ -305,20 +541,31 @@ export class MapView {
 
     if (this.mode === "cut" && this.cutA && !this.cutB) {
       this.mousePos = this._toGrid(event);
-      this.render();
+      this.drawOverlay();
       return;
     }
 
     if (this.mode === "roughness" && this.selecting) {
       const point = this._toGrid(event);
-      const anchor = this.anchor;
-      this.rect = {
-        x1: Math.min(anchor.col, point.col),
-        y1: Math.min(anchor.row, point.row),
-        x2: Math.max(anchor.col, point.col),
-        y2: Math.max(anchor.row, point.row),
-      };
-      this.render();
+      if (this.selectShape === "lasso") {
+        const last = this.lasso[this.lasso.length - 1];
+        if (this._lengthPx(last, point) > 1.2) this.lasso.push(point);
+      } else {
+        const anchor = this.anchor;
+        this.rect = {
+          x1: Math.min(anchor.col, point.col),
+          y1: Math.min(anchor.row, point.row),
+          x2: Math.max(anchor.col, point.col),
+          y2: Math.max(anchor.row, point.row),
+        };
+      }
+      this.drawOverlay();
+      return;
+    }
+
+    if (this.mode === "distance" && this.measure && !this.measureResult) {
+      this.measure = { a: this.measure.a, b: this._toGrid(event) };
+      this.drawOverlay();
     }
   }
 
@@ -326,28 +573,96 @@ export class MapView {
     if (!this.selecting) return;
     this.selecting = false;
 
-    const rect = this.rect;
-    if (!rect || rect.x2 - rect.x1 < 2 || rect.y2 - rect.y1 < 2) {
-      this.onHint("Область слишком мала — выделите прямоугольник больше 2×2 пикселей");
+    if (this.selectShape === "lasso") {
+      const points = this.lasso || [];
+      if (points.length < 3) {
+        this.onHint?.("small");
+        this.lasso = null;
+        this.drawOverlay();
+        return;
+      }
+      const cols = points.map((point) => point.col);
+      const rows = points.map((point) => point.row);
+      if (Math.max(...cols) - Math.min(...cols) < 2 || Math.max(...rows) - Math.min(...rows) < 2) {
+        this.onHint?.("small");
+        return;
+      }
+      if (this.onRoughness) {
+        this.onRoughness({
+          polygon: points.map((point) => [Number(point.col.toFixed(2)), Number(point.row.toFixed(2))]),
+        });
+      }
       return;
     }
-    if (this.onRoughness) this.onRoughness(rect);
+
+    const rect = this.rect;
+    if (!rect || rect.x2 - rect.x1 < 2 || rect.y2 - rect.y1 < 2) {
+      this.onHint?.("small");
+      return;
+    }
+    if (this.onRoughness) this.onRoughness({ rect });
   }
 
+  /* -------------------------------- режимы -------------------------------- */
+
   setMode(mode) {
+    const previous = this.mode;
     this.mode = mode;
-    if (mode === "cut") {
+
+    // Выделение живёт только в своём инструменте: раньше прямоугольник Ra/Rq
+    // оставался висеть после переключения на разрез.
+    if (mode !== "roughness") {
       this.rect = null;
-      this.cutA = null;
-      this.cutB = null;
-      this.mousePos = null;
-      // cutLine сохраняется: разрез живёт до явного сброса (как в viewer3d.py).
-    } else if (mode === "roughness") {
+      this.lasso = null;
+      this.selecting = false;
+    }
+    if (mode !== "distance" && previous === "distance") {
+      this.measure = null;
+      this.measureResult = null;
+    }
+    if (mode === "cut") {
+      this.measure = null;
+      this.measureResult = null;
       this.cutA = null;
       this.cutB = null;
       this.mousePos = null;
     }
-    this.render();
+    if (mode === "roughness" || mode === "distance") {
+      this.cutA = null;
+      this.cutB = null;
+      this.mousePos = null;
+    }
+    this.drawOverlay();
+  }
+
+  setSelectShape(shape) {
+    this.selectShape = SELECT_MODES.includes(shape) ? shape : "rect";
+    this.rect = null;
+    this.lasso = null;
+    this.selecting = false;
+    this.drawOverlay();
+  }
+
+  setDistanceResult(result) {
+    this.measureResult = result;
+    this.drawOverlay();
+  }
+
+  clearSelection() {
+    this.rect = null;
+    this.lasso = null;
+    this.selecting = false;
+    this.drawOverlay();
+  }
+
+  clearCut() {
+    this.cutLine = null;
+    this.cutA = null;
+    this.cutB = null;
+    this.mousePos = null;
+    this.part1Visible = true;
+    this.part2Visible = true;
+    this.drawOverlay();
   }
 
   reset() {
@@ -357,7 +672,60 @@ export class MapView {
     this.cutLine = null;
     this.mousePos = null;
     this.rect = null;
+    this.lasso = null;
     this.selecting = false;
-    this.render();
+    this.measure = null;
+    this.measureResult = null;
+    this.part1Visible = true;
+    this.part2Visible = true;
+    this.drawOverlay();
   }
+}
+
+/* ------------------------------- утилиты ------------------------------- */
+
+function clamp01(value) {
+  return value < 0 ? 0 : value > 1 ? 1 : value;
+}
+
+function cssVar(name, fallback) {
+  const value = getComputedStyle(document.body).getPropertyValue(name).trim();
+  return value || fallback;
+}
+
+function hexToRgba(color, alpha) {
+  const ctx = hexToRgba.ctx || (hexToRgba.ctx = document.createElement("canvas").getContext("2d"));
+  ctx.fillStyle = color;
+  const value = ctx.fillStyle;
+  if (value.startsWith("#")) {
+    const hex = value.slice(1);
+    const full = hex.length === 3 ? hex.split("").map((c) => c + c).join("") : hex;
+    return `rgba(${parseInt(full.slice(0, 2), 16)}, ${parseInt(full.slice(2, 4), 16)}, ${parseInt(full.slice(4, 6), 16)}, ${alpha})`;
+  }
+  if (value.startsWith("rgb")) {
+    return value.replace("rgb(", "rgba(").replace(")", `, ${alpha})`);
+  }
+  return `rgba(94, 233, 198, ${alpha})`;
+}
+
+function roundRect(ctx, x, y, width, height, radius) {
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + width - radius, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+  ctx.lineTo(x + width, y + height - radius);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  ctx.lineTo(x + radius, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+function niceNumber(value) {
+  const exponent = Math.floor(Math.log10(Math.max(1e-9, value)));
+  const base = Math.pow(10, exponent);
+  const normalized = value / base;
+  const step = normalized >= 5 ? 5 : normalized >= 2 ? 2 : 1;
+  return step * base;
 }

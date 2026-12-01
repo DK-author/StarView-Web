@@ -83,11 +83,19 @@ async function request(path, options = {}) {
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = payload && payload.detail ? payload.detail : `HTTP ${response.status}`;
-    const err = new Error(detail);
+    const err = new Error(typeof detail === "string" ? detail : "Ошибка сервера");
     err.status = response.status;
     throw err;
   }
   return payload;
+}
+
+function postJson(path, payload) {
+  return request(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function uploadSpm(file) {
@@ -108,11 +116,22 @@ export async function fetchChannel(sessionId, channel) {
 }
 
 export async function requestRoughness(payload) {
-  return request("/api/roughness", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
+  return postJson("/api/roughness", payload);
+}
+
+/** Фильтры канала: plane | median | rowlevel | smooth | reset. */
+export async function requestProcessing(payload) {
+  return postJson("/api/processing", payload);
+}
+
+/** Профиль вдоль линии разреза. */
+export async function requestProfile(payload) {
+  return postJson("/api/profile", payload);
+}
+
+/** Расстояние и разница высот между точками. */
+export async function requestDistance(payload) {
+  return postJson("/api/distance", payload);
 }
 
 export async function deleteDocument(sessionId) {

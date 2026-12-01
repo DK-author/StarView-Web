@@ -72,6 +72,30 @@ class AfmDocument:
             raise SpmError(f"Канал «{name}» не найден в файле")
         return self.channels[name]
 
+    def replace_channel(self, name: str, array: np.ndarray) -> ChannelData:
+        """Заменить данные канала (фильтры, выравнивание плоскости).
+
+        Масштаб пикселя сохраняется: фильтры не меняют геометрию скана.
+        """
+        current = self.get(name)
+        matrix = np.ascontiguousarray(array, dtype=np.float32)
+        if matrix.shape != current.array.shape:
+            raise SpmError(
+                f"Размер результата {matrix.shape} не совпадает с каналом "
+                f"{current.array.shape}"
+            )
+        updated = ChannelData(name=current.name, array=matrix, scale=current.scale)
+        self.channels[name] = updated
+        return updated
+
+    def reload_channel(self, name: str) -> ChannelData:
+        """Перечитать канал из файла — «вернуть оригинал» после фильтров."""
+        if name not in self.channels:
+            raise SpmError(f"Канал «{name}» не найден в файле")
+        fresh = read_channel(self.path, name)
+        self.channels[name] = fresh
+        return fresh
+
     def summary(self) -> dict:
         primary = self.get(None)
         return {
