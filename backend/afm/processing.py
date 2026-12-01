@@ -49,12 +49,10 @@ def median_filter(array: np.ndarray, size: int = 3) -> np.ndarray:
 
     rows, cols = array.shape
     padded = np.pad(array, pad, mode="edge")
-    windows = [
-        padded[dy : dy + rows, dx : dx + cols]
-        for dy in range(side)
-        for dx in range(side)
-    ]
-    return np.median(np.stack(windows, axis=0), axis=0).astype(np.float32)
+    # sliding_window_view даёт представление без копии — быстрее и меньше памяти,
+    # чем ручной стек из side*side срезов.
+    windows = np.lib.stride_tricks.sliding_window_view(padded, (side, side))
+    return np.median(windows, axis=(2, 3)).astype(np.float32)
 
 
 def row_level(array: np.ndarray) -> np.ndarray:

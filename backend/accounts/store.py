@@ -115,6 +115,12 @@ CREATE TABLE IF NOT EXISTS annotations (
 
 CREATE INDEX IF NOT EXISTS idx_annotations_library ON annotations(library_id);
 CREATE INDEX IF NOT EXISTS idx_memberships_user ON memberships(user_id);
+CREATE INDEX IF NOT EXISTS idx_memberships_class ON memberships(class_id);
+CREATE INDEX IF NOT EXISTS idx_library_owner ON library(owner_id);
+CREATE INDEX IF NOT EXISTS idx_favorites_user ON favorites(user_id);
+CREATE INDEX IF NOT EXISTS idx_class_files_class ON class_files(class_id);
+CREATE INDEX IF NOT EXISTS idx_class_files_library ON class_files(library_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 """
 
 
@@ -123,6 +129,7 @@ def _connect() -> sqlite3.Connection:
     connection = sqlite3.connect(DB_PATH, timeout=15, check_same_thread=False)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA synchronous = NORMAL")
     return connection
 
 
@@ -144,6 +151,7 @@ def init_db() -> None:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         with db() as connection:
             connection.execute("PRAGMA journal_mode = WAL")
+            connection.execute("PRAGMA cache_size = -8000")
             connection.executescript(SCHEMA)
         _initialized = True
 
