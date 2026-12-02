@@ -29,11 +29,35 @@ async function probe(base) {
 }
 
 /** Определить базовый адрес API (с кэшированием). */
-export async function apiBase() {
+export function configuredApiBase() {
+  try {
+    const fromWindow = typeof window.STARVIEW_API_BASE === "string" ? window.STARVIEW_API_BASE.trim() : "";
+    const fromMeta = document.querySelector('meta[name="starview-api-base"]')?.content?.trim() || "";
+    const fromQuery = new URLSearchParams(window.location.search).get("api")?.trim() || "";
+    const fromStorage = localStorage.getItem("starviewApiBase")?.trim() || "";
+    const base = fromWindow || fromMeta || fromQuery || fromStorage;
+    if (fromQuery) localStorage.setItem("starviewApiBase", fromQuery);
+    return base.replace(/\/$/, "");
+  } catch (err) {
+    return "";
+  }
+}
+
+async function apiBase() {
   if (resolvedBase !== null) return resolvedBase;
   if (resolving) return resolving;
 
   resolving = (async () => {
+    const configured = configuredApiBase();
+    if (configured) {
+      try {
+        await probe(configured);
+        resolvedBase = configured;
+        return resolvedBase;
+      } catch (err) {
+        /* внешний backend недоступен — пробуем локальные варианты */
+      }
+    }
     const sameOrigin = window.location.protocol.startsWith("http");
     if (sameOrigin) {
       try {
