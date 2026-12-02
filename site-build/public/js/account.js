@@ -505,7 +505,48 @@ export class Account {
       });
       tfa.append(passInput, disableBtn);
     }
-    wrap.append(user, stats, form, tfa, logout);
+    // Сессии
+    const sess = node("div", "profile-form");
+    sess.append(node("h4", null, t("account.sessions.title")));
+    const sessList = node("ul", "member-list");
+    sess.append(sessList);
+    const revokeOthers = node("button", "btn ghost small", t("account.sessions.revokeOthers"));
+    revokeOthers.type = "button";
+    revokeOthers.addEventListener("click", async () => {
+      try {
+        await this.api("/api/auth/sessions/revoke-others", { method: "POST" });
+        this.callbacks.toast?.(t("account.sessions.revoked"), "success");
+        this.render();
+      } catch (e) { this.callbacks.toast?.(e.message, "error"); }
+    });
+    sess.append(revokeOthers);
+    (async () => {
+      try {
+        const res = await this.api("/api/auth/sessions");
+        sessList.replaceChildren();
+        for (const s of (res.sessions || [])) {
+          const item = node("li", "member");
+          const ua = (s.user_agent || "").slice(0, 60);
+          const who = node("span", "member-name", ua || t("account.sessions.unknown"));
+          const when = node("span", "muted small", ` · ${s.created_at}${s.is_current ? " (current)" : ""}`);
+          item.append(who, when);
+          if (!s.is_current) {
+            const rev = node("button", "btn small icon danger", "✕");
+            rev.type = "button";
+            rev.addEventListener("click", async () => {
+              try {
+                await this.api(`/api/auth/sessions/${encodeURIComponent(s.token_hash)}`, { method: "DELETE" });
+                this.render();
+              } catch (e) { this.callbacks.toast?.(e.message, "error"); }
+            });
+            item.append(rev);
+          }
+          sessList.append(item);
+        }
+        if (!(res.sessions || []).length) sessList.append(node("li", "empty-note", t("account.sessions.empty")));
+      } catch (e) { sessList.replaceChildren(node("li", "empty-note", e.message)); }
+    })();
+    wrap.append(user, stats, form, tfa, sess, logout);
     this.el.body.append(wrap);
   }
 

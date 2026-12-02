@@ -8,7 +8,7 @@ import shutil
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
@@ -206,22 +206,26 @@ def _fail(exc: Exception, status: int = 400) -> HTTPException:
 
 
 @router.post("/auth/register")
-def register(payload: RegisterIn):
+def register(payload: RegisterIn, request: Request = None):
     try:
         user = accounts.register(payload.email, payload.name, payload.password, payload.role)
     except AccountError as exc:
         raise _fail(exc) from exc
-    token = accounts.create_session(user["id"])
+    ua = request.headers.get("user-agent", "") if request else ""
+    ip = request.client.host if request and request.client else ""
+    token = accounts.create_session(user["id"], ua, ip)
     return {"token": token, "user": user}
 
 
 @router.post("/auth/login")
-def login(payload: LoginIn):
+def login(payload: LoginIn, request: Request = None):
     try:
         user = accounts.authenticate(payload.email, payload.password, payload.totp_code)
     except AccountError as exc:
         raise _fail(exc, status=401) from exc
-    token = accounts.create_session(user["id"])
+    ua = request.headers.get("user-agent", "") if request else ""
+    ip = request.client.host if request and request.client else ""
+    token = accounts.create_session(user["id"], ua, ip)
     return {"token": token, "user": user}
 
 
@@ -229,6 +233,23 @@ def login(payload: LoginIn):
 def logout(authorization: str | None = Header(default=None)):
     accounts.delete_session(_bearer(authorization))
     return {"success": True}
+
+
+@router.get("/auth/sessions")
+def list_sessions(user: dict = Depends(require_user), authorization: str | None = Header(default=None)):
+    return {"sessions": accounts.list_sessions(user, _bearer(authorization))}
+
+
+@router.delete("/auth/sessions/{token_hash}")
+def revoke_session(token_hash: str, user: dict = Depends(require_user)):
+    accounts.revoke_session(user, token_hash)
+    return {"success": True}
+
+
+@router.post("/auth/sessions/revoke-others")
+def revoke_other_sessions(user: dict = Depends(require_user), authorization: str | None = Header(default=None)):
+    n = accounts.revoke_other_sessions(user, _bearer(authorization))
+    return {"revoked": n}
 
 
 class TwoFactorIn(BaseModel):

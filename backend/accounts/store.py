@@ -440,15 +440,24 @@ def authenticate(email: str, password: str, totp_code: str = "") -> dict:
     return _public_user(row)
 
 
-def create_session(user_id: int) -> str:
+def create_session(user_id: int, user_agent: str = "", ip: str = "") -> str:
     token = secrets.token_urlsafe(32)
     expires = datetime.now(timezone.utc) + timedelta(days=TOKEN_TTL_DAYS)
+    th = _hash_token(token)
     with db() as connection:
         connection.execute(
             "INSERT INTO sessions (token_hash, user_id, created_at, expires_at)"
             " VALUES (?, ?, ?, ?)",
-            (_hash_token(token), user_id, _now(), expires.isoformat(timespec="seconds")),
+            (th, user_id, _now(), expires.isoformat(timespec="seconds")),
         )
+        try:
+            connection.execute(
+                "INSERT OR REPLACE INTO sessions_ext (token_hash, user_agent, ip, last_seen_at)"
+                " VALUES (?, ?, ?, ?)",
+                (th, (user_agent or "")[:500], (ip or "")[:64], _now()),
+            )
+        except Exception:
+            pass
         # Старые сессии не копятся бесконечно.
         connection.execute(
             "DELETE FROM sessions WHERE expires_at < ?", (_now(),)
@@ -2064,3 +2073,52 @@ def disable_2fa(user: dict, password: str) -> dict:
             "SELECT * FROM users WHERE id = ?", (int(user["id"]),)
         ).fetchone()
     return _public_user(refreshed) if refreshed else user
+
+
+# ------------------------------- сессии -------------------------------
+
+
+def list_sessions(user: dict, current_token: str | None = None) -> list[dict]:
+    current_hash = _hash_token(current_token) if current_token else None
+    with db() as connection:
+        rows = connection.execute(
+            "SELECT s.token_hash, s.created_at, s.expires_at, e.user_agent, e.ip, e.last_seen_at "
+            "FROM sessions s LEFT JOIN sessions_ext e ON e.token_hash = s.token_hash "
+            "WHERE s.user_id = ? ORDER BY s.created_at DESC",
+            (int(user["id"]),),
+        ).fetchall()
+    out = []
+    for r in rows:
+        out.append({
+            "token_hash": r["token_hash"],
+            "created_at": r["created_at"],
+            "expires_at": r["expires_at"],
+            "user_agent": r["user_agent"] if "user_agent" in r.keys() else "",
+            "ip": r["ip"] if "ip" in r.keys() else "",
+            "last_seen_at": r["last_seen_at"] if "last_seen_at" in r.keys() else "",
+            "is_current": r["token_hash"] == current_hash,
+        })
+    return out
+
+
+def revoke_session(user: dict, token_hash: str) -> None:
+    with db() as connection:
+        connection.execute(
+            "DELETE FROM sessions WHERE token_hash = ? AND user_id = ?",
+            (token_hash, int(user["id"])),
+        )
+
+
+def revoke_other_sessions(user: dict, current_token: str | None) -> int:
+    current_hash = _hash_token(current_token) if current_token else None
+    with db() as connection:
+        if current_hash:
+            cur = connection.execute(
+                "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?",
+                (int(user["id"]), current_hash),
+            )
+        else:
+            cur = connection.execute(
+                "DELETE FROM sessions WHERE user_id = ?", (int(user["id"]),)
+            )
+    return cur.rowcount if hasattr(cur, "rowcount") else 0
