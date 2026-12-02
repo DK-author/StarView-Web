@@ -133,6 +133,7 @@ const el = {
   gallerySearch: $("gallery-search"),
   gallerySort: $("gallery-sort"),
   galleryPick: $("gallery-pick"),
+  galleryReopen: $("gallery-reopen"),
   galleryClose: $("gallery-close"),
   galleryProgress: $("gallery-progress"),
   commandPalette: $("command-palette"),
@@ -1533,6 +1534,82 @@ function openFolderPicker() {
   el.folderInput.click();
 }
 
+/* ------------------------- сохранённая папка (FS Access API) ------------------------- */
+
+function _openStarDB() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) { reject(new Error("no idb")); return; }
+    const req = indexedDB.open("starview", 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains("folders")) db.createObjectStore("folders");
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function _saveFolderHandle(handle) {
+  try {
+    const db = await _openStarDB();
+    const tx = db.transaction("folders", "readwrite");
+    tx.objectStore("folders").put(handle, "last");
+    await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
+  } catch (e) { /* тихо */ }
+}
+
+async function _loadFolderHandle() {
+  try {
+    const db = await _openStarDB();
+    const tx = db.transaction("folders", "readonly");
+    const req = tx.objectStore("folders").get("last");
+    return await new Promise((res, rej) => { req.onsuccess = () => res(req.result || null); req.onerror = rej; });
+  } catch (e) { return null; }
+}
+
+async function _walkDirectory(handle, prefix = "") {
+  const files = [];
+  for await (const entry of handle.values()) {
+    if (entry.kind === "file") {
+      const f = await entry.getFile();
+      const rel = prefix ? prefix + "/" + entry.name : entry.name;
+      try { Object.defineProperty(f, "webkitRelativePath", { value: (handle.name ? handle.name + "/" : "") + rel }); } catch (e) {}
+      files.push(f);
+    } else if (entry.kind === "directory") {
+      const sub = prefix ? prefix + "/" + entry.name : entry.name;
+      files.push(...(await _walkDirectory(entry, sub)));
+    }
+  }
+  return files;
+}
+
+async function openFolderWithSave() {
+  if (!window.showDirectoryPicker) { openFolderPicker(); return; }
+  try {
+    const handle = await window.showDirectoryPicker();
+    const files = await _walkDirectory(handle, "");
+    await _saveFolderHandle(handle);
+    if (files.length) gallery.show(files, handle.name || "folder");
+    else showToast(t("gallery.empty"), "info");
+  } catch (e) {
+    if (e && e.name !== "AbortError") showToast(t("status.folderFailed") || "Не удалось открыть папку", "error");
+  }
+}
+
+async function reopenSavedFolder() {
+  const handle = await _loadFolderHandle();
+  if (!handle) { showToast(t("status.noSavedFolder") || "Нет сохранённой папки", "info"); return; }
+  try {
+    const perm = await handle.requestPermission({ mode: "read" });
+    if (perm !== "granted") { showToast(t("status.noAccess") || "Нет доступа к папке", "error"); return; }
+    const files = await _walkDirectory(handle, "");
+    if (files.length) gallery.show(files, handle.name || "folder");
+    else showToast(t("gallery.empty"), "info");
+  } catch (e) {
+    showToast(t("status.folderFailed") || "Не удалось открыть папку", "error");
+  }
+}
+
 function folderName(files) {
   const relative = files[0]?.webkitRelativePath || "";
   return relative.split("/")[0] || "";
@@ -1552,7 +1629,7 @@ function bindEvents() {
   el.emptyOpen.addEventListener("click", () => el.fileInput.click());
 
   for (const button of [el.browseBtn, el.btnFolder, el.emptyFolder, el.galleryPick]) {
-    button.addEventListener("click", openFolderPicker);
+    button.addEventListener("click", openFolderWithSave);
   }
 
   el.fileInput.addEventListener("change", () => {
@@ -1560,6 +1637,7 @@ function bindEvents() {
     if (file) handleFile(file);
   });
   el.folderInput.addEventListener("change", handleFolderInput);
+  if (el.galleryReopen) el.galleryReopen.addEventListener("click", reopenSavedFolder);
 
   el.btnCommand.addEventListener("click", openCommands);
   el.commandInput.addEventListener("input", () => renderCommands(el.commandInput.value));
