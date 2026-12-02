@@ -270,6 +270,15 @@ export class Account {
     this.authPassword.minLength = 6;
     form.append(field(t("account.password"), this.authPassword));
 
+    this.authTotp = null;
+    if (this.authMode !== "register") {
+      this.authTotp = node("input", null);
+      this.authTotp.inputMode = "numeric";
+      this.authTotp.autocomplete = "one-time-code";
+      this.authTotp.placeholder = "123456";
+      form.append(field(t("account.2fa.code"), this.authTotp));
+    }
+
     // Роль выбирается при создании класса/группы, а не при регистрации аккаунта.
 
     const submit = node("button", "btn primary wide", t(this.authMode === "register" ? "account.register" : "account.login"));
@@ -312,7 +321,7 @@ export class Account {
       } else {
         data = await this.api("/api/auth/login", {
           method: "POST",
-          body: { email, password },
+          body: { email, password, totp_code: (this.authTotp?.value || "").trim() },
         });
       }
       this.token = data.token;
@@ -443,7 +452,60 @@ export class Account {
       this.render();
     });
 
-    wrap.append(user, stats, form, logout);
+    // 2FA
+    const tfa = node("div", "profile-form");
+    const tfaTitle = node("h4", null, t("account.2fa.title"));
+    const tfaStatus = node("p", "muted", this.user.totp_enabled ? t("account.2fa.enabled") : t("account.2fa.disabled"));
+    tfa.append(tfaTitle, tfaStatus);
+    if (!this.user.totp_enabled) {
+      const enableBtn = node("button", "btn", t("account.2fa.enable"));
+      enableBtn.type = "button";
+      enableBtn.addEventListener("click", async () => {
+        try {
+          const res = await this.api("/api/auth/2fa/setup", { method: "POST" });
+          const box = node("div", "profile-form");
+          const qr = node("img");
+          qr.src = "https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=" + encodeURIComponent(res.otpauth);
+          qr.alt = "QR";
+          const secret = node("code", null, res.secret);
+          const codeInput = node("input", null);
+          codeInput.placeholder = "123456";
+          const verifyBtn = node("button", "btn", t("account.2fa.verify"));
+          verifyBtn.type = "button";
+          verifyBtn.addEventListener("click", async () => {
+            try {
+              const updated = await this.api("/api/auth/2fa/verify", { method: "POST", body: { code: codeInput.value.trim() } });
+              this.user = updated.user || updated;
+              this.updateHeader();
+              this.callbacks.onAuthChange?.(this.user);
+              this.callbacks.toast?.(t("account.2fa.verified"), "success");
+              this.render();
+            } catch (e) { this.callbacks.toast?.(e.message, "error"); }
+          });
+          box.append(qr, node("p", "muted", t("account.2fa.secret") + ": "), secret, codeInput, verifyBtn);
+          tfa.append(box);
+        } catch (e) { this.callbacks.toast?.(e.message, "error"); }
+      });
+      tfa.append(enableBtn);
+    } else {
+      const passInput = node("input", null);
+      passInput.type = "password";
+      passInput.placeholder = t("account.password");
+      const disableBtn = node("button", "btn ghost", t("account.2fa.disable"));
+      disableBtn.type = "button";
+      disableBtn.addEventListener("click", async () => {
+        try {
+          const updated = await this.api("/api/auth/2fa/disable", { method: "POST", body: { password: passInput.value, code: "" } });
+          this.user = updated.user || updated;
+          this.updateHeader();
+          this.callbacks.onAuthChange?.(this.user);
+          this.callbacks.toast?.(t("account.2fa.disabledOk"), "success");
+          this.render();
+        } catch (e) { this.callbacks.toast?.(e.message, "error"); }
+      });
+      tfa.append(passInput, disableBtn);
+    }
+    wrap.append(user, stats, form, tfa, logout);
     this.el.body.append(wrap);
   }
 

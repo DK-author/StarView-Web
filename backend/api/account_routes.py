@@ -36,6 +36,7 @@ class RegisterIn(BaseModel):
 class LoginIn(BaseModel):
     email: str = Field(min_length=3, max_length=160)
     password: str = Field(min_length=1, max_length=200)
+    totp_code: str = Field(default="", max_length=12)
 
 
 class ProfileIn(BaseModel):
@@ -217,7 +218,7 @@ def register(payload: RegisterIn):
 @router.post("/auth/login")
 def login(payload: LoginIn):
     try:
-        user = accounts.authenticate(payload.email, payload.password)
+        user = accounts.authenticate(payload.email, payload.password, payload.totp_code)
     except AccountError as exc:
         raise _fail(exc, status=401) from exc
     token = accounts.create_session(user["id"])
@@ -228,6 +229,35 @@ def login(payload: LoginIn):
 def logout(authorization: str | None = Header(default=None)):
     accounts.delete_session(_bearer(authorization))
     return {"success": True}
+
+
+class TwoFactorIn(BaseModel):
+    code: str = Field(default="", max_length=12)
+    password: str = Field(default="", max_length=200)
+
+
+@router.post("/auth/2fa/setup")
+def two_factor_setup(user: dict = Depends(require_user)):
+    try:
+        return accounts.setup_2fa(user)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.post("/auth/2fa/verify")
+def two_factor_verify(payload: TwoFactorIn, user: dict = Depends(require_user)):
+    try:
+        return {"user": accounts.verify_2fa(user, payload.code)}
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.post("/auth/2fa/disable")
+def two_factor_disable(payload: TwoFactorIn, user: dict = Depends(require_user)):
+    try:
+        return {"user": accounts.disable_2fa(user, payload.password)}
+    except AccountError as exc:
+        raise _fail(exc) from exc
 
 
 @router.get("/auth/me")

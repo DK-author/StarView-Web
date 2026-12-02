@@ -11,8 +11,12 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import hmac
 import json
+import struct
+import time
 import re
 import secrets
 import sqlite3
@@ -302,6 +306,8 @@ def init_db() -> None:
                 "ALTER TABLE users ADD COLUMN last_seen_at TEXT DEFAULT ''",
                 "ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'active'",
                 "ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE users ADD COLUMN totp_secret TEXT DEFAULT ''",
+                "ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0",
                 "ALTER TABLE classes ADD COLUMN description TEXT DEFAULT ''",
                 "ALTER TABLE classes ADD COLUMN semester TEXT DEFAULT ''",
                 "ALTER TABLE classes ADD COLUMN group_name TEXT DEFAULT ''",
@@ -369,6 +375,7 @@ def _public_user(row: sqlite3.Row | dict) -> dict:
         "locale": get("locale", "ru") or "ru",
         "status": get("status", "active") or "active",
         "is_admin": bool(get("is_admin", 0)),
+        "totp_enabled": bool(get("totp_enabled", 0)),
         "created_at": row["created_at"],
         "last_seen_at": get("last_seen_at", "") or "",
     }
@@ -408,7 +415,7 @@ def register(email: str, name: str, password: str, role: str = "student") -> dic
     return _public_user(row)
 
 
-def authenticate(email: str, password: str) -> dict:
+def authenticate(email: str, password: str, totp_code: str = "") -> dict:
     email = (email or "").strip().lower()
     with db() as connection:
         row = connection.execute(
@@ -419,6 +426,17 @@ def authenticate(email: str, password: str) -> dict:
     candidate = _hash_password(password or "", row["salt"])
     if not secrets.compare_digest(candidate, row["password_hash"]):
         raise AccountError("Неверная почта или пароль")
+    try:
+        enabled = int(row["totp_enabled"] or 0)
+    except (KeyError, IndexError):
+        enabled = 0
+    try:
+        secret = row["totp_secret"] or ""
+    except (KeyError, IndexError):
+        secret = ""
+    if enabled:
+        if not _totp_verify(secret, totp_code or ""):
+            raise AccountError("Неверный код двухфакторной аутентификации")
     return _public_user(row)
 
 
@@ -1956,3 +1974,93 @@ def list_audit(user: dict, target_type: str = "", target_id: int | None = None, 
 
 
 init_db()
+
+
+# ------------------------------- 2FA (TOTP) -------------------------------
+
+
+def _totp_secret_new() -> str:
+    return base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")
+
+
+def _totp_code(secret: str, counter: int | None = None) -> str:
+    if counter is None:
+        counter = int(time.time()) // 30
+    key = base64.b32decode(secret + "=" * ((8 - len(secret) % 8) % 8))
+    msg = struct.pack(">Q", counter)
+    h = hmac.new(key, msg, hashlib.sha1).digest()
+    o = h[-1] & 0x0F
+    code = (struct.unpack(">I", h[o:o + 4])[0] & 0x7FFFFFFF) % 1000000
+    return f"{code:06d}"
+
+
+def _totp_verify(secret: str, code: str) -> bool:
+    code = (code or "").strip()
+    if not secret or not code or not code.isdigit():
+        return False
+    counter = int(time.time()) // 30
+    for dt in (-1, 0, 1):
+        if _totp_code(secret, counter + dt) == code:
+            return True
+    return False
+
+
+def setup_2fa(user: dict) -> dict:
+    if not user:
+        raise AccountError("Требуется вход")
+    secret = _totp_secret_new()
+    with db() as connection:
+        connection.execute(
+            "UPDATE users SET totp_secret = ?, totp_enabled = 0 WHERE id = ?",
+            (secret, int(user["id"])),
+        )
+    issuer = "StarView"
+    account = user.get("email") or str(user["id"])
+    otpauth = (
+        f"otpauth://totp/{issuer}:{account}?secret={secret}&issuer={issuer}&digits=6&period=30"
+    )
+    return {"secret": secret, "otpauth": otpauth}
+
+
+def verify_2fa(user: dict, code: str) -> dict:
+    with db() as connection:
+        row = connection.execute(
+            "SELECT totp_secret FROM users WHERE id = ?", (int(user["id"]),)
+        ).fetchone()
+    if not row or not row["totp_secret"]:
+        raise AccountError("Сначала запросите настройку 2FA")
+    if not _totp_verify(row["totp_secret"], code):
+        raise AccountError("Неверный код")
+    with db() as connection:
+        connection.execute(
+            "UPDATE users SET totp_enabled = 1 WHERE id = ?", (int(user["id"]),)
+        )
+    _audit(user["id"], "2fa.enable", "user", user["id"], {})
+    refreshed = None
+    with db() as connection:
+        refreshed = connection.execute(
+            "SELECT * FROM users WHERE id = ?", (int(user["id"]),)
+        ).fetchone()
+    return _public_user(refreshed) if refreshed else user
+
+
+def disable_2fa(user: dict, password: str) -> dict:
+    with db() as connection:
+        row = connection.execute(
+            "SELECT password_hash, salt FROM users WHERE id = ?", (int(user["id"]),)
+        ).fetchone()
+    if row is None:
+        raise AccountError("Пользователь не найден")
+    if not secrets.compare_digest(_hash_password(password or "", row["salt"]), row["password_hash"]):
+        raise AccountError("Неверный пароль")
+    with db() as connection:
+        connection.execute(
+            "UPDATE users SET totp_secret = '', totp_enabled = 0 WHERE id = ?",
+            (int(user["id"]),),
+        )
+    _audit(user["id"], "2fa.disable", "user", user["id"], {})
+    with db() as connection:
+        refreshed = connection.execute(
+            "SELECT * FROM users WHERE id = ?", (int(user["id"]),)
+        ).fetchone()
+    return _public_user(refreshed) if refreshed else user
