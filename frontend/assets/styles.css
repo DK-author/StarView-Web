@@ -146,6 +146,16 @@ svg { display: block; }
   border-bottom: 1px solid var(--line-2);
   background: var(--paper);
   z-index: 5;
+  overflow: hidden;
+  min-width: 0;
+}
+.topbar .crumb {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 100%;
+}
+.topbar .topbar-actions {
+  flex: 0 0 auto;
 }
 
 .brand {
