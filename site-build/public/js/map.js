@@ -1,0 +1,818 @@
+/*
+ * 2D-карта канала.
+ *
+ * Данные рисуются в canvas с разрешением скана (pixelated), а вся векторная
+ * графика — линия разреза, метки A/B, выделение области, измерение расстояния,
+ * масштабная линейка — в отдельном overlay-canvas с учётом devicePixelRatio.
+ * Раньше всё рисовалось в data-canvas и выглядело «пиксельным»; теперь линии
+ * и подписи остаются гладкими при любом масштабе карты.
+ */
+
+import { formatLength, formatValue } from "./profile.js";
+
+const MAX_CANVAS_SIDE = 1024;
+const SELECT_MODES = ["rect", "lasso"];
+
+export class MapView {
+  constructor(canvas, overlay, emptyEl, wrap) {
+    this.canvas = canvas;
+    this.overlay = overlay;
+    this.wrap = wrap || null;
+    this.overlayCtx = overlay ? overlay.getContext("2d") : null;
+    this.emptyEl = emptyEl;
+
+    this.rows = 0;
+    this.cols = 0;
+    this.values = null;
+    this.colorFn = null;
+    this.ratio = 1;
+    this.nmPerPixel = 0;
+    this.unit = "nm";
+
+    this.mode = null; // null | "cut" | "roughness" | "distance"
+    this.selectShape = "rect";
+
+    this.cutA = null;
+    this.cutB = null;
+    this.cutLine = null;
+    this.part1Visible = true;
+    this.part2Visible = true;
+
+    this.mousePos = null;
+    this.rect = null;
+    this.selecting = false;
+    this.lasso = null;
+
+    this.measure = null;
+    this.measureResult = null;
+
+    // Масштаб 2D: 1 = вписать в панель, больше — увеличить и прокручивать.
+    this.zoom = 1;
+    this.annotations = [];
+    this.onAnnotate = null;
+
+    this.onRoughness = null;
+    this.onCut = null;
+    this.onCutCleared = null;
+    this.onTogglePart = null;
+    this.onHint = null;
+    this.onReset = null;
+    this.onDistance = null;
+
+    this._bindEvents();
+
+    if (this.wrap && typeof ResizeObserver !== "undefined") {
+      // Карта масштабируется под панель, а не остаётся размером скана
+      // в пикселях (на большом экране иначе терялась половина площади).
+      new ResizeObserver(() => this.fit()).observe(this.wrap);
+    }
+  }
+
+  /** Вписать карту в панель с сохранением пропорций скана. */
+  fit() {
+    if (!this.wrap || !this.values) return;
+    const boxWidth = this.wrap.clientWidth;
+    const boxHeight = this.wrap.clientHeight;
+    if (!boxWidth || !boxHeight) return;
+
+    const aspect = this.cols / this.rows;
+    let width = boxWidth;
+    let height = width / aspect;
+    if (height > boxHeight) {
+      height = boxHeight;
+      width = height * aspect;
+    }
+
+    this.canvas.style.width = `${Math.max(1, Math.floor(width * this.zoom))}px`;
+    this.canvas.style.height = `${Math.max(1, Math.floor(height * this.zoom))}px`;
+    this.drawOverlay();
+  }
+
+  _bindEvents() {
+    this.canvas.addEventListener("pointerdown", (event) => this._pointerDown(event));
+    this.canvas.addEventListener("pointermove", (event) => this._pointerMove(event));
+    this.canvas.addEventListener("pointerup", () => this._pointerUp());
+    this.canvas.addEventListener("pointercancel", () => {
+      this.selecting = false;
+    });
+    this.canvas.addEventListener("dblclick", () => {
+      if (this.onReset) this.onReset();
+      else this.reset();
+    });
+    this.canvas.addEventListener("pointerleave", () => {
+      if (this.mode === "cut" && this.cutA && !this.cutB) {
+        this.mousePos = null;
+        this.drawOverlay();
+      }
+    });
+
+    const wheelTarget = this.wrap || this.canvas;
+    wheelTarget.addEventListener(
+      "wheel",
+      (event) => {
+        if (!this.values) return;
+        // Страница не прокручивается, поэтому колесо над картой — масштаб.
+        event.preventDefault();
+        this.zoomAt(event.clientX, event.clientY, event.deltaY < 0 ? 1.2 : 1 / 1.2);
+      },
+      { passive: false },
+    );
+    wheelTarget.addEventListener("scroll", () => this.drawOverlay());
+  }
+
+  /** Увеличить/уменьшить 2D вокруг курсора. */
+  zoomAt(clientX, clientY, factor) {
+    if (!this.wrap || !this.values) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const relX = (clientX - rect.left) / Math.max(1, rect.width);
+    const relY = (clientY - rect.top) / Math.max(1, rect.height);
+    const before = this.zoom;
+    this.zoom = Math.min(16, Math.max(1, this.zoom * factor));
+    if (this.zoom === before) return;
+    this.fit();
+    const after = this.canvas.getBoundingClientRect();
+    const wrapRect = this.wrap.getBoundingClientRect();
+    this.wrap.scrollLeft += after.left + relX * after.width - (wrapRect.left + this.wrap.clientWidth / 2);
+    this.wrap.scrollTop += after.top + relY * after.height - (wrapRect.top + this.wrap.clientHeight / 2);
+    this.drawOverlay();
+  }
+
+  setZoom(value) {
+    this.zoom = Math.min(16, Math.max(1, Number(value) || 1));
+    this.fit();
+    this.drawOverlay();
+  }
+
+  resetZoom() {
+    if (this.wrap) {
+      this.wrap.scrollLeft = 0;
+      this.wrap.scrollTop = 0;
+    }
+    this.setZoom(1);
+  }
+
+  setAnnotations(list) {
+    this.annotations = Array.isArray(list) ? list : [];
+    this.drawOverlay();
+  }
+
+  setData(values, rows, cols) {
+    this.values = values;
+    this.rows = rows;
+    this.cols = cols;
+
+    const ratio = Math.min(1, MAX_CANVAS_SIDE / Math.max(rows, cols));
+    this.canvas.width = Math.max(1, Math.round(cols * ratio));
+    this.canvas.height = Math.max(1, Math.round(rows * ratio));
+    this.ratio = ratio;
+    this.zoom = 1;
+
+    if (this.emptyEl) this.emptyEl.classList.add("hidden");
+    this.fit();
+    this.drawOverlay();
+  }
+
+  setColorFn(colorFn) {
+    this.colorFn = colorFn;
+  }
+
+  setScale(nmPerPixel, unit) {
+    this.nmPerPixel = Number.isFinite(nmPerPixel) ? nmPerPixel : 0;
+    if (unit) this.unit = unit;
+  }
+
+  setPartVisibility(part1Visible, part2Visible) {
+    this.part1Visible = part1Visible;
+    this.part2Visible = part2Visible;
+    this.render();
+  }
+
+  render() {
+    if (!this.values || !this.colorFn) return;
+
+    const { width, height } = this.canvas;
+    const image = this.contextCreate();
+    const ratio = this.ratio;
+
+    for (let y = 0; y < height; y += 1) {
+      const sourceRow = Math.min(this.rows - 1, Math.floor(y / ratio));
+      for (let x = 0; x < width; x += 1) {
+        const sourceCol = Math.min(this.cols - 1, Math.floor(x / ratio));
+        const value = this.values[sourceRow * this.cols + sourceCol];
+        const { r, g, b } = this.colorFn(value);
+        const i = (y * width + x) * 4;
+        image.data[i] = Math.round(clamp01(r) * 255);
+        image.data[i + 1] = Math.round(clamp01(g) * 255);
+        image.data[i + 2] = Math.round(clamp01(b) * 255);
+        image.data[i + 3] = 255;
+      }
+    }
+    this.canvas.getContext("2d").putImageData(image, 0, 0);
+    this.drawOverlay();
+  }
+
+  contextCreate() {
+    const ctx = this.canvas.getContext("2d", { willReadFrequently: true });
+    return ctx.createImageData(this.canvas.width, this.canvas.height);
+  }
+
+  /* ------------------------------ координаты ------------------------------ */
+
+  _box() {
+    const rect = this.canvas.getBoundingClientRect();
+    return { width: Math.max(1, rect.width), height: Math.max(1, rect.height) };
+  }
+
+  _toCss(col, row) {
+    const box = this._box();
+    return {
+      x: (col / Math.max(1, this.cols - 1)) * box.width,
+      y: (row / Math.max(1, this.rows - 1)) * box.height,
+    };
+  }
+
+  _toGrid(event) {
+    const rect = this.canvas.getBoundingClientRect();
+    const col = ((event.clientX - rect.left) / Math.max(1, rect.width)) * (this.cols - 1);
+    const row = ((event.clientY - rect.top) / Math.max(1, rect.height)) * (this.rows - 1);
+    return {
+      col: Math.min(this.cols - 1, Math.max(0, col)),
+      row: Math.min(this.rows - 1, Math.max(0, row)),
+    };
+  }
+
+  /* -------------------------------- overlay -------------------------------- */
+
+  drawOverlay() {
+    const overlay = this.overlay;
+    if (!overlay || !this.overlayCtx) return;
+
+    // Overlay повторяет прямоугольник карты внутри её обёртки: CSS-проценты
+    // не годятся, потому что canvas вписывается по пропорциям и не растянут.
+    const parent = overlay.offsetParent;
+    const rect = this.canvas.getBoundingClientRect();
+    if (parent) {
+      const parentRect = parent.getBoundingClientRect();
+      overlay.style.left = `${rect.left - parentRect.left}px`;
+      overlay.style.top = `${rect.top - parentRect.top}px`;
+      overlay.style.width = `${rect.width}px`;
+      overlay.style.height = `${rect.height}px`;
+    }
+
+    const box = this._box();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const width = Math.round(box.width * dpr);
+    const height = Math.round(box.height * dpr);
+    if (overlay.width !== width || overlay.height !== height) {
+      overlay.width = width;
+      overlay.height = height;
+    }
+
+    const ctx = this.overlayCtx;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, box.width, box.height);
+    if (!this.values) return;
+
+    const accent = cssVar("--accent", "#5ee9c6");
+    const danger = cssVar("--danger", "#f27d7d");
+    const warn = cssVar("--warn", "#f5b759");
+    const text = cssVar("--text", "#e8eef5");
+    const surface = cssVar("--surface", "#0d1016");
+
+    this._drawHiddenHalves(ctx, accent, danger, warn);
+    this._drawCut(ctx, { accent, surface });
+    this._drawSelection(ctx, accent);
+    this._drawMeasure(ctx, { accent, surface, text });
+    this._drawScaleBar(ctx, { accent, surface, text });
+    this._drawAnnotations(ctx, { accent });
+  }
+
+  _drawAnnotations(ctx, { accent }) {
+    if (!this.annotations.length) return;
+    ctx.save();
+    ctx.font = '600 10px ui-monospace, "Cascadia Mono", monospace';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    this.annotations.forEach((mark, index) => {
+      if (!Number.isFinite(mark.col) || !Number.isFinite(mark.row)) return;
+      const point = this._toCss(mark.col, mark.row);
+      ctx.fillStyle = hexToRgba(accent, 0.2);
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0d1117";
+      ctx.fillText(String(index + 1), point.x, point.y + 0.5);
+    });
+    ctx.restore();
+  }
+
+  _drawHiddenHalves(ctx, accent, danger, warn) {
+    if (!this.cutLine) return;
+    const { a, b } = this.cutLine;
+    if (this.part1Visible && this.part2Visible) return;
+
+    const A = this._toCss(a.col, a.row);
+    const B = this._toCss(b.col, b.row);
+    let dx = B.x - A.x;
+    let dy = B.y - A.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-6) return;
+    dx /= len;
+    dy /= len;
+    const nx = -dy;
+    const ny = dx;
+
+    const drawHalf = (side, color, alpha) => {
+      const BIG = 20000;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(A.x - dx * BIG, A.y - dy * BIG);
+      ctx.lineTo(A.x + dx * BIG, A.y + dy * BIG);
+      ctx.lineTo(A.x + dx * BIG + nx * side * BIG, A.y + dy * BIG + ny * side * BIG);
+      ctx.lineTo(A.x - dx * BIG + nx * side * BIG, A.y - dy * BIG + ny * side * BIG);
+      ctx.closePath();
+      ctx.clip();
+
+      ctx.fillStyle = hexToRgba(color, alpha);
+      ctx.fillRect(0, 0, this._box().width, this._box().height);
+
+      ctx.strokeStyle = hexToRgba(color, 0.5);
+      ctx.lineWidth = 1;
+      for (let i = -this._box().height; i < this._box().width + this._box().height; i += 10) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i + this._box().height, this._box().height);
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+
+    if (!this.part1Visible) drawHalf(1, danger, 0.16);
+    if (!this.part2Visible) drawHalf(-1, warn, 0.16);
+  }
+
+  _drawCut(ctx, { accent, surface }) {
+    if (!this.cutLine) return;
+    const { a, b } = this.cutLine;
+    const A = this._toCss(a.col, a.row);
+    const B = this._toCss(b.col, b.row);
+
+    ctx.save();
+    ctx.lineCap = "round";
+    // Мягкое свечение вместо «пиксельной» красной линии.
+    ctx.shadowColor = hexToRgba(accent, 0.55);
+    ctx.shadowBlur = 10;
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(A.x, A.y);
+    ctx.lineTo(B.x, B.y);
+    ctx.stroke();
+    ctx.restore();
+
+    this._drawHandle(ctx, A, "A", accent, surface);
+    this._drawHandle(ctx, B, "B", accent, surface);
+  }
+
+  _drawHandle(ctx, point, label, color, surface) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, 8, 0, Math.PI * 2);
+    ctx.fillStyle = hexToRgba(surface, 0.92);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.font = '600 9px "JetBrains Mono", ui-monospace, monospace';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, point.x, point.y + 0.5);
+    ctx.restore();
+  }
+
+  _drawSelection(ctx, accent) {
+    if (this.rect) {
+      const { x1, y1, x2, y2 } = this.rect;
+      const A = this._toCss(x1, y1);
+      const B = this._toCss(x2, y2);
+      const width = B.x - A.x;
+      const height = B.y - A.y;
+
+      ctx.save();
+      ctx.fillStyle = hexToRgba(accent, 0.14);
+      ctx.fillRect(A.x, A.y, width, height);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(A.x + 0.5, A.y + 0.5, width, height);
+      ctx.restore();
+    }
+
+    if (this.lasso && this.lasso.length > 1) {
+      ctx.save();
+      ctx.beginPath();
+      this.lasso.forEach((point, index) => {
+        const css = this._toCss(point.col, point.row);
+        if (index === 0) ctx.moveTo(css.x, css.y);
+        else ctx.lineTo(css.x, css.y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = hexToRgba(accent, 0.12);
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([6, 4]);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  _drawMeasure(ctx, { accent, surface, text }) {
+    if (!this.measure) return;
+    const { a, b } = this.measure;
+    const A = this._toCss(a.col, a.row);
+    const B = this._toCss(b.col, b.row);
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.shadowColor = hexToRgba(accent, 0.5);
+    ctx.shadowBlur = 8;
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(A.x, A.y);
+    ctx.lineTo(B.x, B.y);
+    ctx.stroke();
+    ctx.restore();
+
+    for (const point of [A, B]) {
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = accent;
+      ctx.fill();
+    }
+
+    const result = this.measureResult;
+    const parts = result
+      ? [
+          `L ${formatLength(result.lateral_nm)}`,
+          `ΔZ ${formatValue(result.dz)} ${this.unit}`.trim(),
+          `${result.slope_deg.toFixed(1)}°`,
+        ]
+      : [`L ${formatLength(this._lengthPx(a, b) * this.nmPerPixel)}`];
+
+    const label = parts.join(" · ");
+    ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
+    const width = ctx.measureText(label).width + 14;
+    const midX = (A.x + B.x) / 2;
+    const midY = (A.y + B.y) / 2;
+    const boxX = Math.min(this._box().width - width - 4, Math.max(4, midX - width / 2));
+    const boxY = Math.max(4, midY - 26);
+
+    ctx.fillStyle = hexToRgba(surface, 0.9);
+    roundRect(ctx, boxX, boxY, width, 18, 5);
+    ctx.fill();
+    ctx.strokeStyle = hexToRgba(accent, 0.55);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = text;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, boxX + 7, boxY + 9.5);
+  }
+
+  _drawScaleBar(ctx, { accent, surface, text }) {
+    const nmPerPixel = this.nmPerPixel;
+    if (!nmPerPixel || !this.values) return;
+    const box = this._box();
+    const nmPerCss = ((this.cols - 1) * nmPerPixel) / box.width;
+    if (!Number.isFinite(nmPerCss) || nmPerCss <= 0) return;
+
+    const targetPx = 88;
+    const raw = nmPerCss * targetPx;
+    const nice = niceNumber(raw);
+    const width = nice / nmPerCss;
+
+    const x = 12;
+    const y = box.height - 16;
+    const label = formatLength(nice);
+
+    ctx.save();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + width, y);
+    ctx.moveTo(x, y - 3);
+    ctx.lineTo(x, y + 3);
+    ctx.moveTo(x + width, y - 3);
+    ctx.lineTo(x + width, y + 3);
+    ctx.stroke();
+
+    ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
+    const textWidth = ctx.measureText(label).width + 10;
+    ctx.fillStyle = hexToRgba(surface, 0.78);
+    roundRect(ctx, x + width / 2 - textWidth / 2, y - 20, textWidth, 14, 4);
+    ctx.fill();
+    ctx.fillStyle = text;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, x + width / 2, y - 13);
+    ctx.restore();
+  }
+
+  _lengthPx(a, b) {
+    return Math.hypot(b.col - a.col, b.row - a.row);
+  }
+
+  /* ------------------------------- события ------------------------------- */
+
+  _pointerDown(event) {
+    if (!this.values) return;
+
+    // После разреза клик по стороне линии переключает эту половину.
+    if (this.cutLine && !this.mode) {
+      event.preventDefault();
+      const point = this._toGrid(event);
+      const { a, b } = this.cutLine;
+      const cross = (b.col - a.col) * (point.row - a.row) - (b.row - a.row) * (point.col - a.col);
+      if (this.onTogglePart) this.onTogglePart(cross > 0 ? 1 : 2);
+      return;
+    }
+
+    if (!this.mode) return;
+    event.preventDefault();
+
+    if (this.mode === "annotate") {
+      const point = this._toGrid(event);
+      this.mode = null;
+      if (this.onAnnotate) this.onAnnotate(point);
+      this.drawOverlay();
+      return;
+    }
+
+    if (this.mode === "cut") {
+      const point = this._toGrid(event);
+      if (!this.cutA || this.cutB) {
+        if (this.cutLine) {
+          this.cutLine = null;
+          if (this.onCutCleared) this.onCutCleared();
+        }
+        this.cutA = point;
+        this.cutB = null;
+        this.mousePos = point;
+        this.onHint?.("cutB");
+      } else {
+        this.cutB = point;
+        if (this._lengthPx(this.cutA, this.cutB) < 1) {
+          this.cutB = null;
+          return;
+        }
+        const line = { a: this.cutA, b: this.cutB };
+        this.cutLine = line;
+        // Режим гаснет сам: следующий клик по стороне линии скрывает половину.
+        this.mode = null;
+        this.mousePos = null;
+        if (this.onCut) this.onCut(line);
+      }
+      this.drawOverlay();
+      return;
+    }
+
+    if (this.mode === "roughness") {
+      this.selecting = true;
+      this.measure = null;
+      this.measureResult = null;
+      if (this.selectShape === "lasso") {
+        this.lasso = [this._toGrid(event)];
+        this.rect = null;
+      } else {
+        const anchor = this._toGrid(event);
+        this.anchor = anchor;
+        this.rect = { x1: anchor.col, y1: anchor.row, x2: anchor.col, y2: anchor.row };
+        this.lasso = null;
+      }
+      try {
+        this.canvas.setPointerCapture(event.pointerId);
+      } catch (err) {
+        /* синтетические pointerId — выделение работает и без capture */
+      }
+      this.drawOverlay();
+      return;
+    }
+
+    if (this.mode === "distance") {
+      const point = this._toGrid(event);
+      if (!this.measure || this.measureResult) {
+        this.measure = { a: point, b: point };
+        this.measureResult = null;
+        this.onHint?.("distanceSecond");
+      } else {
+        this.measure = { a: this.measure.a, b: point };
+        this.measureResult = null;
+        if (this.onDistance) this.onDistance(this.measure);
+      }
+      this.drawOverlay();
+    }
+  }
+
+  _pointerMove(event) {
+    if (!this.values) return;
+
+    if (this.mode === "cut" && this.cutA && !this.cutB) {
+      this.mousePos = this._toGrid(event);
+      this.drawOverlay();
+      return;
+    }
+
+    if (this.mode === "roughness" && this.selecting) {
+      const point = this._toGrid(event);
+      if (this.selectShape === "lasso") {
+        const last = this.lasso[this.lasso.length - 1];
+        if (this._lengthPx(last, point) > 1.2) this.lasso.push(point);
+      } else {
+        const anchor = this.anchor;
+        this.rect = {
+          x1: Math.min(anchor.col, point.col),
+          y1: Math.min(anchor.row, point.row),
+          x2: Math.max(anchor.col, point.col),
+          y2: Math.max(anchor.row, point.row),
+        };
+      }
+      this.drawOverlay();
+      return;
+    }
+
+    if (this.mode === "distance" && this.measure && !this.measureResult) {
+      this.measure = { a: this.measure.a, b: this._toGrid(event) };
+      this.drawOverlay();
+    }
+  }
+
+  _pointerUp() {
+    if (!this.selecting) return;
+    this.selecting = false;
+
+    if (this.selectShape === "lasso") {
+      const points = this.lasso || [];
+      if (points.length < 3) {
+        this.onHint?.("small");
+        this.lasso = null;
+        this.drawOverlay();
+        return;
+      }
+      const cols = points.map((point) => point.col);
+      const rows = points.map((point) => point.row);
+      if (Math.max(...cols) - Math.min(...cols) < 2 || Math.max(...rows) - Math.min(...rows) < 2) {
+        this.onHint?.("small");
+        return;
+      }
+      if (this.onRoughness) {
+        this.onRoughness({
+          polygon: points.map((point) => [Number(point.col.toFixed(2)), Number(point.row.toFixed(2))]),
+        });
+      }
+      return;
+    }
+
+    const rect = this.rect;
+    if (!rect || rect.x2 - rect.x1 < 2 || rect.y2 - rect.y1 < 2) {
+      this.onHint?.("small");
+      return;
+    }
+    if (this.onRoughness) this.onRoughness({ rect });
+  }
+
+  /* -------------------------------- режимы -------------------------------- */
+
+  setMode(mode) {
+    const previous = this.mode;
+    this.mode = mode;
+
+    // Выделение живёт только в своём инструменте: раньше прямоугольник Ra/Rq
+    // оставался висеть после переключения на разрез.
+    if (mode !== "roughness") {
+      this.rect = null;
+      this.lasso = null;
+      this.selecting = false;
+    }
+    if (mode !== "distance" && previous === "distance") {
+      this.measure = null;
+      this.measureResult = null;
+    }
+    if (mode === "cut") {
+      this.measure = null;
+      this.measureResult = null;
+      this.cutA = null;
+      this.cutB = null;
+      this.mousePos = null;
+    }
+    if (mode === "roughness" || mode === "distance") {
+      this.cutA = null;
+      this.cutB = null;
+      this.mousePos = null;
+    }
+    this.drawOverlay();
+  }
+
+  setSelectShape(shape) {
+    this.selectShape = SELECT_MODES.includes(shape) ? shape : "rect";
+    this.rect = null;
+    this.lasso = null;
+    this.selecting = false;
+    this.drawOverlay();
+  }
+
+  setDistanceResult(result) {
+    this.measureResult = result;
+    this.drawOverlay();
+  }
+
+  clearSelection() {
+    this.rect = null;
+    this.lasso = null;
+    this.selecting = false;
+    this.drawOverlay();
+  }
+
+  clearCut() {
+    this.cutLine = null;
+    this.cutA = null;
+    this.cutB = null;
+    this.mousePos = null;
+    this.part1Visible = true;
+    this.part2Visible = true;
+    this.drawOverlay();
+  }
+
+  reset() {
+    this.mode = null;
+    this.cutA = null;
+    this.cutB = null;
+    this.cutLine = null;
+    this.mousePos = null;
+    this.rect = null;
+    this.lasso = null;
+    this.selecting = false;
+    this.measure = null;
+    this.measureResult = null;
+    this.part1Visible = true;
+    this.part2Visible = true;
+    this.drawOverlay();
+  }
+}
+
+/* ------------------------------- утилиты ------------------------------- */
+
+function clamp01(value) {
+  return value < 0 ? 0 : value > 1 ? 1 : value;
+}
+
+function cssVar(name, fallback) {
+  const value = getComputedStyle(document.body).getPropertyValue(name).trim();
+  return value || fallback;
+}
+
+function hexToRgba(color, alpha) {
+  const ctx = hexToRgba.ctx || (hexToRgba.ctx = document.createElement("canvas").getContext("2d"));
+  ctx.fillStyle = color;
+  const value = ctx.fillStyle;
+  if (value.startsWith("#")) {
+    const hex = value.slice(1);
+    const full = hex.length === 3 ? hex.split("").map((c) => c + c).join("") : hex;
+    return `rgba(${parseInt(full.slice(0, 2), 16)}, ${parseInt(full.slice(2, 4), 16)}, ${parseInt(full.slice(4, 6), 16)}, ${alpha})`;
+  }
+  if (value.startsWith("rgb")) {
+    return value.replace("rgb(", "rgba(").replace(")", `, ${alpha})`);
+  }
+  return `rgba(94, 233, 198, ${alpha})`;
+}
+
+function roundRect(ctx, x, y, width, height, radius) {
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + width - radius, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+  ctx.lineTo(x + width, y + height - radius);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  ctx.lineTo(x + radius, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+function niceNumber(value) {
+  const exponent = Math.floor(Math.log10(Math.max(1e-9, value)));
+  const base = Math.pow(10, exponent);
+  const normalized = value / base;
+  const step = normalized >= 5 ? 5 : normalized >= 2 ? 2 : 1;
+  return step * base;
+}

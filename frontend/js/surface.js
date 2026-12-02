@@ -651,14 +651,23 @@ export class SurfaceView {
       this._applyFlyRotation();
 
       this._onFlyKeyDown = (event) => {
-        const key = event.key.toLowerCase();
+        // event.code — физическая клавиша, не зависит от раскладки (WASD работает на русской клавиатуре).
+        const codeMap = {
+          KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d",
+          KeyQ: "q", KeyE: "e", ShiftLeft: "shift", ShiftRight: "shift",
+          ArrowUp: "arrowup", ArrowDown: "arrowdown", ArrowLeft: "arrowleft", ArrowRight: "arrowright",
+        };
+        const key = codeMap[event.code] || event.key.toLowerCase();
         if (["w", "a", "s", "d", "q", "e", "shift", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
           if (event.target.matches?.("input, select, textarea")) return;
           event.preventDefault();
           this._flyKeys.add(key);
         }
       };
-      this._onFlyKeyUp = (event) => this._flyKeys.delete(event.key.toLowerCase());
+      this._onFlyKeyUp = (event) => {
+        const codeMap = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", KeyQ: "q", KeyE: "e", ShiftLeft: "shift", ShiftRight: "shift", ArrowUp: "arrowup", ArrowDown: "arrowdown", ArrowLeft: "arrowleft", ArrowRight: "arrowright" };
+        this._flyKeys.delete(codeMap[event.code] || event.key.toLowerCase());
+      };
       this._onFlyPointerDown = (event) => {
         this._flyDrag = { x: event.clientX, y: event.clientY };
         try {

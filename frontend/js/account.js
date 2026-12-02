@@ -270,17 +270,7 @@ export class Account {
     this.authPassword.minLength = 6;
     form.append(field(t("account.password"), this.authPassword));
 
-    if (this.authMode === "register") {
-      this.authRole = node("select", null);
-      this.authRole.append(
-        new Option(t("account.role.student"), "student"),
-        new Option(t("account.role.teacher"), "teacher"),
-      );
-      const roleField = node("label", "field");
-      roleField.append(node("span", null, t("account.role")), this.authRole);
-      form.append(roleField);
-      form.append(node("p", "hint", t("account.role.hint")));
-    }
+    // Роль выбирается при создании класса/группы, а не при регистрации аккаунта.
 
     const submit = node("button", "btn primary wide", t(this.authMode === "register" ? "account.register" : "account.login"));
     submit.type = "submit";
@@ -317,7 +307,6 @@ export class Account {
             email,
             password,
             name: (this.authName?.value || "").trim(),
-            role: this.authRole?.value || "student",
           },
         });
       } else {

@@ -162,6 +162,8 @@ Object.assign(el, {
   metricParamsValue: $("metric-params-value"),
   viewResetProps: $("view-reset-props"),
   btnZoomReset: $("btn-zoom-reset"),
+  btnZoomIn: $("btn-zoom-in"),
+  btnZoomOut: $("btn-zoom-out"),
   infoVersion: $("info-version"),
   appVersion: $("app-version"),
   annotationDialog: $("annotation-dialog"),
@@ -1662,6 +1664,8 @@ function bindEvents() {
     setStatus("status.viewReset");
   });
   el.btnZoomReset.addEventListener("click", () => map.resetZoom());
+  el.btnZoomIn?.addEventListener("click", () => map.setZoom(map.zoom * 1.25));
+  el.btnZoomOut?.addEventListener("click", () => map.setZoom(map.zoom / 1.25));
   el.paramsRun.addEventListener("click", runWholeParameters);
   el.metricParams.addEventListener("click", () => {
     setInspectorTab("data");
@@ -1752,8 +1756,9 @@ function bindEvents() {
   document.addEventListener("keydown", (event) => {
     const inField = event.target.matches("input, select, textarea");
     const key = event.key.toLowerCase();
+    const code = event.code;
 
-    if ((event.ctrlKey || event.metaKey) && key === "k") {
+    if ((event.ctrlKey || event.metaKey) && (key === "k" || code === "KeyK")) {
       event.preventDefault();
       if (el.commandPalette.hidden) openCommands();
       else closeCommands();
@@ -1762,13 +1767,13 @@ function bindEvents() {
 
     if (inField) return;
 
-    if ((event.ctrlKey || event.metaKey) && key === "o") {
+    if ((event.ctrlKey || event.metaKey) && (key === "o" || code === "KeyO")) {
       event.preventDefault();
       el.fileInput.click();
       return;
     }
 
-    if ((event.ctrlKey || event.metaKey) && key === "z") {
+    if ((event.ctrlKey || event.metaKey) && (key === "z" || code === "KeyZ")) {
       event.preventDefault();
       applyProcessing("undo");
       return;
@@ -1778,7 +1783,7 @@ function bindEvents() {
     // (Ctrl+Shift+R = перезагрузка страницы, а не «сбросить вид»).
     if (event.ctrlKey || event.metaKey || event.altKey) return;
 
-    if (key === "escape") {
+    if (key === "escape" || code === "Escape") {
       el.colorDialog.hidden = true;
       el.settingsDialog.hidden = true;
       el.helpDialog.hidden = true;
@@ -1793,17 +1798,17 @@ function bindEvents() {
     // В режиме полёта WASD принадлежат камере, а не горячим клавишам.
     if (surface && surface.isFlying) return;
 
-    if (key === "r") resetView();
-    if (key === "c") setMode("cut");
-    if (key === "m") setMode("roughness");
-    if (key === "d") setMode("distance");
-    if (key === "f") toggleFly();
-    if (key === "1") setView("3d");
-    if (key === "2") setView("2d");
-    if (key === "3") setView("split");
-    if (key === "0") map.resetZoom();
-    if (key === "+" || key === "=") map.setZoom(map.zoom * 1.25);
-    if (key === "-") map.setZoom(map.zoom / 1.25);
+    if (key === "r" || code === "KeyR") resetView();
+    if (key === "c" || code === "KeyC") setMode("cut");
+    if (key === "m" || code === "KeyM") setMode("roughness");
+    if (key === "d" || code === "KeyD") setMode("distance");
+    if (key === "f" || code === "KeyF") toggleFly();
+    if (key === "1" || code === "Digit1") setView("3d");
+    if (key === "2" || code === "Digit2") setView("2d");
+    if (key === "3" || code === "Digit3") setView("split");
+    if (key === "0" || code === "Digit0" || code === "Numpad0") map.resetZoom();
+    if (key === "+" || key === "=" || code === "Equal" || code === "NumpadAdd") map.setZoom(map.zoom * 1.25);
+    if (key === "-" || code === "Minus" || code === "NumpadSubtract") map.setZoom(map.zoom / 1.25);
   });
 
   window.addEventListener("resize", () => {
