@@ -9,21 +9,21 @@
   --font-display: Georgia, "Times New Roman", serif;
   --font-mono: "IBM Plex Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
 
-  /* бумага */
-  --paper: #efeade;
-  --paper-2: #e6e0d0;
-  --paper-3: #f8f4ea;
-  --ink: #1b1c16;
-  --ink-2: #474a3c;
-  --muted: #6e7061;
-  --line: #d3ccb9;
-  --line-2: #b2ab96;
+  /* бумага: строгая светлая схема в стиле GitHub */
+  --paper: #ffffff;
+  --paper-2: #f6f8fa;
+  --paper-3: #ffffff;
+  --ink: #1f2328;
+  --ink-2: #656d76;
+  --muted: #57606a;
+  --line: #d0d7de;
+  --line-2: #d0d7de;
 
   /* смысловые цвета */
-  --moss: #35573a;
-  --moss-2: #27422c;
-  --moss-soft: rgba(53, 87, 58, 0.12);
-  --brass: #a9762f;
+  --moss: #0969da;
+  --moss-2: #0550ae;
+  --moss-soft: rgba(9, 105, 218, 0.12);
+  --brass: #0969da;
 
   --stage: #0b0c09;
   --stage-2: #12140f;

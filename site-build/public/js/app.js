@@ -34,6 +34,7 @@ const el = {
   btnFolder: $("btn-folder"),
   btnOpen: $("btn-open"),
   btnHelp: $("btn-help"),
+  btnDocs: $("btn-docs"),
   btnSimple: $("btn-simple"),
   btnTask: $("btn-task"),
   taskDialog: $("task-dialog"),
@@ -132,6 +133,8 @@ const el = {
   settingsClose: $("settings-close"),
   helpDialog: $("help-dialog"),
   helpClose: $("help-close"),
+  docsDialog: $("docs-dialog"),
+  docsClose: $("docs-close"),
   galleryDialog: $("gallery-dialog"),
   galleryGrid: $("gallery-grid"),
   galleryEmpty: $("gallery-empty"),
@@ -1895,6 +1898,18 @@ function bindEvents() {
   el.helpClose.addEventListener("click", () => {
     el.helpDialog.hidden = true;
   });
+  if (el.btnDocs) el.btnDocs.addEventListener("click", () => { if (el.docsDialog) el.docsDialog.hidden = false; });
+  if (el.docsClose) el.docsClose.addEventListener("click", () => { if (el.docsDialog) el.docsDialog.hidden = true; });
+  document.querySelectorAll("[data-docstab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-docstab]").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll("#docs-body section").forEach((section) => {
+        section.hidden = section.dataset.docs !== btn.dataset.docstab;
+      });
+    });
+  });
+  const firstDocsTab = document.querySelector("[data-docstab]");
+  if (firstDocsTab) firstDocsTab.click();
 
   el.theme.addEventListener("change", () => {
     applyTheme(el.theme.value);
@@ -1907,7 +1922,7 @@ function bindEvents() {
     if (event.target === el.galleryDialog) gallery.close();
   });
 
-  for (const dialog of [el.colorDialog, el.settingsDialog, el.helpDialog]) {
+  for (const dialog of [el.colorDialog, el.settingsDialog, el.helpDialog, el.docsDialog]) {
     dialog.addEventListener("click", (event) => {
       if (event.target === dialog) dialog.hidden = true;
     });
