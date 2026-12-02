@@ -40,6 +40,7 @@
         <span id="account-name" data-i18n="account.signin">Войти</span>
       </button>
 
+      <button class="btn icon" id="btn-simple" data-i18n-title="app.simple" data-i18n-aria="app.simple">⚡</button>
       <button class="btn icon" id="btn-help" data-i18n-title="app.help" data-i18n-aria="app.help">?</button>
       <button class="btn icon" id="btn-command" data-i18n-title="app.commands" data-i18n-aria="app.commands">⌘K</button>
       <button class="btn icon" id="btn-settings" data-i18n-title="app.settings" data-i18n-aria="app.settings">
@@ -278,7 +279,7 @@
             </div>
           </details>
 
-          <details class="group" open>
+          <details class="group" open data-group="light">
             <summary class="group-title">
               <span data-i18n="card.light">Свет</span>
               <span class="group-mark">02</span>
@@ -304,7 +305,7 @@
             </div>
           </details>
 
-          <details class="group" open>
+          <details class="group" open data-group="view">
             <summary class="group-title">
               <span data-i18n="card.view">Вид</span>
               <span class="group-mark">03</span>
@@ -360,7 +361,7 @@
             </div>
           </section>
 
-          <section class="group">
+          <section class="group" data-group="processing">
             <div class="group-title">
               <span data-i18n="card.processing">Обработка</span>
               <span class="group-mark">05</span>

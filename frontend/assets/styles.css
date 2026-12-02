@@ -204,6 +204,12 @@ svg { display: block; }
   letter-spacing: 0.02em;
 }
 
+body.simplified .group[data-group="light"],
+body.simplified .group[data-group="view"],
+body.simplified .group[data-group="processing"] {
+  display: none;
+}
+
 .topbar-actions {
   flex: none;
   display: flex;

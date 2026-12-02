@@ -11,7 +11,8 @@ const RU = {
   "app.folder": "Папка",
   "app.commands": "Команды",
   "app.settings": "Настройки",
-  "app.help": "Справка",
+      "app.help": "Справка",
+    "app.simple": "Упрощённый режим",
   "app.close": "Закрыть",
 
   "panel.files": "Файлы",
@@ -243,7 +244,8 @@ const BE = {
   "app.folder": "Папка",
   "app.commands": "Каманды",
   "app.settings": "Налады",
-  "app.help": "Даведка",
+     "app.help": "Даведка",
+   "app.simple": "Спрошчаны рэжым",
   "app.close": "Закрыць",
 
   "panel.files": "Файлы",
@@ -475,7 +477,9 @@ const EN = {
   "app.folder": "Folder",
   "app.commands": "Commands",
   "app.settings": "Settings",
-  "app.help": "Help",
+      "app.help": "Help",
+   "app.simple": "Simple mode",
+    "app.simple": "Simple mode",
   "app.close": "Close",
 
   "panel.files": "Files",

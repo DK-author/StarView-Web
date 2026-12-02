@@ -34,6 +34,7 @@ const el = {
   btnFolder: $("btn-folder"),
   btnOpen: $("btn-open"),
   btnHelp: $("btn-help"),
+  btnSimple: $("btn-simple"),
   btnCommand: $("btn-command"),
   btnSettings: $("btn-settings"),
   emptyOpen: $("empty-open"),
@@ -190,6 +191,7 @@ const DEFAULT_PREFS = {
   split: 55,
   sidebar: 272,
   inspector: 340,
+  simple: false,
 };
 
 function loadPrefs() {
@@ -1244,6 +1246,13 @@ function applyTheme(theme) {
   if (!el.colorDialog.hidden) drawHistogram();
 }
 
+function applySimple(on) {
+  prefs.simple = Boolean(on);
+  document.body.classList.toggle("simplified", prefs.simple);
+  if (el.btnSimple) el.btnSimple.classList.toggle("active", prefs.simple);
+  try { localStorage.setItem("afm-prefs", JSON.stringify(prefs)); } catch (e) {}
+}
+
 function isDark() {
   return document.body.classList.contains("dark-theme");
 }
@@ -1337,6 +1346,7 @@ function applyAspect(value) {
 
 function applyPrefs() {
   applyTheme(prefs.theme);
+  applySimple(prefs.simple);
   applyLayout();
   applyLight();
   applyAxes(prefs.axes);
@@ -1385,6 +1395,7 @@ function commandItems() {
     { label: t("cmd.settings"), run: () => { el.settingsDialog.hidden = false; } },
     { label: t("cmd.help"), hint: "?", run: () => { el.helpDialog.hidden = false; } },
     { label: t("cmd.theme"), run: () => applyTheme(isDark() ? "light" : "dark") },
+    { label: t("app.simple"), run: () => applySimple(!prefs.simple) },
     ...Object.keys(PALETTES).map((name) => ({
       label: t("cmd.palette", { name }),
       run: () => setCmap(name),
@@ -1809,9 +1820,8 @@ function bindEvents() {
   });
   el.settingsResetLayout.addEventListener("click", resetLayout);
 
-  el.btnHelp.addEventListener("click", () => {
-    el.helpDialog.hidden = false;
-  });
+    el.btnHelp.addEventListener("click", () => { el.helpDialog.hidden = false; });
+  if (el.btnSimple) el.btnSimple.addEventListener("click", () => applySimple(!prefs.simple));
   el.helpClose.addEventListener("click", () => {
     el.helpDialog.hidden = true;
   });
@@ -1883,6 +1893,7 @@ function bindEvents() {
     if (key === "m" || code === "KeyM") setMode("roughness");
     if (key === "d" || code === "KeyD") setMode("distance");
     if (key === "f" || code === "KeyF") toggleFly();
+    if (key === "s" || code === "KeyS") applySimple(!prefs.simple);
     if (key === "1" || code === "Digit1") setView("3d");
     if (key === "2" || code === "Digit2") setView("2d");
     if (key === "3" || code === "Digit3") setView("split");
