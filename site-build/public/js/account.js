@@ -593,8 +593,16 @@ export class Account {
       buffer.width = thumb.cols;
       buffer.height = thumb.rows;
       buffer.getContext("2d").putImageData(image, 0, 0);
+      // Сохраняем пропорции скана: не сплющиваем квадратные/неквадратные превью.
+      const scale = Math.min(canvas.width / thumb.cols, canvas.height / thumb.rows);
+      const dw = Math.max(1, Math.round(thumb.cols * scale));
+      const dh = Math.max(1, Math.round(thumb.rows * scale));
+      const dx = Math.round((canvas.width - dw) / 2);
+      const dy = Math.round((canvas.height - dh) / 2);
+      context.fillStyle = getComputedStyle(document.body).getPropertyValue("--paper-2").trim() || "#e6e0d0";
+      context.fillRect(0, 0, canvas.width, canvas.height);
       context.imageSmoothingEnabled = true;
-      context.drawImage(buffer, 0, 0, canvas.width, canvas.height);
+      context.drawImage(buffer, dx, dy, dw, dh);
     } catch (err) {
       canvas.classList.add("empty");
     }
@@ -650,15 +658,17 @@ export class Account {
       name.minLength = 2;
       const subject = node("input", null);
       subject.placeholder = t("class.subject");
+      const kind = node("select", null);
+      kind.append(new Option(t("class.kind.educational"), "educational"), new Option(t("class.kind.research"), "research"));
       const submit = node("button", "btn primary", t("class.createBtn"));
       submit.type = "submit";
-      form.append(name, subject, submit);
+      form.append(name, subject, kind, submit);
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         try {
           const created = await this.api("/api/classes", {
             method: "POST",
-            body: { name: name.value.trim(), subject: subject.value.trim() },
+            body: { name: name.value.trim(), subject: subject.value.trim(), kind: kind.value },
           });
           this.callbacks.toast?.(t("class.created", { name: created.name, code: created.code }), "success");
           name.value = "";
@@ -731,6 +741,7 @@ export class Account {
       node("span", null, `${t("class.members")}: ${item.members}`),
       node("span", null, `${t("class.files")}: ${item.files}`),
       node("span", "badge", item.is_owner ? t("class.owner") : this.user.name),
+      node("span", "badge", t(`class.kind.${item.kind || "educational"}`)),
     );
     card.append(meta);
 
@@ -766,7 +777,7 @@ export class Account {
 
     const head = node("div", "class-detail-head");
     const title = node("div");
-    title.append(node("h3", null, detail.name), node("p", "muted", detail.subject || ""));
+    title.append(node("h3", null, detail.name), node("p", "muted", detail.subject || ""), node("span", "badge", t(`class.kind.${detail.kind || "educational"}`)));
     const code = node("button", "code-chip big", detail.code);
     code.type = "button";
     code.title = t("account.copyCode");

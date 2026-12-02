@@ -314,6 +314,7 @@ def init_db() -> None:
                 "ALTER TABLE classes ADD COLUMN invite_expires_at TEXT DEFAULT ''",
                 "ALTER TABLE classes ADD COLUMN archived_at TEXT DEFAULT ''",
                 "ALTER TABLE classes ADD COLUMN cover_thumb TEXT DEFAULT ''",
+                "ALTER TABLE classes ADD COLUMN kind TEXT DEFAULT 'educational'",
                 "ALTER TABLE memberships ADD COLUMN status TEXT DEFAULT 'active'",
                 "ALTER TABLE memberships ADD COLUMN group_id INTEGER",
                 "ALTER TABLE memberships ADD COLUMN role_in_class TEXT DEFAULT 'student'",
@@ -540,6 +541,7 @@ def create_class(
     ends_at: str = "",
     allow_student_files: bool = False,
     default_deadline_days: int = 7,
+    kind: str = "educational",
 ) -> dict:
     if owner["role"] not in ("teacher", "assistant", "admin"):
         raise AccountError("Класс может создать только преподаватель")
@@ -548,10 +550,13 @@ def create_class(
         raise AccountError("Название класса слишком короткое")
     with db() as connection:
         code = _class_code(connection)
+        kind = (kind or "educational").strip().lower()
+        if kind not in ("educational", "research"):
+            kind = "educational"
         cursor = connection.execute(
             "INSERT INTO classes (code, name, subject, description, semester, group_name,"
             " color, starts_at, ends_at, allow_student_files, default_deadline_days,"
-            " owner_id, created_at, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')",
+            " owner_id, created_at, status, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)",
             (
                 code,
                 name,
@@ -566,6 +571,7 @@ def create_class(
                 int(default_deadline_days or 7),
                 owner["id"],
                 _now(),
+                kind,
             ),
         )
         class_id = int(cursor.lastrowid)
@@ -637,6 +643,7 @@ def _class_row(row: sqlite3.Row) -> dict:
         "invite_expires_at": g("invite_expires_at", "") or "",
         "archived_at": g("archived_at", "") or "",
         "cover_thumb": g("cover_thumb", "") or "",
+        "kind": g("kind", "educational") or "educational",
         "owner_id": int(row["owner_id"]),
         "owner_name": row["owner_name"],
         "members": int(row["members"]),

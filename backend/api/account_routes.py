@@ -59,6 +59,7 @@ class ClassIn(BaseModel):
     ends_at: str = Field(default="", max_length=40)
     allow_student_files: bool = False
     default_deadline_days: int = Field(default=7, ge=1, le=60)
+    kind: Literal["educational", "research"] = "educational"
 
 
 class ClassUpdateIn(BaseModel):
@@ -313,6 +314,7 @@ def create_class(payload: ClassIn, user: dict = Depends(require_user)):
             payload.ends_at,
             payload.allow_student_files,
             payload.default_deadline_days,
+            payload.kind,
         )
     except AccountError as exc:
         raise _fail(exc) from exc
