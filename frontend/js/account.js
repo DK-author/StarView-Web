@@ -551,7 +551,9 @@ export class Account {
           const item = node("li", "member");
           const ua = (s.user_agent || "").slice(0, 60);
           const who = node("span", "member-name", ua || t("account.sessions.unknown"));
-          const when = node("span", "muted small", ` · ${s.created_at}${s.is_current ? " (current)" : ""}`);
+          const ip = s.ip ? ` · ${s.ip}` : "";
+          const seen = s.last_seen_at ? ` · ${t("account.sessions.seen")}: ${s.last_seen_at}` : "";
+          const when = node("span", "muted small", ` · ${s.created_at}${s.is_current ? " (current)" : ""}${ip}${seen}`);
           item.append(who, when);
           if (!s.is_current) {
             const rev = node("button", "btn small icon danger", "✕");
