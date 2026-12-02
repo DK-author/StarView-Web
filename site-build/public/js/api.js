@@ -108,18 +108,30 @@ export async function checkApiBase(base = "") {
   }
 }
 
+const REQUEST_TIMEOUT_MS = 120000;
+
 async function request(path, options = {}) {
   const base = await apiBase();
   const url = `${base}${path}`;
 
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let response;
   try {
-    response = await fetch(url, options);
+    response = await fetch(url, { ...options, signal: controller.signal });
   } catch (error) {
+    if (error?.name === "AbortError") {
+      throw new Error(
+        `Превышено время ожидания сервера (${base || location.origin}). ` +
+          `Проверьте адрес API в настройках или повторите попытку.`,
+      );
+    }
     throw new Error(
       `Не удалось связаться с сервером (${base || location.origin}). ` +
-        `Запустите: python -m uvicorn backend.main:app --port 8000 и откройте http://127.0.0.1:8000/`,
+        `Проверьте адрес API в настройках или запустите: python -m uvicorn backend.main:app --port 8000`,
     );
+  } finally {
+    clearTimeout(timeout);
   }
 
   const payload = await response.json().catch(() => null);

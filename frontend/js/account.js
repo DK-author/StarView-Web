@@ -76,12 +76,25 @@ export class Account {
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (this.token) headers.Authorization = `Bearer ${this.token}`;
 
-    const response = await fetch(`${base}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      cache: "no-store",
-    });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    let response;
+    try {
+      response = await fetch(`${base}${path}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        cache: "no-store",
+        signal: controller.signal,
+      });
+    } catch (error) {
+      clearTimeout(timeout);
+      if (error?.name === "AbortError") {
+        throw new Error("Превышено время ожидания сервера. Проверьте адрес API в настройках.");
+      }
+      throw new Error(`Не удалось связаться с сервером (${base || location.origin}). Проверьте адрес API в настройках.`);
+    }
+    clearTimeout(timeout);
 
     let payload = null;
     try {

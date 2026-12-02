@@ -397,6 +397,10 @@ Rp, Rv, Rsk, Rku, Sa, Sq, Sz и Sdr (ISO 4287 / ISO 25178). Таблица по�
 | `AFM_MAX_SESSIONS` | 8 | сколько документов держать в памяти |
 | `AFM_PREVIEW_THUMB_SIDE` | 128 | сторона миниатюры для галереи папки |
 
+## Публичный фронтенд
+
+Фронтенд опубликован на Freebuff Sites: https://starview-studio-04eqlg.freebuff.site (preview: https://starview-studio-04eqlg-preview.freebuff.site).
+
 ## Развёртывание backend отдельно
 
 Фронтенд можно разместить на Freebuff Sites, а FastAPI-backend — на любом Python-хостинге.
