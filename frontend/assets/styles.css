@@ -30,9 +30,9 @@
   --danger: #f27d7d;
   --danger-soft: rgba(242, 125, 125, 0.14);
 
-  --r-sm: 8px;
-  --r: 12px;
-  --r-lg: 16px;
+  --r-sm: 0;
+  --r: 0;
+  --r-lg: 0;
 
   --shadow: 0 24px 60px -28px rgba(0, 0, 0, 0.9);
   --shadow-soft: 0 10px 30px -18px rgba(0, 0, 0, 0.8);

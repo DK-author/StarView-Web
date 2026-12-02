@@ -30,9 +30,9 @@
   --success: #238636;
   --success-soft: rgba(46, 160, 67, 0.15);
 
-  --r-sm: 4px;
-  --r: 6px;
-  --r-lg: 8px;
+  --r-sm: 0;
+  --r: 0;
+  --r-lg: 0;
 
   --shadow: 0 16px 48px rgba(1, 4, 9, 0.7);
   --shadow-soft: 0 8px 24px rgba(1, 4, 9, 0.5);
@@ -42,7 +42,7 @@
   --font-display: var(--font);
   --font-mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Menlo, Consolas, monospace;
 
-  --topbar-h: 48px;
+  --topbar-h: 56px;
   --status-h: 26px;
 }
 
@@ -71,14 +71,16 @@ body,
 body.light-theme {
   background: var(--bg);
   font-size: 13px;
+  line-height: 1.5;
 }
 
 h1, h2, h3, h4 { font-family: var(--font); font-weight: 600; }
 h4 {
   margin: 0;
-  font-size: 12px;
+  font-size: 11px;
+  line-height: 1.6;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   color: var(--muted);
 }
 
@@ -98,12 +100,12 @@ h4 {
 }
 
 .btn {
-  height: 28px;
-  padding: 0 11px;
+  height: 32px;
+  padding: 0 12px;
   border-radius: var(--r);
   border-color: var(--line);
   background: var(--surface-2);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 .btn:hover { background: var(--surface-3); border-color: var(--line-strong); }
@@ -118,8 +120,8 @@ h4 {
 .btn.primary:hover { background: #2ea043; filter: none; }
 .btn.ghost { background: transparent; }
 .btn.ghost:hover { background: var(--surface-2); }
-.btn.icon { width: 28px; height: 28px; border-radius: var(--r); }
-.btn.icon.tiny { width: 22px; height: 22px; border-radius: var(--r-sm); }
+.btn.icon { width: 32px; height: 32px; border-radius: var(--r); }
+.btn.icon.tiny { width: 24px; height: 24px; border-radius: var(--r-sm); }
 .btn.toggle { background: var(--surface-2); }
 .btn.toggle.active {
   background: var(--accent-soft);
@@ -127,8 +129,8 @@ h4 {
   color: var(--accent);
 }
 .btn.disabled { opacity: 0.5; }
-.btn.small { height: 24px; padding: 0 8px; font-size: 11.5px; }
-.btn.small.icon { width: 24px; padding: 0; font-size: 12px; }
+.btn.small { height: 26px; padding: 0 9px; font-size: 11.5px; }
+.btn.small.icon { width: 26px; padding: 0; font-size: 12px; }
 .btn.danger { color: var(--danger); border-color: var(--danger); background: transparent; }
 .btn.danger:hover { background: var(--danger-soft); }
 .btn.icon.danger { color: var(--danger); }
@@ -143,7 +145,8 @@ h4 {
 .panel-head {
   border-bottom-color: var(--line);
   font-size: 11px;
-  letter-spacing: 0.06em;
+  line-height: 1.6;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -161,7 +164,7 @@ h4 {
 .card-title {
   margin-bottom: 10px;
   font-size: 11px;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
   font-weight: 600;
@@ -180,8 +183,8 @@ textarea {
   background: var(--surface-2);
   color: var(--text);
   font-size: 12px;
-  padding: 5px 8px;
-  min-height: 28px;
+  padding: 6px 9px;
+  min-height: 32px;
 }
 input:focus, select:focus, textarea:focus {
   outline: none;
@@ -201,13 +204,13 @@ textarea { resize: vertical; min-height: 72px; font-family: var(--font); }
   border-radius: var(--r);
   padding: 2px;
 }
-.segmented button { border-radius: var(--r-sm); font-size: 11.5px; padding: 3px 10px; }
+.segmented button { border-radius: var(--r-sm); font-size: 12px; padding: 4px 11px; }
 .segmented button.active {
   background: var(--surface-3);
   color: var(--text);
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
-.segmented.small button { padding: 3px 8px; }
+.segmented.small button { padding: 4px 9px; }
 
 .metrics {
   background: var(--surface);
@@ -219,7 +222,7 @@ textarea { resize: vertical; min-height: 72px; font-family: var(--font); }
 .metric-label {
   color: var(--muted);
   font-size: 10px;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .metric-value { font-family: var(--font-mono); }
@@ -343,13 +346,13 @@ textarea { resize: vertical; min-height: 72px; font-family: var(--font); }
 }
 .inspector-tabs button {
   flex: 1;
-  height: 28px;
+  height: 30px;
   border: 1px solid transparent;
   border-bottom: 0;
   border-radius: var(--r) var(--r) 0 0;
   background: transparent;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 .inspector-tabs button:hover { color: var(--text); background: var(--surface-2); }
@@ -377,14 +380,14 @@ textarea { resize: vertical; min-height: 72px; font-family: var(--font); }
   border-bottom: 1px solid var(--line);
 }
 .cabinet-tabs button {
-  height: 30px;
+  height: 32px;
   padding: 0 12px;
   border: 1px solid transparent;
   border-bottom: 0;
   border-radius: var(--r) var(--r) 0 0;
   background: transparent;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
 }
 .cabinet-tabs button:hover { color: var(--text); background: var(--surface-2); }
@@ -426,7 +429,7 @@ textarea { resize: vertical; min-height: 72px; font-family: var(--font); }
   color: var(--muted);
   font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.08em;
 }
 .muted { color: var(--muted); }
 
@@ -582,7 +585,7 @@ textarea { resize: vertical; min-height: 72px; font-family: var(--font); }
   color: var(--muted);
   font-size: 10.5px;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.08em;
   font-weight: 500;
 }
 .params-table tbody th {
@@ -642,7 +645,7 @@ textarea { resize: vertical; min-height: 72px; font-family: var(--font); }
   font-size: 9px;
   color: var(--muted);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   margin-top: 2px;
 }
 
@@ -656,4 +659,25 @@ textarea { resize: vertical; min-height: 72px; font-family: var(--font); }
 }
 .inspector-tabs button.active {
   background: var(--surface-3);
+}
+
+/* --------------------- строгие углы (без скруглений) --------------------- */
+*, *::before, *::after { border-radius: 0 !important; }
+/* Сохраняем круглую форму у аватаров, индикаторов и спиннеров */
+.avatar,
+.status-dot,
+.spinner,
+.tile-spinner,
+.empty-step-num,
+.mark-index {
+  border-radius: 50% !important;
+}
+
+/* ------------- вкладки: активная читается подчёркиванием 2px ------------- */
+/* Приём Adobe: линия акцентом вместо заливки и рамки вокруг вкладки. */
+.inspector-tabs button.active,
+.cabinet-tabs button.active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
