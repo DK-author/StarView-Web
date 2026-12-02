@@ -35,6 +35,12 @@ const el = {
   btnOpen: $("btn-open"),
   btnHelp: $("btn-help"),
   btnSimple: $("btn-simple"),
+  btnTask: $("btn-task"),
+  taskDialog: $("task-dialog"),
+  taskClose: $("task-close"),
+  taskLoad: $("task-load"),
+  taskFile: $("task-file"),
+  taskContent: $("task-content"),
   btnCommand: $("btn-command"),
   btnSettings: $("btn-settings"),
   emptyOpen: $("empty-open"),
@@ -1253,6 +1259,66 @@ function applySimple(on) {
   try { localStorage.setItem("afm-prefs", JSON.stringify(prefs)); } catch (e) {}
 }
 
+let taskScenario = null;
+let taskStep = 0;
+function handleTaskFile() {
+  const file = el.taskFile?.files?.[0];
+  if (!file) return;
+  if (el.taskFile) el.taskFile.value = "";
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      taskScenario = JSON.parse(String(reader.result || "{}"));
+      taskStep = 0;
+      renderTask();
+    } catch (e) {
+      if (el.taskContent) el.taskContent.textContent = t("task.parseError") || "Ошибка разбора JSON";
+    }
+  };
+  reader.readAsText(file);
+}
+
+function renderTask() {
+  if (!el.taskContent) return;
+  el.taskContent.replaceChildren();
+  if (!taskScenario) return;
+  const title = node("h3", null, taskScenario.title || t("task.title"));
+  el.taskContent.append(title);
+  if (taskScenario.description) el.taskContent.append(node("p", "muted", taskScenario.description));
+  const steps = Array.isArray(taskScenario.steps) ? taskScenario.steps : [];
+  const step = steps[taskStep];
+  if (!step) {
+    el.taskContent.append(node("p", null, t("task.done") || "Все шаги выполнены."));
+    return;
+  }
+  el.taskContent.append(node("p", null, `${taskStep + 1}/${steps.length}: ${step.instruction || ""}`));
+  const check = node("button", "btn", t("task.check") || "Проверить");
+  check.type = "button";
+  check.addEventListener("click", () => checkTaskStep(step));
+  el.taskContent.append(check);
+  const result = node("p", "muted", "");
+  result.id = "task-result";
+  el.taskContent.append(result);
+  const next = node("button", "btn ghost", t("task.next") || "Далее");
+  next.type = "button";
+  next.addEventListener("click", () => { if (taskStep < steps.length - 1) { taskStep += 1; renderTask(); } });
+  el.taskContent.append(next);
+}
+
+function checkTaskStep(step) {
+  const res = document.getElementById("task-result");
+  if (!step || !step.check) { if (res) res.textContent = t("task.noCheck") || "Нет критерия проверки."; return; }
+  const c = step.check;
+  const params = state.lastParams || {};
+  const value = params[c.param];
+  const expected = Number(c.expected);
+  const tol = Number(c.tolerance || 0);
+  if (!Number.isFinite(value)) { if (res) res.textContent = t("task.noData") || "Нет данных. Сначала загрузите файл и посчитайте параметр."; return; }
+  const ok = Math.abs(value - expected) <= tol;
+  if (res) res.textContent = ok
+    ? (t("task.ok") || "Верно") + ` (${value.toFixed(3)} ≈ ${expected})`
+    : (t("task.fail") || "Не совпадает") + ` (${value.toFixed(3)} vs ${expected}, допуск ${tol})`;
+}
 function isDark() {
   return document.body.classList.contains("dark-theme");
 }
@@ -1822,6 +1888,10 @@ function bindEvents() {
 
     el.btnHelp.addEventListener("click", () => { el.helpDialog.hidden = false; });
   if (el.btnSimple) el.btnSimple.addEventListener("click", () => applySimple(!prefs.simple));
+  if (el.btnTask) el.btnTask.addEventListener("click", () => { if (el.taskDialog) el.taskDialog.hidden = false; });
+  if (el.taskClose) el.taskClose.addEventListener("click", () => { if (el.taskDialog) el.taskDialog.hidden = true; });
+  if (el.taskLoad) el.taskLoad.addEventListener("click", () => el.taskFile?.click());
+  if (el.taskFile) el.taskFile.addEventListener("change", handleTaskFile);
   el.helpClose.addEventListener("click", () => {
     el.helpDialog.hidden = true;
   });
