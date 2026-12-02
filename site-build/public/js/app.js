@@ -8,6 +8,7 @@
  */
 import {
   apiBase,
+  checkApiBase,
   decodeFloat32,
   fetchChannel,
   requestDistance,
@@ -132,6 +133,7 @@ const el = {
   settingsResetLayout: $("settings-reset-layout"),
   settingsApiBase: $("settings-api-base"),
   settingsApiSave: $("settings-api-save"),
+  settingsApiTest: $("settings-api-test"),
   settingsApiReset: $("settings-api-reset"),
   settingsClose: $("settings-close"),
   helpDialog: $("help-dialog"),
@@ -1897,6 +1899,17 @@ function bindEvents() {
       else localStorage.removeItem("starviewApiBase");
       resetApiBase();
       showToast(t("settings.apiSaved"), "success");
+    });
+  }
+  if (el.settingsApiTest) {
+    el.settingsApiTest.addEventListener("click", async () => {
+      const value = (el.settingsApiBase?.value || "").trim().replace(/\/+$/, "");
+      const result = await checkApiBase(value);
+      if (result.ok) {
+        showToast(t("settings.apiOk", { version: result.version || "?", latency: result.latency }), "success");
+      } else {
+        showToast(t("settings.apiFail", { error: result.error }), "error");
+      }
     });
   }
   if (el.settingsApiReset) {

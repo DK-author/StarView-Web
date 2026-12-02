@@ -348,10 +348,18 @@ def init_db() -> None:
                 except sqlite3.OperationalError:
                     pass  # колонка уже существует
         _initialized = True
+        cleanup_expired_sessions()
 
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+def cleanup_expired_sessions() -> int:
+    """Удалить просроченные сессии и их расширенные метаданные."""
+    now = _now()
+    with db() as connection:
+        cursor = connection.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
+        return int(cursor.rowcount or 0)
 
 
 def _hash_password(password: str, salt: str) -> str:

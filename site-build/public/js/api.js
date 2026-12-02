@@ -90,6 +90,24 @@ export function resetApiBase() {
   resolvedBase = null;
 }
 
+/** Проверить доступность backend по указанному адресу. */
+export async function checkApiBase(base = "") {
+  const target = String(base || "").trim().replace(/\/+$/, "");
+  const url = target ? `${target}/api/health` : "/api/health";
+  const started = performance.now();
+  try {
+    const response = await withTimeout(fetch(url, { method: "GET", cache: "no-store" }), PROBE_TIMEOUT_MS);
+    const latency = Math.round(performance.now() - started);
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body || body.status !== "ok") {
+      throw new Error(body?.detail || `HTTP ${response.status}`);
+    }
+    return { ok: true, base: target || (window.location.origin), version: body.version, latency };
+  } catch (error) {
+    return { ok: false, base: target || (window.location.origin), error: error.message, latency: Math.round(performance.now() - started) };
+  }
+}
+
 async function request(path, options = {}) {
   const base = await apiBase();
   const url = `${base}${path}`;

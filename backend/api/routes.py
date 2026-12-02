@@ -41,7 +41,8 @@ from backend.api.schemas import (
     RoughnessResponse,
     UploadResponse,
 )
-from backend.config import MAX_UPLOAD_BYTES
+from backend.accounts import store as accounts
+from backend.config import DATA_DIR, MAX_UPLOAD_BYTES
 
 router = APIRouter(prefix="/api", tags=["afm"])
 store = DocumentStore()
@@ -74,6 +75,24 @@ async def _read_upload(file: UploadFile) -> tuple[str, bytes]:
 @router.get("/health", response_model=HealthResponse)
 async def health() -> HealthResponse:
     return HealthResponse()
+
+
+@router.get("/ready")
+async def ready() -> dict:
+    """Готовность сервера: база данных и каталог данных доступны."""
+    try:
+        accounts.init_db()
+        removed = accounts.cleanup_expired_sessions()
+        with accounts.db() as connection:
+            connection.execute("SELECT 1").fetchone()
+        return {
+            "status": "ready",
+            "database": "ok",
+            "data_dir": str(DATA_DIR),
+            "expired_sessions_removed": removed,
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Сервер не готов: {exc}") from exc
 
 
 @router.post("/upload", response_model=UploadResponse)
