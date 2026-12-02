@@ -563,6 +563,7 @@ export class SurfaceView {
     });
 
     this.wallMesh = new THREE.Mesh(geometry, material);
+    this.wallMesh.castShadow = true;
     this.wallMesh.receiveShadow = true;
     this.scene.add(this.wallMesh);
     this._updateWall();
