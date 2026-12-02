@@ -854,6 +854,35 @@ export class Account {
     members.append(list);
     wrap.append(members);
 
+    // Журнал изменений группы (для преподавателя)
+    if (detail.is_owner) {
+      const logSection = node("section", "class-section");
+      logSection.append(node("h4", null, t("class.log")));
+      const logList = node("ul", "member-list");
+      logSection.append(logList);
+      wrap.append(logSection);
+      (async () => {
+        try {
+          const entries = await this.api(`/api/audit?target_type=class&target_id=${detail.id}&limit=30`);
+          logList.replaceChildren();
+          if (!entries.length) {
+            logList.append(node("li", "empty-note", t("class.logEmpty")));
+            return;
+          }
+          for (const e of entries) {
+            const item = node("li", "member");
+            const who = node("span", "member-name", e.actor_name || "");
+            const action = node("span", "muted", ` ${e.action}`);
+            const when = node("span", "muted small", ` · ${e.created_at}`);
+            item.append(who, action, when);
+            logList.append(item);
+          }
+        } catch (error) {
+          logList.replaceChildren(node("li", "empty-note", error.message));
+        }
+      })();
+    }
+
     if (detail.is_owner) {
       // Настройки класса
       const settings = node("section", "class-section");
