@@ -130,6 +130,9 @@ const el = {
   settingsGrid: $("settings-grid"),
   settingsDetail: $("settings-detail"),
   settingsResetLayout: $("settings-reset-layout"),
+  settingsApiBase: $("settings-api-base"),
+  settingsApiSave: $("settings-api-save"),
+  settingsApiReset: $("settings-api-reset"),
   settingsClose: $("settings-close"),
   helpDialog: $("help-dialog"),
   helpClose: $("help-close"),
@@ -1883,7 +1886,27 @@ function bindEvents() {
 
   el.btnSettings.addEventListener("click", () => {
     el.settingsDialog.hidden = false;
+    if (el.settingsApiBase) {
+      el.settingsApiBase.value = localStorage.getItem("starviewApiBase") || document.querySelector('meta[name="starview-api-base"]')?.content?.trim() || "";
+    }
   });
+  if (el.settingsApiSave) {
+    el.settingsApiSave.addEventListener("click", () => {
+      const value = (el.settingsApiBase?.value || "").trim().replace(/\/+$/, "");
+      if (value) localStorage.setItem("starviewApiBase", value);
+      else localStorage.removeItem("starviewApiBase");
+      resetApiBase();
+      showToast(t("settings.apiSaved"), "success");
+    });
+  }
+  if (el.settingsApiReset) {
+    el.settingsApiReset.addEventListener("click", () => {
+      localStorage.removeItem("starviewApiBase");
+      if (el.settingsApiBase) el.settingsApiBase.value = "";
+      resetApiBase();
+      showToast(t("settings.apiResetDone"), "success");
+    });
+  }
   el.settingsClose.addEventListener("click", () => {
     el.settingsDialog.hidden = true;
   });

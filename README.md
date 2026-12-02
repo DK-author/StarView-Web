@@ -396,6 +396,30 @@ Rp, Rv, Rsk, Rku, Sa, Sq, Sz и Sdr (ISO 4287 / ISO 25178). Таблица по�
 | `AFM_MAX_SESSIONS` | 8 | сколько документов держать в памяти |
 | `AFM_PREVIEW_THUMB_SIDE` | 128 | сторона миниатюры для галереи папки |
 
+## Развёртывание backend отдельно
+
+Фронтенд можно разместить на Freebuff Sites, а FastAPI-backend — на любом Python-хостинге.
+В репозитории есть `Dockerfile`, `.dockerignore` и `Procfile`; команда запуска:
+
+```sh
+uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000}
+```
+
+Дополнительные переменные для развёртывания:
+
+| Переменная | По умолчанию | Назначение |
+|---|---|---|
+| `PORT` | 8000 | порт HTTP-сервера |
+| `CORS_ORIGINS` | `*` | список origin через запятую для CORS |
+| `STARVIEW_DATA_DIR` | `./data` | каталог SQLite и библиотеки, можно примонтировать постоянный диск |
+| `UVICORN_TIMEOUT_KEEP_ALIVE` | 120 | время ожидания keep-alive, секунды |
+
+Адрес backend во фронтенде задаётся одним из способов:
+- мета-тег `starview-api-base` в `index.html`;
+- параметр URL `?api=https://backend.example.com` (сохраняется в `localStorage`);
+- поле «Адрес API» в диалоге «Настройки»;
+- глобальная переменная `window.STARVIEW_API_BASE`.
+
 ## Проверено
 
 ### Тестовый файл

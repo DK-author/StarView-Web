@@ -10,10 +10,13 @@ FRONTEND_DIR = ROOT_DIR / "frontend"
 BACKEND_DIR = Path(__file__).resolve().parent
 
 # Данные пользователей лежат рядом с программой: папку можно скопировать
-# на флешку вместе с базой и библиотекой файлов.
-DATA_DIR = ROOT_DIR / "data"
+# на флешку вместе с базой и библиотекой файлов. В контейнере/PaaS путь можно
+# переопределить STARVIEW_DATA_DIR, чтобы примонтировать постоянный диск.
+DATA_DIR = Path(os.getenv("STARVIEW_DATA_DIR", str(ROOT_DIR / "data")))
 LIBRARY_DIR = DATA_DIR / "library"
 DB_PATH = DATA_DIR / "starview.db"
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
 
 # Версия показывается в интерфейсе и в отчёте: преподавателю важно знать,
 # что у всех студентов одинаковый алгоритм расчёта.
@@ -46,7 +49,7 @@ MAX_LIBRARY_BYTES = int(os.getenv("AFM_MAX_LIBRARY_MB", "512")) * 1024 * 1024
 # Жёсткий таймаут чтения одного файла: pySPM может зависнуть на битом файле.
 READ_TIMEOUT_SECONDS = int(os.getenv("AFM_READ_TIMEOUT", "120"))
 
-CORS_ORIGINS = ["*"]
+CORS_ORIGINS = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "*").split(",") if origin.strip()] or ["*"]
 
 # Префикс временных каталогов загрузки.
 TEMP_PREFIX = "afm-upload-"

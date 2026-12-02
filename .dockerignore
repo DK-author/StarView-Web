@@ -1,0 +1,9 @@
+.git
+.run
+data
+screenshots
+site-build
+__pycache__
+*.pyc
+*.pyo
+.DS_Store

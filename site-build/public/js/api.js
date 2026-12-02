@@ -43,7 +43,7 @@ export function configuredApiBase() {
   }
 }
 
-async function apiBase() {
+export async function apiBase() {
   if (resolvedBase !== null) return resolvedBase;
   if (resolving) return resolving;
 
