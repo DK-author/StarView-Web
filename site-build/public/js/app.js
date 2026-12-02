@@ -790,6 +790,7 @@ function applyUpload(result, options = {}) {
   // Миниатюра для списка слева: либо из галереи папки, либо из 2D-карты.
   updateFileThumb();
   map.setAnnotations(state.annotations);
+  surface.setAnnotations(state.annotations);
   updateAccountContext();
 }
 
@@ -857,6 +858,7 @@ async function activateFile(id) {
   state.annotations = [];
   state.libraryOwnerId = null;
   map.setAnnotations([]);
+  surface.setAnnotations([]);
   updateAccountContext();
   renderChannels();
   renderFileList();
@@ -2040,12 +2042,14 @@ async function boot() {
       onAnnotationAdded: (mark) => {
         state.annotations = [...state.annotations, mark];
         map.setAnnotations(state.annotations);
+        surface.setAnnotations(state.annotations);
         account.setFile(annotationFile());
         account.render();
       },
       onAnnotationRemoved: (id) => {
         state.annotations = state.annotations.filter((mark) => mark.id !== id);
         map.setAnnotations(state.annotations);
+        surface.setAnnotations(state.annotations);
         account.setFile(annotationFile());
         account.render();
       },

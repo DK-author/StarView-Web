@@ -107,6 +107,10 @@ export class SurfaceView {
     this.part1Visible = true;
     this.part2Visible = true;
 
+    this.annotations = [];
+    this.annotationGroup = new THREE.Group();
+    this.scene.add(this.annotationGroup);
+
     this.fly = false;
     this._flyKeys = new Set();
     this._flyDrag = null;
@@ -344,6 +348,7 @@ export class SurfaceView {
 
     this.resetCut();
     this.drawAxes();
+    this._rebuildAnnotations();
   }
 
   _applyHeights() {
@@ -904,6 +909,61 @@ export class SurfaceView {
       ctx.textBaseline = "middle";
       ctx.fillText(text, boxX + 4, y + 0.5);
     }
+  }
+
+  /* --------------------------- аннотации на 3D --------------------------- */
+
+  setAnnotations(list) {
+    this.annotations = Array.isArray(list) ? list : [];
+    this._rebuildAnnotations();
+  }
+
+  _rebuildAnnotations() {
+    // Очистить старые спрайты.
+    while (this.annotationGroup.children.length) {
+      const child = this.annotationGroup.children.pop();
+      if (child.material) child.material.dispose();
+      if (child.geometry) child.geometry.dispose();
+    }
+    if (!this.mesh || !this.annotations.length || !this.rows || !this.cols) return;
+
+    const halfW = ((this.cols - 1) * this.step) / 2;
+    const halfH = ((this.rows - 1) * this.step) / 2;
+    const scale = this.heightScale * this.zFactor;
+    this.annotations.forEach((mark, index) => {
+      if (!Number.isFinite(mark.col) || !Number.isFinite(mark.row)) return;
+      const col = Math.max(0, Math.min(this.cols - 1, mark.col));
+      const row = Math.max(0, Math.min(this.rows - 1, mark.row));
+      // Высота в точке (билинейная, как в 2D).
+      const r0 = Math.floor(row), c0 = Math.floor(col);
+      const r1 = Math.min(this.rows - 1, r0 + 1), c1 = Math.min(this.cols - 1, c0 + 1);
+      const fr = row - r0, fc = col - c0;
+      const v00 = this.colorValues ? this.colorValues[r0 * this.cols + c0] : 0;
+      const v01 = this.colorValues ? this.colorValues[r0 * this.cols + c1] : 0;
+      const v10 = this.colorValues ? this.colorValues[r1 * this.cols + c0] : 0;
+      const v11 = this.colorValues ? this.colorValues[r1 * this.cols + c1] : 0;
+      const h = (v00 * (1 - fr) * (1 - fc) + v01 * (1 - fr) * fc + v10 * fr * (1 - fc) + v11 * fr * fc) || 0;
+      const x = col * this.step - halfW;
+      const z = row * this.step - halfH;
+      const y = (h - this.min) * scale + 2;
+
+      // Спрайт-маркер с номером.
+      const canvas = document.createElement("canvas");
+      canvas.width = 64; canvas.height = 64;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "rgba(169, 118, 47, 0.9)";
+      ctx.beginPath(); ctx.arc(32, 32, 26, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#0d1117";
+      ctx.font = "bold 26px sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(String(index + 1), 32, 34);
+      const texture = new THREE.CanvasTexture(canvas);
+      const material = new THREE.SpriteMaterial({ map: texture, depthTest: false });
+      const sprite = new THREE.Sprite(material);
+      sprite.position.set(x, y, z);
+      sprite.scale.set(6, 6, 1);
+      this.annotationGroup.add(sprite);
+    });
   }
 
   /* ------------------------------ скриншот ------------------------------ */
