@@ -174,7 +174,7 @@ Object.assign(el, {
 });
 
 const DEFAULT_PREFS = {
-  theme: "dark",
+  theme: "light",
   lang: "ru",
   detail: 512,
   axes: "extent",
@@ -185,8 +185,8 @@ const DEFAULT_PREFS = {
   cmap: "copper",
   view: "split",
   split: 55,
-  sidebar: 232,
-  inspector: 306,
+  sidebar: 272,
+  inspector: 340,
 };
 
 function loadPrefs() {
@@ -529,6 +529,19 @@ function setInspectorTab(name) {
   });
   el.inspectorBody.querySelectorAll(".inspector-pane").forEach((pane) => {
     pane.hidden = pane.dataset.pane !== target;
+  });
+}
+
+/* На узком экране док и свойства — один лист с двумя вкладками. */
+function setMobileTab(name) {
+  const target = name === "inspector" ? "inspector" : "dock";
+  el.layout.dataset.mtab = target;
+  const tabs = $("mobile-tabs");
+  if (!tabs) return;
+  tabs.querySelectorAll("button[data-mtab]").forEach((button) => {
+    const active = button.dataset.mtab === target;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-selected", String(active));
   });
 }
 
@@ -1652,13 +1665,25 @@ function bindEvents() {
   el.paramsRun.addEventListener("click", runWholeParameters);
   el.metricParams.addEventListener("click", () => {
     setInspectorTab("data");
+    setMobileTab("inspector");
     if (!state.lastParams && state.sessionId) runWholeParameters();
   });
 
   el.inspectorTabs.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-itab]");
-    if (button) setInspectorTab(button.dataset.itab);
+    if (button) {
+      setInspectorTab(button.dataset.itab);
+      setMobileTab("inspector");
+    }
   });
+
+  const mobileTabs = $("mobile-tabs");
+  if (mobileTabs) {
+    mobileTabs.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-mtab]");
+      if (button) setMobileTab(button.dataset.mtab);
+    });
+  }
   el.annotateBtn.addEventListener("click", () => startAnnotation());
 
   el.btnColor.addEventListener("click", openColorDialog);

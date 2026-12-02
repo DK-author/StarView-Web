@@ -6,9 +6,11 @@
   <title>StarView Studio — лабораторный практикум по СЗМ</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/styles.css">
-  <link rel="stylesheet" href="/assets/design.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 </head>
-<body class="dark-theme">
+<body class="light-theme">
   <input id="file-input" type="file" accept=".spm" hidden>
   <input id="folder-input" type="file" webkitdirectory directory multiple hidden>
 
@@ -31,6 +33,8 @@
       </button>
       <button class="btn primary" id="btn-open"><span data-i18n="app.open">Открыть .spm</span></button>
 
+      <span class="topbar-sep" aria-hidden="true"></span>
+
       <button class="btn account-btn" id="btn-account" data-i18n-title="account.title">
         <span class="avatar" id="account-avatar" aria-hidden="true">?</span>
         <span id="account-name" data-i18n="account.signin">Войти</span>
@@ -47,59 +51,120 @@
     </div>
   </header>
 
-  <main class="layout" id="layout">
+  <main class="layout" id="layout" data-mtab="dock">
     <aside class="tool-rail" id="tool-rail" aria-label="Инструменты">
-      <button class="rail-btn" id="cut-btn" data-i18n-title="tool.cut" title="Разрез">
+      <button class="rail-btn" id="cut-btn" data-i18n-title="tool.cut">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20 20 4" stroke-dasharray="4 3"></path></svg>
+        <span class="rail-label" data-i18n="rail.cut">Разрез</span>
       </button>
-      <button class="rail-btn" id="roughness-btn" data-i18n-title="tool.roughness" title="Ra / Rq">
+      <button class="rail-btn" id="roughness-btn" data-i18n-title="tool.roughness">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 15c2.5 0 2.5-6 5-6s2.5 6 5 6 2.5-6 5-6 2.5 6 3 4"></path></svg>
+        <span class="rail-label" data-i18n="rail.roughness">Ra / Rq</span>
       </button>
-      <button class="rail-btn" id="distance-btn" data-i18n-title="tool.distance" title="Расстояние">
+      <button class="rail-btn" id="distance-btn" data-i18n-title="tool.distance">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 18 20 6"></path><path d="M4 18v-3M4 18h3M20 6V9M20 6h-3"></path></svg>
+        <span class="rail-label" data-i18n="rail.distance">Длина</span>
       </button>
-      <button class="rail-btn" id="annotate-btn" hidden data-i18n-title="tool.annotate" title="Пометка">
+      <button class="rail-btn" id="annotate-btn" hidden data-i18n-title="tool.annotate">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20 20 4M14 4h6v6"></path><circle cx="6.5" cy="17.5" r="2.5"></circle></svg>
+        <span class="rail-label" data-i18n="tool.annotate">Пометка</span>
       </button>
       <div class="rail-sep"></div>
-      <button class="rail-btn" id="btn-reset-cut" data-i18n-title="tool.resetCut" title="Сбросить разрез">
+      <button class="rail-btn" id="btn-reset-cut" data-i18n-title="tool.resetCut">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 12a7 7 0 1 1 2.2 5"></path><path d="M5 5v5h5"></path></svg>
+        <span class="rail-label" data-i18n="rail.reset">Сброс</span>
       </button>
     </aside>
+
     <aside class="panel sidebar" id="sidebar">
-      <div class="panel-head">
-        <span data-i18n="panel.files">Файлы</span>
-        <button class="btn icon tiny" id="btn-folder" data-i18n-title="app.folder" data-i18n-aria="app.folder">+</button>
+      <div class="panel-head dock-head">
+        <span data-i18n="dock.title">Данные</span>
+        <span class="panel-note">.spm</span>
       </div>
-      <ul class="file-list" id="file-list">
-        <li class="empty-files" data-i18n="files.empty">Файлы не загружены</li>
-      </ul>
 
-      <div class="panel-head sub">
-        <span data-i18n="panel.channels">Каналы</span>
-      </div>
-      <ul class="channel-list" id="channel-list">
-        <li class="channel-empty" data-i18n="channels.empty">Откройте файл</li>
-      </ul>
+      <section class="dock-section">
+        <div class="panel-head sub">
+          <span data-i18n="panel.files">Файлы</span>
+          <button class="btn icon tiny" id="btn-folder" data-i18n-title="app.folder" data-i18n-aria="app.folder">+</button>
+        </div>
+        <ul class="file-list" id="file-list">
+          <li class="empty-files" data-i18n="files.empty">Файлы не загружены</li>
+        </ul>
+      </section>
 
-      <div class="panel-head sub">
-        <span data-i18n="panel.palette">Палитра</span>
-        <span class="panel-note" id="cmap-name">copper</span>
-      </div>
-      <div class="palette-grid" id="palette-grid"></div>
-      <button class="btn ghost wide" id="btn-color"><span data-i18n="color.range">Диапазон и контраст</span></button>
+      <section class="dock-section dock-grow">
+        <div class="panel-head sub">
+          <span data-i18n="panel.channels">Каналы</span>
+        </div>
+        <ul class="channel-list" id="channel-list">
+          <li class="channel-empty" data-i18n="channels.empty">Откройте файл</li>
+        </ul>
+      </section>
+
+      <section class="dock-section">
+        <div class="panel-head sub">
+          <span data-i18n="panel.palette">Палитра</span>
+          <span class="panel-note" id="cmap-name">copper</span>
+        </div>
+        <div class="palette-grid" id="palette-grid"></div>
+        <button class="btn ghost wide" id="btn-color"><span data-i18n="color.range">Диапазон и контраст</span></button>
+      </section>
     </aside>
 
     <div class="resizer" data-resize="sidebar" role="separator" aria-orientation="vertical" tabindex="0"></div>
 
     <section class="stage" id="stage" data-view="split">
-      <div class="stage-bar">
-        <div class="segmented" id="view-switch">
+      <header class="stage-readout">
+        <div class="readout-left">
+          <span class="readout-tag" data-i18n="stage.tag">Сцена</span>
+          <span class="status-meta" id="status-meta">—</span>
+        </div>
+        <div class="metrics" id="metrics">
+          <button class="metric metric-btn" id="metric-params" data-i18n-title="params.open">
+            <span class="metric-label" data-i18n="metric.params">Параметры</span>
+            <span class="metric-value" id="metric-params-value">ISO</span>
+          </button>
+          <div class="metric">
+            <span class="metric-label" data-i18n="metric.ra">Ra</span>
+            <span class="metric-value" id="metric-ra">—</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label" data-i18n="metric.rq">Rq</span>
+            <span class="metric-value" id="metric-rq">—</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label" data-i18n="metric.dz">ΔZ</span>
+            <span class="metric-value" id="metric-dz">—</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label" data-i18n="metric.size">Размер</span>
+            <span class="metric-value" id="metric-size">—</span>
+          </div>
+        </div>
+      </header>
+
+      <div class="stage-views">
+        <div class="pane pane-3d">
+          <div id="canvas-container"></div>
+          <canvas id="axes-canvas" aria-hidden="true"></canvas>
+        </div>
+        <div class="vresizer" id="split-resizer" role="separator" aria-orientation="horizontal" tabindex="0"></div>
+        <div class="pane pane-2d">
+          <div class="map-wrap" id="map-wrap">
+            <canvas id="map-canvas" aria-label="2D-карта канала" tabindex="0"></canvas>
+            <canvas id="map-overlay" aria-hidden="true"></canvas>
+          </div>
+          <div class="map-empty" id="map-empty" data-i18n="map.empty">Нет данных</div>
+        </div>
+      </div>
+
+      <div class="view-dock">
+        <div class="segmented vertical" id="view-switch">
           <button data-view="3d" data-i18n-title="view.3d">3D</button>
           <button data-view="2d" data-i18n-title="view.2d">2D</button>
-          <button data-view="split" class="active" data-i18n-title="view.split">Split</button>
+          <button data-view="split" class="active" data-i18n-title="view.split">3D/2D</button>
         </div>
-        <span class="stage-tools">
+        <div class="stage-tools">
           <button class="btn icon" id="btn-axes" data-i18n-title="view.axes" data-i18n-aria="view.axes">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
               <path d="M4 20V4M4 20h16"></path>
@@ -107,9 +172,7 @@
             </svg>
           </button>
           <button class="btn icon" id="btn-fly" data-i18n-title="view.fly" data-i18n-aria="view.fly">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-              <path d="M3 12 21 5l-6 15-3-6z"></path>
-            </svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12 21 5l-6 15-3-6z"></path></svg>
           </button>
           <button class="btn icon" id="btn-zoom-reset" data-i18n-title="view.zoomReset" data-i18n-aria="view.zoomReset">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
@@ -130,28 +193,13 @@
               <path d="M8.5 6.5 9.8 4h4.4l1.3 2.5"></path>
             </svg>
           </button>
-        </span>
-      </div>
-      <div class="stage-views">
-        <div class="pane pane-3d">
-          <div id="canvas-container"></div>
-          <canvas id="axes-canvas" aria-hidden="true"></canvas>
-        </div>
-        <div class="vresizer" id="split-resizer" role="separator" aria-orientation="horizontal" tabindex="0"></div>
-        <div class="pane pane-2d">
-          <div class="map-wrap" id="map-wrap">
-            <canvas id="map-canvas" aria-label="2D-карта канала" tabindex="0"></canvas>
-            <canvas id="map-overlay" aria-hidden="true"></canvas>
-          </div>
-          <div class="map-empty" id="map-empty" data-i18n="map.empty">Нет данных</div>
         </div>
       </div>
 
       <div class="empty-state" id="empty-state">
         <div class="empty-card">
-          <span class="empty-icon" aria-hidden="true">
-            <img src="/assets/oak-leaf.svg" alt="" width="38" height="38">
-          </span>
+          <span class="empty-mark" aria-hidden="true"></span>
+          <span class="empty-kicker">SPM · AFM</span>
           <strong data-i18n="empty.title">Перетащите файл .spm</strong>
           <span data-i18n="empty.hint">или откройте один файл либо целую папку с превью</span>
           <ol class="empty-steps" aria-label="Быстрый старт">
@@ -166,34 +214,14 @@
         </div>
       </div>
 
-      <div class="color-scale" id="color-scale" hidden>
-        <span id="scale-max">—</span>
-        <div id="scale-gradient"></div>
-        <span id="scale-min">—</span>
-      </div>
-
-      <div class="metrics" id="metrics">
-        <button class="metric metric-btn" id="metric-params" data-i18n-title="params.open">
-          <span class="metric-label" data-i18n="metric.params">Параметры</span>
-          <span class="metric-value" id="metric-params-value">ISO</span>
-        </button>
-        <div class="metric">
-          <span class="metric-label" data-i18n="metric.ra">Ra</span>
-          <span class="metric-value" id="metric-ra">—</span>
+      <footer class="stage-foot">
+        <div class="color-scale" id="color-scale" hidden>
+          <span id="scale-min">—</span>
+          <div id="scale-gradient"></div>
+          <span id="scale-max">—</span>
         </div>
-        <div class="metric">
-          <span class="metric-label" data-i18n="metric.rq">Rq</span>
-          <span class="metric-value" id="metric-rq">—</span>
-        </div>
-        <div class="metric">
-          <span class="metric-label" data-i18n="metric.dz">ΔZ</span>
-          <span class="metric-value" id="metric-dz">—</span>
-        </div>
-        <div class="metric">
-          <span class="metric-label" data-i18n="metric.size">Размер</span>
-          <span class="metric-value" id="metric-size">—</span>
-        </div>
-      </div>
+        <span class="stage-keys" data-i18n="stage.keys">ЛКМ — вращение · Shift — панорама · колесо — масштаб</span>
+      </footer>
 
       <section class="profile-panel" id="profile-panel" hidden>
         <header class="profile-head">
@@ -209,149 +237,188 @@
 
     <aside class="panel inspector" id="inspector">
       <div class="panel-head">
-        <span data-i18n="panel.inspector">Инспектор</span>
+        <span data-i18n="panel.inspector">Свойства</span>
         <span class="panel-note" id="inspector-note">—</span>
       </div>
 
       <nav class="inspector-tabs" id="inspector-tabs">
         <button data-itab="view" class="active" data-i18n="itab.view">Вид</button>
-        <button data-itab="tools" data-i18n="itab.tools">Инструменты</button>
+        <button data-itab="tools" data-i18n="itab.tools">Анализ</button>
         <button data-itab="data" data-i18n="itab.data">Данные</button>
       </nav>
 
       <div class="inspector-body" id="inspector-body">
         <div class="inspector-pane" data-pane="view">
-          <section class="card">
-            <h3 class="card-title" data-i18n="card.layers">Слои</h3>
-            <label class="field">
-              <span data-i18n="field.geometry">Рельеф</span>
-              <select id="geometry-channel" disabled><option>—</option></select>
-            </label>
-            <label class="field">
-              <span data-i18n="field.overlay">Наложение</span>
-              <select id="overlay-channel" disabled><option value="" data-i18n="field.relief">(Рельеф)</option></select>
-            </label>
-          </section>
+          <details class="group" open>
+            <summary class="group-title">
+              <span data-i18n="card.layers">Слои</span>
+              <span class="group-mark">01</span>
+            </summary>
+            <div class="group-body">
+              <label class="field">
+                <span data-i18n="field.geometry">Рельеф</span>
+                <select id="geometry-channel" disabled><option>—</option></select>
+              </label>
+              <label class="field">
+                <span data-i18n="field.overlay">Наложение</span>
+                <select id="overlay-channel" disabled><option value="" data-i18n="field.relief">(Рельеф)</option></select>
+              </label>
+            </div>
+          </details>
 
-          <section class="card">
-            <h3 class="card-title" data-i18n="card.light">Свет</h3>
-            <label class="field slider">
-              <span><span data-i18n="light.azimuth">Азимут</span> <output id="light-azimuth-val">140°</output></span>
-              <input type="range" id="light-azimuth" min="0" max="360" step="5" value="140">
-            </label>
-            <label class="field slider">
-              <span><span data-i18n="light.elevation">Высота</span> <output id="light-elevation-val">42°</output></span>
-              <input type="range" id="light-elevation" min="5" max="90" step="1" value="42">
-            </label>
-            <label class="field slider">
-              <span><span data-i18n="light.intensity">Яркость</span> <output id="light-intensity-val">0.85</output></span>
-              <input type="range" id="light-intensity" min="0.1" max="1.6" step="0.05" value="0.85">
-            </label>
-            <label class="field row">
-              <span data-i18n="light.shadows">Тени рельефа</span>
-              <input type="checkbox" id="light-shadows" checked>
-            </label>
-            <button class="btn ghost wide" id="light-reset"><span data-i18n="light.reset">Сбросить свет</span></button>
-          </section>
+          <details class="group" open>
+            <summary class="group-title">
+              <span data-i18n="card.light">Свет</span>
+              <span class="group-mark">02</span>
+            </summary>
+            <div class="group-body">
+              <label class="field slider">
+                <span><span data-i18n="light.azimuth">Азимут</span> <output id="light-azimuth-val">140°</output></span>
+                <input type="range" id="light-azimuth" min="0" max="360" step="5" value="140">
+              </label>
+              <label class="field slider">
+                <span><span data-i18n="light.elevation">Высота</span> <output id="light-elevation-val">42°</output></span>
+                <input type="range" id="light-elevation" min="5" max="90" step="1" value="42">
+              </label>
+              <label class="field slider">
+                <span><span data-i18n="light.intensity">Яркость</span> <output id="light-intensity-val">0.85</output></span>
+                <input type="range" id="light-intensity" min="0.1" max="1.6" step="0.05" value="0.85">
+              </label>
+              <label class="field row">
+                <span data-i18n="light.shadows">Тени рельефа</span>
+                <input type="checkbox" id="light-shadows" checked>
+              </label>
+              <button class="btn ghost wide" id="light-reset"><span data-i18n="light.reset">Сбросить свет</span></button>
+            </div>
+          </details>
 
-          <section class="card">
-            <h3 class="card-title" data-i18n="card.view">Вид</h3>
-            <label class="field">
-              <span data-i18n="view.detail">Детализация</span>
-              <select id="view-detail">
-                <option value="256">256</option>
-                <option value="512" selected>512</option>
-                <option value="768">768</option>
-                <option value="1024">1024</option>
-              </select>
-            </label>
-            <label class="field slider">
-              <span><span data-i18n="view.zscale">Масштаб Z</span> <output id="view-zscale-val">1.0×</output></span>
-              <input type="range" id="view-zscale" min="0.2" max="4" step="0.1" value="1">
-            </label>
-            <label class="field slider">
-              <span><span data-i18n="view.aspect">Пропорции Y</span> <output id="view-aspect-val">1.0×</output></span>
-              <input type="range" id="view-aspect" min="0.3" max="2" step="0.05" value="1">
-            </label>
-            <label class="field">
-              <span data-i18n="view.axesMode">Оси и отметки</span>
-              <select id="view-axes">
-                <option value="off" data-i18n="view.axes.off">Скрыть</option>
-                <option value="extent" selected data-i18n="view.axes.extent">Только длина</option>
-                <option value="ticks" data-i18n="view.axes.ticks">Отметки с единицами</option>
-              </select>
-            </label>
-            <label class="field row">
-              <span data-i18n="view.grid">Сетка</span>
-              <input type="checkbox" id="view-grid" checked>
-            </label>
-            <button class="btn ghost wide" id="view-reset-props"><span data-i18n="view.resetProps">Сбросить пропорции 1:1</span></button>
-          </section>
+          <details class="group" open>
+            <summary class="group-title">
+              <span data-i18n="card.view">Вид</span>
+              <span class="group-mark">03</span>
+            </summary>
+            <div class="group-body">
+              <label class="field">
+                <span data-i18n="view.detail">Детализация</span>
+                <select id="view-detail">
+                  <option value="256">256</option>
+                  <option value="512" selected>512</option>
+                  <option value="768">768</option>
+                  <option value="1024">1024</option>
+                </select>
+              </label>
+              <label class="field slider">
+                <span><span data-i18n="view.zscale">Масштаб Z</span> <output id="view-zscale-val">1.0×</output></span>
+                <input type="range" id="view-zscale" min="0.2" max="4" step="0.1" value="1">
+              </label>
+              <label class="field slider">
+                <span><span data-i18n="view.aspect">Пропорции Y</span> <output id="view-aspect-val">1.0×</output></span>
+                <input type="range" id="view-aspect" min="0.3" max="2" step="0.05" value="1">
+              </label>
+              <label class="field">
+                <span data-i18n="view.axesMode">Оси и отметки</span>
+                <select id="view-axes">
+                  <option value="off" data-i18n="view.axes.off">Скрыть</option>
+                  <option value="extent" selected data-i18n="view.axes.extent">Только длина</option>
+                  <option value="ticks" data-i18n="view.axes.ticks">Отметки с единицами</option>
+                </select>
+              </label>
+              <label class="field row">
+                <span data-i18n="view.grid">Сетка</span>
+                <input type="checkbox" id="view-grid" checked>
+              </label>
+              <button class="btn ghost wide" id="view-reset-props"><span data-i18n="view.resetProps">Сбросить пропорции 1:1</span></button>
+            </div>
+          </details>
         </div>
 
         <div class="inspector-pane" data-pane="tools" hidden>
-          <section class="card">
-            <h3 class="card-title" data-i18n="card.tools">Инструменты</h3>
-            <p class="hint" data-i18n="hint.toolsMoved">Инструменты перенесены на левую панель. Здесь — настройки выделения и обработка.</p>
-            <div class="segmented small" id="select-mode">
-              <button data-select="rect" class="active" data-i18n="tool.shape.rect">Прямоугольник</button>
-              <button data-select="lasso" data-i18n="tool.shape.lasso">Обводка</button>
+          <section class="group">
+            <div class="group-title">
+              <span data-i18n="card.tools">Инструменты</span>
+              <span class="group-mark">04</span>
             </div>
-            <p class="hint" id="mode-hint" data-i18n="hint.toolsIdle">Выберите инструмент и работайте на 2D-карте.</p>
+            <div class="group-body">
+              <p class="hint" data-i18n="hint.toolsMoved">Инструменты перенесены на левую панель. Здесь — настройки выделения и обработка.</p>
+              <div class="segmented small" id="select-mode">
+                <button data-select="rect" class="active" data-i18n="tool.shape.rect">Прямоугольник</button>
+                <button data-select="lasso" data-i18n="tool.shape.lasso">Обводка</button>
+              </div>
+              <p class="hint" id="mode-hint" data-i18n="hint.toolsIdle">Выберите инструмент и работайте на 2D-карте.</p>
+            </div>
           </section>
 
-          <section class="card">
-            <h3 class="card-title" data-i18n="card.processing">Обработка</h3>
-            <div class="btn-row">
-              <button class="btn ghost" id="proc-plane"><span data-i18n="proc.plane">Выровнять плоскость</span></button>
-              <button class="btn ghost" id="proc-median"><span data-i18n="proc.median">Очистить шум</span></button>
+          <section class="group">
+            <div class="group-title">
+              <span data-i18n="card.processing">Обработка</span>
+              <span class="group-mark">05</span>
             </div>
-            <div class="btn-row">
-              <button class="btn ghost" id="proc-rowlevel"><span data-i18n="proc.rowlevel">Выровнять строки</span></button>
-              <button class="btn ghost" id="proc-smooth"><span data-i18n="proc.smooth">Сгладить</span></button>
+            <div class="group-body">
+              <div class="btn-row">
+                <button class="btn ghost" id="proc-plane"><span data-i18n="proc.plane">Выровнять плоскость</span></button>
+                <button class="btn ghost" id="proc-median"><span data-i18n="proc.median">Очистить шум</span></button>
+              </div>
+              <div class="btn-row">
+                <button class="btn ghost" id="proc-rowlevel"><span data-i18n="proc.rowlevel">Выровнять строки</span></button>
+                <button class="btn ghost" id="proc-smooth"><span data-i18n="proc.smooth">Сгладить</span></button>
+              </div>
+              <div class="btn-row">
+                <button class="btn ghost" id="proc-undo" data-i18n-title="proc.undoHint"><span data-i18n="proc.undo">Отменить (Ctrl+Z)</span></button>
+                <button class="btn ghost" id="proc-reset"><span data-i18n="proc.reset">Вернуть оригинал</span></button>
+              </div>
+              <p class="hint" data-i18n="proc.hint">Фильтры меняют данные канала. «Вернуть оригинал» перечитывает файл заново.</p>
             </div>
-            <div class="btn-row">
-              <button class="btn ghost" id="proc-undo" data-i18n-title="proc.undoHint"><span data-i18n="proc.undo">Отменить (Ctrl+Z)</span></button>
-              <button class="btn ghost" id="proc-reset"><span data-i18n="proc.reset">Вернуть оригинал</span></button>
-            </div>
-            <p class="hint" data-i18n="proc.hint">Фильтры меняют данные канала. «Вернуть оригинал» перечитывает файл заново.</p>
           </section>
         </div>
 
         <div class="inspector-pane" data-pane="data" hidden>
-          <section class="card">
-            <h3 class="card-title" data-i18n="card.params">Параметры ISO</h3>
-            <table class="params-table" id="params-table" hidden>
-              <thead>
-                <tr><th data-i18n="params.name">Параметр</th><th data-i18n="params.value">Значение</th></tr>
-              </thead>
-              <tbody id="params-body"></tbody>
-            </table>
-            <p class="hint" id="params-empty" data-i18n="params.hint">Выделите область инструментом Ra / Rq — здесь появятся Ra, Rq, Rz, Rt, Rsk, Rku, Sdr.</p>
-            <button class="btn ghost wide" id="params-run"><span data-i18n="params.run">Посчитать по всему скану</span></button>
+          <section class="group">
+            <div class="group-title">
+              <span data-i18n="card.params">Параметры ISO</span>
+              <span class="group-mark">06</span>
+            </div>
+            <div class="group-body">
+              <table class="params-table" id="params-table" hidden>
+                <thead>
+                  <tr><th data-i18n="params.name">Параметр</th><th data-i18n="params.value">Значение</th></tr>
+                </thead>
+                <tbody id="params-body"></tbody>
+              </table>
+              <p class="hint" id="params-empty" data-i18n="params.hint">Выделите область инструментом Ra / Rq — здесь появятся Ra, Rq, Rz, Rt, Rsk, Rku, Sdr.</p>
+              <button class="btn ghost wide" id="params-run"><span data-i18n="params.run">Посчитать по всему скану</span></button>
+            </div>
           </section>
 
-          <section class="card">
-            <h3 class="card-title" data-i18n="card.file">Файл</h3>
-            <dl class="kv">
-              <div><dt data-i18n="field.file">Файл</dt><dd id="info-file">—</dd></div>
-              <div><dt data-i18n="field.size">Размер</dt><dd id="info-size">—</dd></div>
-              <div><dt data-i18n="field.channel">Канал</dt><dd id="info-channel">—</dd></div>
-              <div><dt data-i18n="field.heights">Высоты</dt><dd id="info-range">—</dd></div>
-              <div><dt data-i18n="field.version">Версия</dt><dd id="info-version">—</dd></div>
-            </dl>
-            <button class="btn ghost wide" id="save-library-btn" hidden><span data-i18n="account.saveCurrent">Сохранить в библиотеку</span></button>
-          </section>
+          <details class="group">
+            <summary class="group-title">
+              <span data-i18n="card.file">Файл</span>
+              <span class="group-mark">07</span>
+            </summary>
+            <div class="group-body">
+              <dl class="kv">
+                <div><dt data-i18n="field.file">Файл</dt><dd id="info-file">—</dd></div>
+                <div><dt data-i18n="field.size">Размер</dt><dd id="info-size">—</dd></div>
+                <div><dt data-i18n="field.channel">Канал</dt><dd id="info-channel">—</dd></div>
+                <div><dt data-i18n="field.heights">Высоты</dt><dd id="info-range">—</dd></div>
+                <div><dt data-i18n="field.version">Версия</dt><dd id="info-version">—</dd></div>
+              </dl>
+              <button class="btn ghost wide" id="save-library-btn" hidden><span data-i18n="account.saveCurrent">Сохранить в библиотеку</span></button>
+            </div>
+          </details>
         </div>
       </div>
     </aside>
+
+    <nav class="mobile-tabs" id="mobile-tabs" aria-label="Данные и свойства">
+      <button data-mtab="dock" class="active"><span data-i18n="dock.title">Данные</span></button>
+      <button data-mtab="inspector"><span data-i18n="panel.inspector">Свойства</span></button>
+    </nav>
   </main>
 
   <footer class="statusbar">
     <span class="status-dot" id="status-dot"></span>
     <span id="status" data-i18n="status.readyHint">Готов к работе. Откройте файл .spm или папку.</span>
     <span class="statusbar-spacer"></span>
-    <span class="status-meta" id="status-meta">—</span>
     <span class="version" id="app-version">v1.1-edu</span>
   </footer>
 

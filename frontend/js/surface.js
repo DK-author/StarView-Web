@@ -153,7 +153,9 @@ export class SurfaceView {
   /* ------------------------------- тема ------------------------------- */
 
   setTheme(isDark) {
-    this.isDark = Boolean(isDark);
+    // Пластина сцены тёмная в обеих темах оформления, поэтому сцена всегда
+    // рисуется ночной палитрой — иначе сетка и подписи слепнут на чёрном.
+    this.isDark = true;
     this._rebuildGrid();
     this._applyLight();
   }
@@ -164,11 +166,11 @@ export class SurfaceView {
       this.grid.geometry.dispose();
       this.grid.material.dispose();
     }
-    const colors = this.isDark ? [0x33505c, 0x1a2630] : [0x8fa6bd, 0xcbd6e2];
+    const colors = this.isDark ? [0x3c4231, 0x24271b] : [0x8fa6bd, 0xcbd6e2];
     this.grid = new THREE.GridHelper(this.span * 2.4, 20, colors[0], colors[1]);
     this.grid.position.y = -0.06;
     this.grid.material.transparent = true;
-    this.grid.material.opacity = this.isDark ? 0.55 : 0.8;
+    this.grid.material.opacity = this.isDark ? 0.5 : 0.8;
     this.grid.visible = this.gridVisible;
     this.scene.add(this.grid);
   }
@@ -751,9 +753,9 @@ export class SurfaceView {
       return { x: (vector.x * 0.5 + 0.5) * rect.width, y: (-vector.y * 0.5 + 0.5) * rect.height };
     };
 
-    const lineColor = this.isDark ? "rgba(186, 210, 224, 0.75)" : "rgba(32, 48, 68, 0.75)";
-    const accent = this.isDark ? "#5ee9c6" : "#0f9c85";
-    const labelColor = this.isDark ? "rgba(232, 238, 245, 0.92)" : "rgba(15, 23, 42, 0.9)";
+    const lineColor = this.isDark ? "rgba(233, 228, 214, 0.72)" : "rgba(32, 48, 68, 0.75)";
+    const accent = this.isDark ? "#c9974f" : "#0f9c85";
+    const labelColor = this.isDark ? "rgba(240, 236, 224, 0.94)" : "rgba(15, 23, 42, 0.9)";
     const font = '600 10px "JetBrains Mono", ui-monospace, monospace';
 
     const xLenNm = (this.gridCols - 1) * (this.step || 1) * (this.nmPerPixel || 0);
@@ -805,7 +807,7 @@ export class SurfaceView {
         if (clashes) return;
         occupied.push(box);
 
-        ctx.fillStyle = this.isDark ? "rgba(8, 12, 17, 0.72)" : "rgba(255, 255, 255, 0.82)";
+        ctx.fillStyle = this.isDark ? "rgba(11, 12, 9, 0.78)" : "rgba(255, 255, 255, 0.82)";
         roundRect(ctx, boxX, boxY, boxW, boxH, 4);
         ctx.fill();
         ctx.fillStyle = labelColor;
@@ -885,7 +887,7 @@ export class SurfaceView {
       const boxW = ctx.measureText(text).width + 8;
       const boxX = zA.x + 9;
       if (boxX + boxW > rect.width - 8) continue;
-      ctx.fillStyle = this.isDark ? "rgba(8, 12, 17, 0.72)" : "rgba(255, 255, 255, 0.82)";
+      ctx.fillStyle = this.isDark ? "rgba(11, 12, 9, 0.78)" : "rgba(255, 255, 255, 0.82)";
       roundRect(ctx, boxX, y - 7.5, boxW, 15, 4);
       ctx.fill();
       ctx.fillStyle = labelColor;
