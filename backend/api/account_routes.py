@@ -268,7 +268,8 @@ def two_factor_setup(user: dict = Depends(require_user)):
 @router.post("/auth/2fa/verify")
 def two_factor_verify(payload: TwoFactorIn, user: dict = Depends(require_user)):
     try:
-        return {"user": accounts.verify_2fa(user, payload.code)}
+        result = accounts.verify_2fa(user, payload.code)
+        return {"user": result["user"], "recovery_codes": result.get("recovery_codes", [])}
     except AccountError as exc:
         raise _fail(exc) from exc
 
@@ -279,6 +280,15 @@ def two_factor_disable(payload: TwoFactorIn, user: dict = Depends(require_user))
         return {"user": accounts.disable_2fa(user, payload.password)}
     except AccountError as exc:
         raise _fail(exc) from exc
+
+
+@router.post("/auth/2fa/recovery/regenerate")
+def recovery_regenerate(payload: TwoFactorIn, user: dict = Depends(require_user)):
+    try:
+        codes = accounts.regenerate_recovery_codes(user, payload.password)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+    return {"recovery_codes": codes}
 
 
 @router.get("/auth/me")

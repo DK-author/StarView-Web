@@ -479,6 +479,14 @@ export class Account {
               this.updateHeader();
               this.callbacks.onAuthChange?.(this.user);
               this.callbacks.toast?.(t("account.2fa.verified"), "success");
+              if (Array.isArray(updated.recovery_codes)) {
+                const rc = node("div", "profile-form");
+                rc.append(node("h4", null, t("account.2fa.recovery")));
+                const list = node("ul", "member-list");
+                for (const c of updated.recovery_codes) list.append(node("li", null, c));
+                rc.append(list, node("p", "muted", t("account.2fa.recoveryHint")));
+                box.append(rc);
+              }
               this.render();
             } catch (e) { this.callbacks.toast?.(e.message, "error"); }
           });
@@ -503,7 +511,22 @@ export class Account {
           this.render();
         } catch (e) { this.callbacks.toast?.(e.message, "error"); }
       });
-      tfa.append(passInput, disableBtn);
+      const regenBtn = node("button", "btn ghost", t("account.2fa.regen"));
+      regenBtn.type = "button";
+      regenBtn.addEventListener("click", async () => {
+        const pwd = window.prompt(t("account.password")) || "";
+        try {
+          const res = await this.api("/api/auth/2fa/recovery/regenerate", { method: "POST", body: { password: pwd } });
+          const rc = node("div", "profile-form");
+          rc.append(node("h4", null, t("account.2fa.recovery")));
+          const list = node("ul", "member-list");
+          for (const c of (res.recovery_codes || [])) list.append(node("li", null, c));
+          rc.append(list);
+          tfa.append(rc);
+          this.callbacks.toast?.(t("account.2fa.regenOk"), "success");
+        } catch (e) { this.callbacks.toast?.(e.message, "error"); }
+      });
+      tfa.append(passInput, disableBtn, regenBtn);
     }
     // Сессии
     const sess = node("div", "profile-form");

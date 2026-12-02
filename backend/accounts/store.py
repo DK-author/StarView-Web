@@ -134,6 +134,13 @@ CREATE TABLE IF NOT EXISTS sessions_ext (
     last_seen_at TEXT DEFAULT ''
 );
 
+CREATE TABLE IF NOT EXISTS recovery_codes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL,
+    used_at TEXT DEFAULT ''
+);
+
 CREATE TABLE IF NOT EXISTS class_staff (
     class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -435,7 +442,11 @@ def authenticate(email: str, password: str, totp_code: str = "") -> dict:
     except (KeyError, IndexError):
         secret = ""
     if enabled:
-        if not _totp_verify(secret, totp_code or ""):
+        ok = _totp_verify(secret, totp_code or "")
+        if not ok:
+            # Попробовать резервный код.
+            ok = _consume_recovery_code(int(row["id"]), totp_code or "")
+        if not ok:
             raise AccountError("Неверный код двухфакторной аутентификации")
     return _public_user(row)
 
@@ -2044,13 +2055,22 @@ def verify_2fa(user: dict, code: str) -> dict:
         connection.execute(
             "UPDATE users SET totp_enabled = 1 WHERE id = ?", (int(user["id"]),)
         )
+        # Сгенерировать резервные коды (10 штук).
+        codes = [secrets.token_hex(4).upper() for _ in range(10)]
+        connection.execute("DELETE FROM recovery_codes WHERE user_id = ?", (int(user["id"]),))
+        for code in codes:
+            connection.execute(
+                "INSERT INTO recovery_codes (user_id, code_hash) VALUES (?, ?)",
+                (int(user["id"]), _hash_token(code)),
+            )
     _audit(user["id"], "2fa.enable", "user", user["id"], {})
     refreshed = None
     with db() as connection:
         refreshed = connection.execute(
             "SELECT * FROM users WHERE id = ?", (int(user["id"]),)
         ).fetchone()
-    return _public_user(refreshed) if refreshed else user
+        result = _public_user(refreshed) if refreshed else user
+    return {"user": result, "recovery_codes": codes}
 
 
 def disable_2fa(user: dict, password: str) -> dict:
@@ -2122,3 +2142,44 @@ def revoke_other_sessions(user: dict, current_token: str | None) -> int:
                 "DELETE FROM sessions WHERE user_id = ?", (int(user["id"]),)
             )
     return cur.rowcount if hasattr(cur, "rowcount") else 0
+
+
+def _consume_recovery_code(user_id: int, code: str) -> bool:
+    code = (code or "").strip().upper()
+    if not code:
+        return False
+    h = _hash_token(code)
+    with db() as connection:
+        row = connection.execute(
+            "SELECT id FROM recovery_codes WHERE user_id = ? AND code_hash = ? AND (used_at IS NULL OR used_at = '')",
+            (user_id, h),
+        ).fetchone()
+        if row is None:
+            return False
+        connection.execute(
+            "UPDATE recovery_codes SET used_at = ? WHERE id = ?",
+            (_now(), int(row["id"])),
+        )
+    _audit(user_id, "2fa.recovery_used", "user", user_id, {})
+    return True
+
+
+def regenerate_recovery_codes(user: dict, password: str) -> list[str]:
+    with db() as connection:
+        row = connection.execute(
+            "SELECT password_hash, salt FROM users WHERE id = ?", (int(user["id"]),)
+        ).fetchone()
+    if row is None:
+        raise AccountError("Пользователь не найден")
+    if not secrets.compare_digest(_hash_password(password or "", row["salt"]), row["password_hash"]):
+        raise AccountError("Неверный пароль")
+    codes = [secrets.token_hex(4).upper() for _ in range(10)]
+    with db() as connection:
+        connection.execute("DELETE FROM recovery_codes WHERE user_id = ?", (int(user["id"]),))
+        for code in codes:
+            connection.execute(
+                "INSERT INTO recovery_codes (user_id, code_hash) VALUES (?, ?)",
+                (int(user["id"]), _hash_token(code)),
+            )
+    _audit(user["id"], "2fa.recovery_regenerate", "user", user["id"], {})
+    return codes
