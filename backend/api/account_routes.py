@@ -229,6 +229,16 @@ def login(payload: LoginIn, request: Request = None):
     return {"token": token, "user": user}
 
 
+@router.delete("/auth/me")
+def delete_me(payload: PasswordIn, user: dict = Depends(require_user), authorization: str | None = Header(default=None)):
+    try:
+        accounts.delete_account(user, payload.password)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+    accounts.delete_session(_bearer(authorization))
+    return {"success": True}
+
+
 @router.post("/auth/logout")
 def logout(authorization: str | None = Header(default=None)):
     accounts.delete_session(_bearer(authorization))
@@ -254,6 +264,10 @@ def revoke_other_sessions(user: dict = Depends(require_user), authorization: str
 
 class TwoFactorIn(BaseModel):
     code: str = Field(default="", max_length=12)
+    password: str = Field(default="", max_length=200)
+
+
+class PasswordIn(BaseModel):
     password: str = Field(default="", max_length=200)
 
 

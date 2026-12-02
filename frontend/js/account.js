@@ -569,7 +569,26 @@ export class Account {
         if (!(res.sessions || []).length) sessList.append(node("li", "empty-note", t("account.sessions.empty")));
       } catch (e) { sessList.replaceChildren(node("li", "empty-note", e.message)); }
     })();
-    wrap.append(user, stats, form, tfa, sess, logout);
+    // Удаление аккаунта
+    const danger = node("div", "profile-form");
+    danger.append(node("h4", null, t("account.delete.title")));
+    const deleteBtn = node("button", "btn danger", t("account.delete.btn"));
+    deleteBtn.type = "button";
+    deleteBtn.addEventListener("click", async () => {
+      const ok = window.confirm(t("account.delete.confirm"));
+      if (!ok) return;
+      const pwd = window.prompt(t("account.password")) || "";
+      try {
+        await this.api("/api/auth/me", { method: "DELETE", body: { password: pwd } });
+        this.token = "";
+        this.user = null;
+        this.callbacks.onAuthChange?.(null);
+        this.callbacks.toast?.(t("account.delete.done"), "success");
+        this.render();
+      } catch (e) { this.callbacks.toast?.(e.message, "error"); }
+    });
+    danger.append(deleteBtn, node("p", "muted small", t("account.delete.hint")));
+    wrap.append(user, stats, form, tfa, sess, logout, danger);
     this.el.body.append(wrap);
   }
 

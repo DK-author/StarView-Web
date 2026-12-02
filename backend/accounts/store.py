@@ -24,7 +24,7 @@ import threading
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
-from backend.config import DATA_DIR, DB_PATH
+from backend.config import DATA_DIR, DB_PATH, LIBRARY_DIR
 
 PBKDF2_ROUNDS = 210_000
 TOKEN_TTL_DAYS = 30
@@ -495,6 +495,48 @@ def delete_session(token: str | None) -> None:
         connection.execute(
             "DELETE FROM sessions WHERE token_hash = ?", (_hash_token(token),)
         )
+
+
+def delete_account(user: dict, password: str) -> None:
+    with db() as connection:
+        row = connection.execute(
+            "SELECT password_hash, salt FROM users WHERE id = ?", (int(user["id"]),)
+        ).fetchone()
+    if row is None:
+        raise AccountError("Пользователь не найден")
+    if not secrets.compare_digest(_hash_password(password or "", row["salt"]), row["password_hash"]):
+        raise AccountError("Неверный пароль")
+    # Собрать файлы библиотеки для удаления с диска.
+    stored_names = []
+    with db() as connection:
+        for r in connection.execute(
+            "SELECT stored_name FROM library WHERE owner_id = ?", (int(user["id"]),)
+        ).fetchall():
+            stored_names.append(r["stored_name"])
+        # Удалить данные пользователя (каскады сработают по FK, но явно чистим).
+        connection.execute("DELETE FROM recovery_codes WHERE user_id = ?", (int(user["id"]),))
+        connection.execute("DELETE FROM sessions WHERE user_id = ?", (int(user["id"]),))
+        connection.execute("DELETE FROM memberships WHERE user_id = ?", (int(user["id"]),))
+        connection.execute("DELETE FROM class_staff WHERE user_id = ?", (int(user["id"]),))
+        connection.execute("DELETE FROM annotations WHERE author_id = ?", (int(user["id"]),))
+        connection.execute("DELETE FROM library WHERE owner_id = ?", (int(user["id"]),))
+        # Классы, созданные пользователем — удаляем вместе с ними.
+        for r in connection.execute(
+            "SELECT id FROM classes WHERE owner_id = ?", (int(user["id"]),)
+        ).fetchall():
+            cid = int(r["id"])
+            connection.execute("DELETE FROM class_files WHERE class_id = ?", (cid,))
+            connection.execute("DELETE FROM assignments WHERE class_id = ?", (cid,))
+            connection.execute("DELETE FROM memberships WHERE class_id = ?", (cid,))
+            connection.execute("DELETE FROM class_staff WHERE class_id = ?", (cid,))
+            connection.execute("DELETE FROM classes WHERE id = ?", (cid,))
+        connection.execute("DELETE FROM users WHERE id = ?", (int(user["id"]),))
+    for name in stored_names:
+        try:
+            (LIBRARY_DIR / name).unlink(missing_ok=True)
+        except Exception:
+            pass
+    _audit(user["id"], "account.delete", "user", user["id"], {})
 
 
 def update_profile(
