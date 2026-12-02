@@ -239,6 +239,15 @@ def delete_me(payload: PasswordIn, user: dict = Depends(require_user), authoriza
     return {"success": True}
 
 
+@router.post("/auth/password")
+def change_password(payload: PasswordChangeIn, user: dict = Depends(require_user)):
+    try:
+        accounts.change_password(user, payload.old_password, payload.new_password)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+    return {"success": True}
+
+
 @router.post("/auth/logout")
 def logout(authorization: str | None = Header(default=None)):
     accounts.delete_session(_bearer(authorization))
@@ -269,6 +278,11 @@ class TwoFactorIn(BaseModel):
 
 class PasswordIn(BaseModel):
     password: str = Field(default="", max_length=200)
+
+
+class PasswordChangeIn(BaseModel):
+    old_password: str = Field(default="", max_length=200)
+    new_password: str = Field(min_length=6, max_length=200)
 
 
 @router.post("/auth/2fa/setup")

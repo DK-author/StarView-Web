@@ -569,6 +569,21 @@ export class Account {
         if (!(res.sessions || []).length) sessList.append(node("li", "empty-note", t("account.sessions.empty")));
       } catch (e) { sessList.replaceChildren(node("li", "empty-note", e.message)); }
     })();
+    // Смена пароля
+    const pw = node("div", "profile-form");
+    pw.append(node("h4", null, t("account.password.change")));
+    const oldPw = node("input", "input"); oldPw.type = "password"; oldPw.placeholder = t("account.password.old");
+    const newPw = node("input", "input"); newPw.type = "password"; newPw.placeholder = t("account.password.new");
+    const changeBtn = node("button", "btn", t("account.password.btn"));
+    changeBtn.type = "button";
+    changeBtn.addEventListener("click", async () => {
+      try {
+        await this.api("/api/auth/password", { method: "POST", body: { old_password: oldPw.value, new_password: newPw.value } });
+        oldPw.value = ""; newPw.value = "";
+        this.callbacks.toast?.(t("account.password.changed"), "success");
+      } catch (e) { this.callbacks.toast?.(e.message, "error"); }
+    });
+    pw.append(oldPw, newPw, changeBtn);
     // Удаление аккаунта
     const danger = node("div", "profile-form");
     danger.append(node("h4", null, t("account.delete.title")));
@@ -588,7 +603,7 @@ export class Account {
       } catch (e) { this.callbacks.toast?.(e.message, "error"); }
     });
     danger.append(deleteBtn, node("p", "muted small", t("account.delete.hint")));
-    wrap.append(user, stats, form, tfa, sess, logout, danger);
+    wrap.append(user, stats, form, tfa, sess, pw, logout, danger);
     this.el.body.append(wrap);
   }
 

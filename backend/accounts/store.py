@@ -488,6 +488,27 @@ def user_by_token(token: str | None) -> dict | None:
     return _public_user(row) if row else None
 
 
+def change_password(user: dict, old_password: str, new_password: str) -> None:
+    if len(new_password or "") < 6:
+        raise AccountError("Пароль должен быть не короче 6 символов")
+    with db() as connection:
+        row = connection.execute(
+            "SELECT password_hash, salt FROM users WHERE id = ?", (int(user["id"]),)
+        ).fetchone()
+    if row is None:
+        raise AccountError("Пользователь не найден")
+    if not secrets.compare_digest(_hash_password(old_password or "", row["salt"]), row["password_hash"]):
+        raise AccountError("Неверный текущий пароль")
+    salt = secrets.token_hex(16)
+    pwd_hash = _hash_password(new_password, salt)
+    with db() as connection:
+        connection.execute(
+            "UPDATE users SET password_hash = ?, salt = ? WHERE id = ?",
+            (pwd_hash, salt, int(user["id"])),
+        )
+    _audit(user["id"], "password.change", "user", user["id"], {})
+
+
 def delete_session(token: str | None) -> None:
     if not token:
         return
