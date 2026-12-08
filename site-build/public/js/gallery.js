@@ -118,6 +118,9 @@ export class Gallery {
 
     if (!spm.length) return;
 
+    // Очередь фиксируется до запуска: сортировка плиток во время загрузки
+    // переставляет this.items, и обход по индексам пропускал бы часть файлов.
+    const queue = this.items.slice();
     let done = 0;
     let cursor = 0;
 
@@ -126,9 +129,9 @@ export class Gallery {
         if (token !== this.token) return;
         const index = cursor;
         cursor += 1;
-        if (index >= this.items.length) return;
+        if (index >= queue.length) return;
 
-        const item = this.items[index];
+        const item = queue[index];
         try {
           const preview = await previewSpm(item.file);
           if (token !== this.token) return;
@@ -141,12 +144,12 @@ export class Gallery {
         }
 
         done += 1;
-        this.setProgress(done, this.items.length);
+        this.setProgress(done, queue.length);
       }
     };
 
     await Promise.all(
-      Array.from({ length: Math.min(CONCURRENCY, this.items.length) }, () => worker()),
+      Array.from({ length: Math.min(CONCURRENCY, queue.length) }, () => worker()),
     );
   }
 
@@ -172,7 +175,7 @@ export class Gallery {
     item.channel = preview.label || preview.channel || "";
     item.meta = `${preview.rows}×${preview.cols}`;
     item.scale = preview.scale_nm_per_pixel
-      ? `${formatScale(preview.scale_nm_per_pixel)}/px`
+      ? formatScale(preview.scale_nm_per_pixel)
       : "";
     item.values = values;
     item.rows = preview.thumb_rows;
@@ -259,7 +262,7 @@ export class Gallery {
     if (size) size.textContent = ready ? item.meta : formatBytes(item.size);
     if (detail) {
       detail.textContent = ready
-        ? [item.scale, item.unit ? item.unit : ""].filter(Boolean).join(" · ")
+        ? [item.scale, item.unit ? `Z ${item.unit}` : ""].filter(Boolean).join(" · ")
         : "";
     }
     if (errorMark && item.status === "error") {
@@ -341,8 +344,8 @@ function drawThumb(values, rows, cols, colorFn, side = 0) {
 const clamp01 = (value) => (value < 0 ? 0 : value > 1 ? 1 : value);
 
 function formatBytes(bytes) {
-  if (!bytes) return "0 Б";
-  const units = ["Б", "КБ", "МБ", "ГБ"];
+  if (!bytes) return `0 ${t("unit.bytes")}`;
+  const units = [t("unit.bytes"), t("unit.kb"), t("unit.mb"), t("unit.gb")];
   let value = bytes;
   let index = 0;
   while (value >= 1024 && index < units.length - 1) {
@@ -353,7 +356,8 @@ function formatBytes(bytes) {
 }
 
 function formatScale(value) {
-  if (value >= 10) return `${value.toFixed(0)} нм`;
-  if (value >= 1) return `${value.toFixed(1)} нм`;
-  return `${value.toFixed(2)} нм`;
+  const unit = t("unit.nmPerPx");
+  if (value >= 10) return `${value.toFixed(0)} ${unit}`;
+  if (value >= 1) return `${value.toFixed(1)} ${unit}`;
+  return `${value.toFixed(2)} ${unit}`;
 }

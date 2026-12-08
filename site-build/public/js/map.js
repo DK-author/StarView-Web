@@ -8,6 +8,7 @@
  * и подписи остаются гладкими при любом масштабе карты.
  */
 
+import { t } from "./i18n.js";
 import { formatLength, formatValue } from "./profile.js";
 
 const MAX_CANVAS_SIDE = 1024;
@@ -49,7 +50,17 @@ export class MapView {
     // Масштаб 2D: 1 = вписать в панель, больше — увеличить и прокручивать.
     this.zoom = 1;
     this.annotations = [];
+    // Точки ИИ-анализа: пик, впадина, адгезия, пучок волокон, филоподия.
+    this.markers = [];
+    // Контурные маски клеток от ИИ-анализа: список объектов с contour и centroid.
+    this.cells = [];
+    this.selectedCell = -1;
+    this.onCellPick = null;
     this.onAnnotate = null;
+    this.onAnnotationClick = null;
+    this.annotating = false;
+    this.annotateStart = null;
+    this.annotateRect = null;
 
     this.onRoughness = null;
     this.onCut = null;
@@ -100,6 +111,7 @@ export class MapView {
       else this.reset();
     });
     this.canvas.addEventListener("pointerleave", () => {
+      this._setHoverCursor(false);
       if (this.mode === "cut" && this.cutA && !this.cutB) {
         this.mousePos = null;
         this.drawOverlay();
@@ -153,7 +165,33 @@ export class MapView {
 
   setAnnotations(list) {
     this.annotations = Array.isArray(list) ? list : [];
+    this._setHoverCursor(false);
     this.drawOverlay();
+  }
+
+  /** Точки ИИ-анализа клетки: только показ, без кликов и пометок. */
+  setMarkers(list) {
+    this.markers = Array.isArray(list) ? list : [];
+    this.drawOverlay();
+  }
+
+  /** Контуры клеток от ИИ-анализа (массив объектов cell). */
+  setCells(list) {
+    this.cells = Array.isArray(list) ? list : [];
+    this.selectedCell = this.cells.length ? 0 : -1;
+    this.drawOverlay();
+  }
+
+  setSelectedCell(index) {
+    if (!this.cells.length) { this.selectedCell = -1; return; }
+    this.selectedCell = Math.max(0, Math.min(index, this.cells.length - 1));
+    this.drawOverlay();
+  }
+
+  /** Курсор над пометкой: подсказка, что её можно открыть. */
+  _setHoverCursor(active) {
+    const next = active ? "pointer" : "";
+    if (this.canvas.style.cursor !== next) this.canvas.style.cursor = next;
   }
 
   setData(values, rows, cols) {
@@ -224,17 +262,22 @@ export class MapView {
   }
 
   _toCss(col, row) {
+    // Обратное к _toGrid: центр пикселя — в середине его клетки.
     const box = this._box();
     return {
-      x: (col / Math.max(1, this.cols - 1)) * box.width,
-      y: (row / Math.max(1, this.rows - 1)) * box.height,
+      x: ((col + 0.5) / Math.max(1, this.cols)) * box.width,
+      y: ((row + 0.5) / Math.max(1, this.rows)) * box.height,
     };
   }
 
-  _toGrid(event) {
+  _toGrid(event, clamp = true) {
     const rect = this.canvas.getBoundingClientRect();
-    const col = ((event.clientX - rect.left) / Math.max(1, rect.width)) * (this.cols - 1);
-    const row = ((event.clientY - rect.top) / Math.max(1, rect.height)) * (this.rows - 1);
+    // Координаты — центры пикселей: край холста лежит на полпикселя дальше
+    // первого и последнего пикселя. Иначе обводка по краю скана теряла
+    // последний столбец и строку: их центры ложились ровно на её границу.
+    const col = ((event.clientX - rect.left) / Math.max(1, rect.width)) * this.cols - 0.5;
+    const row = ((event.clientY - rect.top) / Math.max(1, rect.height)) * this.rows - 0.5;
+    if (!clamp) return { col, row };
     return {
       col: Math.min(this.cols - 1, Math.max(0, col)),
       row: Math.min(this.rows - 1, Math.max(0, row)),
@@ -282,31 +325,117 @@ export class MapView {
     this._drawHiddenHalves(ctx, accent, danger, warn);
     this._drawCut(ctx, { accent, surface });
     this._drawSelection(ctx, accent);
+    this._drawAnnotateDraft(ctx, { accent });
     this._drawMeasure(ctx, { accent, surface, text });
     this._drawScaleBar(ctx, { accent, surface, text });
     this._drawAnnotations(ctx, { accent });
+    this._drawMarkers(ctx, { accent, warn });
+    this._drawCells(ctx, { accent, warn, text });
+  }
+
+  /** Пометка под точкой карты: внутри области или рядом со значком. */
+  _annotationAt(point) {
+    if (!this.annotations.length) return null;
+    // Радиус попадания по значку — чуть больше самого кружка (~9 px).
+    const tolerance = (12 / Math.max(1, this._box().width)) * Math.max(1, this.cols);
+    let nearest = null;
+    let area = null;
+    for (const mark of this.annotations) {
+      if (!Number.isFinite(mark.col) || !Number.isFinite(mark.row)) continue;
+      const width = Number(mark.width) || 0;
+      const height = Number(mark.height) || 0;
+      if (
+        !area &&
+        width > 0 &&
+        height > 0 &&
+        Math.abs(point.col - mark.col) <= width / 2 &&
+        Math.abs(point.row - mark.row) <= height / 2
+      ) {
+        area = mark;
+      }
+      const distance = Math.hypot(point.col - mark.col, point.row - mark.row);
+      if (distance <= tolerance && (!nearest || distance < nearest.distance)) {
+        nearest = { mark, distance };
+      }
+    }
+    // Значок с номером рисуется поверх заливки области, поэтому он и главнее.
+    if (nearest) return nearest.mark;
+    return area;
   }
 
   _drawAnnotations(ctx, { accent }) {
     if (!this.annotations.length) return;
     ctx.save();
-    ctx.font = '600 10px ui-monospace, "Cascadia Mono", monospace';
+    ctx.font = '600 7.5px ui-monospace, "Cascadia Mono", monospace';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     this.annotations.forEach((mark, index) => {
       if (!Number.isFinite(mark.col) || !Number.isFinite(mark.row)) return;
+      const width = Number(mark.width) || 0;
+      const height = Number(mark.height) || 0;
+      if (width > 0 && height > 0) {
+        const a = this._toCss(mark.col - width / 2, mark.row - height / 2);
+        const b = this._toCss(mark.col + width / 2, mark.row + height / 2);
+        ctx.fillStyle = hexToRgba(accent, 0.14);
+        ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+      }
       const point = this._toCss(mark.col, mark.row);
-      ctx.fillStyle = hexToRgba(accent, 0.2);
+      ctx.fillStyle = hexToRgba(accent, 0.18);
       ctx.beginPath();
-      ctx.arc(point.x, point.y, 13, 0, Math.PI * 2);
+      ctx.arc(point.x, point.y, 10, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = accent;
       ctx.beginPath();
-      ctx.arc(point.x, point.y, 9, 0, Math.PI * 2);
+      ctx.arc(point.x, point.y, 7, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#0d1117";
       ctx.fillText(String(index + 1), point.x, point.y + 0.5);
     });
+    ctx.restore();
+  }
+
+  /** Точки ИИ-анализа: кольцо с номером, кончик филоподии — янтарный. */
+  _drawMarkers(ctx, { accent, warn }) {
+    if (!this.markers.length) return;
+    ctx.save();
+    ctx.font = '600 7.5px ui-monospace, "Cascadia Mono", monospace';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    this.markers.forEach((mark, index) => {
+      if (!Number.isFinite(mark.col) || !Number.isFinite(mark.row)) return;
+      const point = this._toCss(mark.col, mark.row);
+      const color = mark.key === "protrusion" ? warn : accent;
+      ctx.fillStyle = hexToRgba(color, 0.18);
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.fillText(String(index + 1), point.x, point.y + 0.5);
+    });
+    ctx.restore();
+  }
+
+  /** Рамка будущей пометки, пока пользователь тянет область. */
+  _drawAnnotateDraft(ctx, { accent }) {
+    if (!this.annotateRect) return;
+    const { x1, y1, x2, y2 } = this.annotateRect;
+    const a = this._toCss(x1, y1);
+    const b = this._toCss(x2, y2);
+    ctx.save();
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.6;
+    ctx.fillStyle = hexToRgba(accent, 0.12);
+    ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
     ctx.restore();
   }
 
@@ -396,6 +525,79 @@ export class MapView {
     ctx.restore();
   }
 
+  /** Контуры клеток от ИИ-анализа: каждая клетка — контур + номер + подпись. */
+  _drawCells(ctx, { accent, warn, text }) {
+    if (!this.cells.length) return;
+    ctx.save();
+    ctx.lineWidth = 1.6;
+    ctx.font = '600 9px ui-monospace, "Cascadia Mono", monospace';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    this.cells.forEach((cell, index) => {
+      const contour = Array.isArray(cell.contour) ? cell.contour : [];
+      if (!contour.length) return;
+      const selected = index === this.selectedCell;
+      const color = selected ? accent : warn;
+      ctx.fillStyle = selected ? hexToRgba(accent, 0.18) : hexToRgba(warn, 0.12);
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      const first = this._toCss(contour[0][0], contour[0][1]);
+      ctx.moveTo(first.x, first.y);
+      for (let i = 1; i < contour.length; i += 1) {
+        const point = this._toCss(contour[i][0], contour[i][1]);
+        ctx.lineTo(point.x, point.y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Номер клетки у центроида.
+      const centroid = Array.isArray(cell.centroid) ? cell.centroid : null;
+      if (centroid) {
+        const point = this._toCss(centroid[0], centroid[1]);
+        ctx.fillStyle = hexToRgba(color, 0.85);
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#0d1117";
+        ctx.fillText(String(index + 1), point.x, point.y + 0.5);
+      }
+    });
+    ctx.restore();
+  }
+
+  /** Какая клетка под точкой (по контуру/центроиду), -1 если ни одна. */
+  _cellAt(point) {
+    // Сначала — внутри контура.
+    for (let i = this.cells.length - 1; i >= 0; i -= 1) {
+      const cell = this.cells[i];
+      const contour = Array.isArray(cell.contour) ? cell.contour : [];
+      if (contour.length < 3) continue;
+      if (this._pointInPolygon(point, contour)) return i;
+    }
+    // Запасной вариант — ближайший центроид.
+    let nearest = -1;
+    let best = 2.5;
+    for (let i = 0; i < this.cells.length; i += 1) {
+      const centroid = this.cells[i].centroid;
+      if (!Array.isArray(centroid)) continue;
+      const distance = Math.hypot(point.col - centroid[0], point.row - centroid[1]);
+      if (distance < best) { best = distance; nearest = i; }
+    }
+    return nearest;
+  }
+
+  _pointInPolygon(point, polygon) {
+    let inside = false;
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+      const xi = polygon[i][0], yi = polygon[i][1];
+      const xj = polygon[j][0], yj = polygon[j][1];
+      const intersect = ((yi > point.row) !== (yj > point.row))
+        && (point.col < ((xj - xi) * (point.row - yi)) / (yj - yi) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
   _drawSelection(ctx, accent) {
     if (this.rect) {
       const { x1, y1, x2, y2 } = this.rect;
@@ -461,11 +663,21 @@ export class MapView {
     const result = this.measureResult;
     const parts = result
       ? [
-          `L ${formatLength(result.lateral_nm)}`,
+          `L ${
+            this.nmPerPixel
+              ? formatLength(result.lateral_nm)
+              : `${formatValue(result.length_px)} ${t("unit.px")}`
+          }`,
           `ΔZ ${formatValue(result.dz)} ${this.unit}`.trim(),
           `${result.slope_deg.toFixed(1)}°`,
         ]
-      : [`L ${formatLength(this._lengthPx(a, b) * this.nmPerPixel)}`];
+      : [
+          `L ${
+            this.nmPerPixel
+              ? formatLength(this._lengthPx(a, b) * this.nmPerPixel)
+              : `${formatValue(this._lengthPx(a, b))} ${t("unit.px")}`
+          }`,
+        ];
 
     const label = parts.join(" · ");
     ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
@@ -537,6 +749,30 @@ export class MapView {
   _pointerDown(event) {
     if (!this.values) return;
 
+    // Клетки: клик по контуру или внутри выделяет клетку и показывает её разбор.
+    if (!this.mode && this.cells.length) {
+      const point = this._toGrid(event);
+      const index = this._cellAt(point);
+      if (index >= 0) {
+        event.preventDefault();
+        this.selectedCell = index;
+        this.drawOverlay();
+        this.onCellPick?.(index);
+        return;
+      }
+    }
+
+    // Готовая пометка важнее разреза: клик по значку или внутри области
+    // открывает пояснение преподавателя.
+    if (!this.mode && this.annotations.length) {
+      const mark = this._annotationAt(this._toGrid(event));
+      if (mark) {
+        event.preventDefault();
+        this.onAnnotationClick?.(mark);
+        return;
+      }
+    }
+
     // После разреза клик по стороне линии переключает эту половину.
     if (this.cutLine && !this.mode) {
       event.preventDefault();
@@ -551,9 +787,16 @@ export class MapView {
     event.preventDefault();
 
     if (this.mode === "annotate") {
-      const point = this._toGrid(event);
-      this.mode = null;
-      if (this.onAnnotate) this.onAnnotate(point);
+      // Клик — точечная пометка, протяжка — прямоугольная область.
+      event.preventDefault();
+      this.annotating = true;
+      this.annotateStart = this._toGrid(event);
+      this.annotateRect = null;
+      try {
+        this.canvas.setPointerCapture(event.pointerId);
+      } catch (err) {
+        /* синтетические pointerId — без capture тоже работает */
+      }
       this.drawOverlay();
       return;
     }
@@ -591,7 +834,7 @@ export class MapView {
       this.measure = null;
       this.measureResult = null;
       if (this.selectShape === "lasso") {
-        this.lasso = [this._toGrid(event)];
+        this.lasso = [this._toGrid(event, false)];
         this.rect = null;
       } else {
         const anchor = this._toGrid(event);
@@ -626,6 +869,21 @@ export class MapView {
   _pointerMove(event) {
     if (!this.values) return;
 
+    // Без активного инструмента пометка под курсором становится кликабельной.
+    this._setHoverCursor(!this.mode && !this.annotating && this._annotationAt(this._toGrid(event)));
+
+    if (this.annotating && this.annotateStart) {
+      const point = this._toGrid(event);
+      this.annotateRect = {
+        x1: Math.min(this.annotateStart.col, point.col),
+        y1: Math.min(this.annotateStart.row, point.row),
+        x2: Math.max(this.annotateStart.col, point.col),
+        y2: Math.max(this.annotateStart.row, point.row),
+      };
+      this.drawOverlay();
+      return;
+    }
+
     if (this.mode === "cut" && this.cutA && !this.cutB) {
       this.mousePos = this._toGrid(event);
       this.drawOverlay();
@@ -633,7 +891,7 @@ export class MapView {
     }
 
     if (this.mode === "roughness" && this.selecting) {
-      const point = this._toGrid(event);
+      const point = this._toGrid(event, this.selectShape !== "lasso");
       if (this.selectShape === "lasso") {
         const last = this.lasso[this.lasso.length - 1];
         if (this._lengthPx(last, point) > 1.2) this.lasso.push(point);
@@ -657,6 +915,20 @@ export class MapView {
   }
 
   _pointerUp() {
+    if (this.annotating) {
+      this.annotating = false;
+      const start = this.annotateStart;
+      const rect = this.annotateRect;
+      this.annotateStart = null;
+      this.annotateRect = null;
+      this.mode = null;
+      this.drawOverlay();
+      if (!start) return;
+      const wide = rect && rect.x2 - rect.x1 >= 2 && rect.y2 - rect.y1 >= 2;
+      this.onAnnotate?.(wide ? { rect } : start);
+      return;
+    }
+
     if (!this.selecting) return;
     this.selecting = false;
 
@@ -695,6 +967,7 @@ export class MapView {
   setMode(mode) {
     const previous = this.mode;
     this.mode = mode;
+    this._setHoverCursor(false);
 
     // Выделение живёт только в своём инструменте: раньше прямоугольник Ra/Rq
     // оставался висеть после переключения на разрез.
@@ -702,6 +975,11 @@ export class MapView {
       this.rect = null;
       this.lasso = null;
       this.selecting = false;
+    }
+    if (mode !== "annotate") {
+      this.annotating = false;
+      this.annotateStart = null;
+      this.annotateRect = null;
     }
     if (mode !== "distance" && previous === "distance") {
       this.measure = null;

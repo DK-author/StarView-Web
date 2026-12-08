@@ -3,6 +3,8 @@
  * измерения и подсказкой при наведении.
  */
 
+import { t } from "./i18n.js";
+
 export class ProfilePanel {
   constructor({ panel, canvas, metricsEl, closeEl, onClose, emptyText }) {
     this.panel = panel;
@@ -71,8 +73,13 @@ export class ProfilePanel {
     const data = this.data;
     if (!data) return;
     const unit = data.unit || "";
+    // Без размера скана «нм» были бы обманом: показываем пройденный путь в пикселях.
+    const length =
+      data.scale_nm_per_pixel > 0
+        ? formatLength(data.length_nm)
+        : `${formatValue(data.length_px)} ${t("unit.px")}`;
     this.metricsEl.textContent = [
-      `L ${formatLength(data.length_nm)}`,
+      `L ${length}`,
       `ΔZ ${formatValue(data.dz)} ${unit}`.trim(),
       `Ra ${formatValue(data.ra)} ${unit}`.trim(),
       `Rq ${formatValue(data.rq)} ${unit}`.trim(),
@@ -117,8 +124,16 @@ export class ProfilePanel {
     const data = this.data;
     const plot = this._plot(rect);
     const values = data.heights;
-    const distances = data.distances_nm;
-    const totalX = distances.length ? distances[distances.length - 1] : data.length_nm;
+    const scaled = data.scale_nm_per_pixel > 0;
+    const distances = scaled ? data.distances_nm : pixelDistances(data);
+    const totalX = distances.length
+      ? distances[distances.length - 1]
+      : scaled
+        ? data.length_nm
+        : data.length_px;
+    const xLabel = scaled
+      ? (value) => formatLength(value)
+      : (value) => `${formatValue(value)} ${t("unit.px")}`;
 
     let lo = Math.min(...values);
     let hi = Math.max(...values);
@@ -209,7 +224,7 @@ export class ProfilePanel {
       ctx.moveTo(x, plot.top + plot.height);
       ctx.lineTo(x, plot.top + plot.height + 4);
       ctx.stroke();
-      ctx.fillText(formatLength(value), x, plot.top + plot.height + 7);
+      ctx.fillText(xLabel(value), x, plot.top + plot.height + 7);
     }
 
     // Наведение: вертикаль и подпись.
@@ -222,7 +237,7 @@ export class ProfilePanel {
       ctx.lineTo(x, plot.top + plot.height);
       ctx.stroke();
 
-      const label = `${formatLength(distances[this.hover] || 0)} · ${formatValue(values[this.hover])} ${data.unit || ""}`.trim();
+      const label = `${xLabel(distances[this.hover] || 0)} · ${formatValue(values[this.hover])} ${data.unit || ""}`.trim();
       ctx.font = '10px "JetBrains Mono", ui-monospace, monospace';
       const width = ctx.measureText(label).width + 12;
       const boxX = Math.min(plot.left + plot.width - width, Math.max(plot.left, x - width / 2));
@@ -287,9 +302,17 @@ export function formatValue(value) {
   return value.toFixed(3);
 }
 
+/** Расстояния вдоль профиля в пикселях — когда в файле нет размера скана. */
+function pixelDistances(data) {
+  const count = data.heights.length;
+  const total = Number(data.length_px) || 0;
+  return data.heights.map((_, index) =>
+    count > 1 ? (index / (count - 1)) * total : 0,
+  );
+}
+
 export function formatLength(nm) {
   if (!Number.isFinite(nm)) return "—";
-  if (Math.abs(nm) >= 1000) return `${(nm / 1000).toFixed(2)} мкм`;
-  if (Math.abs(nm) >= 1) return `${nm.toFixed(1)} нм`;
-  return `${nm.toFixed(2)} нм`;
+  if (Math.abs(nm) >= 1000) return `${(nm / 1000).toFixed(2)} ${t("unit.um")}`;
+  return `${nm.toFixed(Math.abs(nm) >= 1 ? 1 : 2)} ${t("unit.nm")}`;
 }

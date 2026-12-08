@@ -87,7 +87,7 @@ class RoughnessResponse(BaseModel):
 class ProcessingRequest(BaseModel):
     session_id: str
     channel: str | None = None
-    action: Literal["plane", "median", "rowlevel", "smooth", "reset", "undo"]
+    action: Literal["plane", "median", "smooth", "reset", "undo"]
     size: int = Field(default=3, ge=3, le=9)
 
 
@@ -137,6 +137,22 @@ class DistanceResponse(BaseModel):
     h2: float
     scale_nm_per_pixel: float
     unit: str
+
+
+class CellAnalysisRequest(BaseModel):
+    """Разбор клеток: канал высоты плюс второй канал (адгезия / ошибка силы)."""
+
+    session_id: str
+    height_channel: str | None = None
+    second_channel: str | None = None
+    min_area_um2: float = Field(default=2.0, ge=0.1, le=500.0)
+    max_cells: int = Field(default=120, ge=1, le=500)
+
+
+class CellAnalysisResponse(BaseModel):
+    summary: dict
+    cells: list[dict]
+    report: dict
 
 
 class HealthResponse(BaseModel):

@@ -8,12 +8,46 @@
  *   togglePart — независимое переключение видимости половины 1 и 2;
  *   resetCut   — сброс.
  *
+ */
+
+import { t } from "./i18n.js";
+
+/*
  * Половина 1 — положительная сторона нормали (как cross > 0 в viewer3d.py).
  * Заглушка видна только когда одна из половин скрыта: у целой поверхности
  * перегородки быть не должно.
  */
 
-const THREE = window.THREE;
+let THREE = window.THREE;
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${src}"]`);
+    if (existing) { resolve(); return; }
+    const s = document.createElement("script");
+    s.src = src;
+    s.async = false;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error(`Failed to load ${src}`));
+    document.head.appendChild(s);
+  });
+}
+
+export function ensureThree() {
+  if (THREE && THREE.OrbitControls) return Promise.resolve();
+  let chain = Promise.resolve();
+  if (!window.THREE) {
+    chain = chain.then(() => loadScript("assets/vendor/three/three.min.js"));
+  }
+  return chain.then(() => {
+    if (!window.THREE || !window.THREE.OrbitControls) {
+      return loadScript("assets/vendor/three/OrbitControls.js");
+    }
+  }).then(() => {
+    THREE = window.THREE;
+    if (!THREE || !THREE.OrbitControls) throw new Error("Three.js failed to load");
+  });
+}
 
 const DEFAULT_LIGHT = { azimuth: 140, elevation: 42, intensity: 0.85, shadows: true };
 
@@ -111,6 +145,32 @@ export class SurfaceView {
     this.annotationGroup = new THREE.Group();
     this.scene.add(this.annotationGroup);
 
+    // Клик по метке (без вращения камеры) открывает описание пометки.
+    this.onAnnotationClick = null;
+    this._markClick = null;
+    this._onMarkDown = (event) => {
+      this._markClick = { x: event.clientX, y: event.clientY };
+    };
+    this._onMarkUp = (event) => {
+      const down = this._markClick;
+      this._markClick = null;
+      if (!down || this.fly || !this.annotations.length) return;
+      if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5) return;
+      const hit = this._markAt(event);
+      if (hit) this.onAnnotationClick?.(hit.object.userData.annotation);
+    };
+    // Указатель над меткой: видно, что она открывает описание. Во время
+    // вращения камеры (кнопка зажата) и в полёте подсказка не нужна.
+    this._onMarkMove = (event) => {
+      const hit = !this.fly && !event.buttons && this._markAt(event);
+      this._setMarkCursor(Boolean(hit));
+    };
+    this._onMarkLeave = () => this._setMarkCursor(false);
+    this.renderer.domElement.addEventListener("pointerdown", this._onMarkDown);
+    this.renderer.domElement.addEventListener("pointerup", this._onMarkUp);
+    this.renderer.domElement.addEventListener("pointermove", this._onMarkMove);
+    this.renderer.domElement.addEventListener("pointerleave", this._onMarkLeave);
+
     this.fly = false;
     this._flyKeys = new Set();
     this._flyDrag = null;
@@ -132,6 +192,32 @@ export class SurfaceView {
     else this.controls.update();
     this.renderer.render(this.scene, this.camera);
     if (this.axesMode !== "off" && this.mesh) this.drawAxes();
+  }
+
+  /** Метка под указателем (спрайт, плоскость области или её контур). */
+  _markAt(event) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const pointer = new THREE.Vector2(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      -((event.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(pointer, this.camera);
+    const hits = raycaster.intersectObjects(this.annotationGroup.children, false);
+    // Выбираем то, что нарисовано сверху (renderOrder), а при равенстве — ближнее:
+    // значок с номером лежит поверх заливки области, а не под ней.
+    hits.sort(
+      (a, b) =>
+        (b.object.renderOrder || 0) - (a.object.renderOrder || 0) || a.distance - b.distance,
+    );
+    return hits.find((entry) => entry.object?.userData?.annotation) || null;
+  }
+
+  _setMarkCursor(active) {
+    const next = active ? "pointer" : "";
+    const el = this.renderer.domElement;
+    if (el.style.cursor !== next) el.style.cursor = next;
   }
 
   _resize() {
@@ -238,10 +324,26 @@ export class SurfaceView {
     if (this.cutLine) this.buildWall(this.cutLine);
   }
 
+  /**
+   * Пропорции плана: масштаб по Y (строки скана) тянет за собой и X, чтобы
+   * поверхность увеличивалась целиком, а не растягивалась вдоль одной оси.
+   */
   setAspect(yScale) {
     this.yScale = Math.max(0.2, Math.min(3, Number(yScale) || 1));
-    if (this.mesh) this.mesh.scale.z = this.yScale;
-    if (this.cutLine) this.buildWall(this.cutLine);
+    if (this.mesh) {
+      this.mesh.scale.x = this.yScale;
+      this.mesh.scale.z = this.yScale;
+    }
+    if (this.cutLine) {
+      // Плоскость отсечения задана в мировых координатах — после смены
+      // масштаба плана её нужно пересчитать, сохранив видимость половин.
+      const [first, second] = [this.part1Visible, this.part2Visible];
+      this.splitData(this.cutLine);
+      this.part1Visible = first;
+      this.part2Visible = second;
+      this._updateClipping();
+    }
+    this._rebuildAnnotations();
     this.controls.target.set(0, ((this.max - this.min) * this.heightScale) / 2, 0);
   }
 
@@ -251,7 +353,7 @@ export class SurfaceView {
     this.dispose();
 
     if (heights.length !== rows * cols) {
-      throw new Error(`Длина массива ${heights.length} не равна ${rows}×${cols}`);
+      throw new Error(t("surface.badLength", { got: heights.length, rows, cols }));
     }
 
     this.rows = rows;
@@ -316,6 +418,7 @@ export class SurfaceView {
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
+    this.mesh.scale.x = this.yScale;
     this.mesh.scale.z = this.yScale;
     this.scene.add(this.mesh);
 
@@ -406,7 +509,7 @@ export class SurfaceView {
 
   _halfExtents() {
     return {
-      halfW: (this.gridCols - 1) / 2,
+      halfW: ((this.gridCols - 1) / 2) * this.yScale,
       halfH: ((this.gridRows - 1) / 2) * this.yScale,
     };
   }
@@ -414,7 +517,7 @@ export class SurfaceView {
   _dataToWorld(col, row) {
     const step = this.step || 1;
     return {
-      x: col / step - (this.gridCols - 1) / 2,
+      x: (col / step - (this.gridCols - 1) / 2) * this.yScale,
       z: (row / step - (this.gridRows - 1) / 2) * this.yScale,
     };
   }
@@ -494,7 +597,16 @@ export class SurfaceView {
     this._updateWall();
   }
 
-  /** Заглушка: вертикальная стенка вдоль линии среза от основания до поверхности. */
+  /**
+   * Заглушка: вертикальная стенка вдоль линии среза от основания до поверхности.
+   *
+   * Верх стенки строится по точному контуру отсечения: находятся пересечения
+   * секущей плоскости с рёбрами треугольников поверхности, высота в них берётся
+   * из тех же двух вершин сетки. Поэтому кромка стенки совпадает с обрезанной
+   * поверхностью до последнего пиксела — раньше высота бралась билинейно из
+   * усреднённой сетки, на грубых рельефах она расходилась с треугольниками и у
+   * краёв разреза оставались щели.
+   */
   buildWall(line) {
     this._disposeWall();
     if (!line || !this.sampled || !this.mesh) return;
@@ -508,46 +620,135 @@ export class SurfaceView {
     dx /= len;
     dz /= len;
 
-    const { halfW, halfH } = this._halfExtents();
-    const corners = [[-halfW, -halfH], [-halfW, halfH], [halfW, -halfH], [halfW, halfH]];
-    let tMin = Infinity;
-    let tMax = -Infinity;
-    for (const [cx, cz] of corners) {
-      const t = (cx - A.x) * dx + (cz - A.z) * dz;
-      if (t < tMin) tMin = t;
-      if (t > tMax) tMax = t;
-    }
-    tMin -= 0.5;
-    tMax += 0.5;
+    const { gridRows, gridCols, sampled, yScale } = this;
+    const halfC = (gridCols - 1) / 2;
+    const halfR = (gridRows - 1) / 2;
+    const yScaleFactor = this.heightScale * this.zFactor;
 
-    const steps = Math.max(10, Math.min(600, Math.round((tMax - tMin) * 2)));
+    // Контур отсечения зависит только от плоскости и сетки. Перекраска палитры
+    // или контраста вызывает buildWall на каждое движение ползунка — считаем
+    // контур заново только когда он действительно мог измениться.
+    const cacheKey = `${A.x.toFixed(5)}|${A.z.toFixed(5)}|${dx.toFixed(5)}|${dz.toFixed(5)}|${gridCols}|${gridRows}|${yScale}`;
+    let rim = null;
+    if (this._wallCache && this._wallCache.key === cacheKey && this._wallCache.sampled === sampled) {
+      rim = this._wallCache.rim;
+    } else {
+      rim = this._wallRim(A, dx, dz);
+      if (!rim) return;
+      this._wallCache = { key: cacheKey, sampled, rim };
+    }
+
     const positions = [];
     const colors = [];
     const indices = [];
 
-    for (let k = 0; k <= steps; k += 1) {
-      const t = tMin + ((tMax - tMin) * k) / steps;
-      const wx = A.x + dx * t;
-      const wz = A.z + dz * t;
-      const col = (wx + halfW) * this.step;
-      const row = (wz / this.yScale + halfH / this.yScale) * this.step;
-
-      const value = this._sampleHeight(col, row);
-      const y = (value - this.min) * this.heightScale * this.zFactor;
+    for (const point of rim) {
+      const y = (point.value - this.min) * yScaleFactor;
+      const col = (point.x / yScale + halfC) * this.step;
+      const row = (point.z / yScale + halfR) * this.step;
       const colorValue = this._sampleColorValue(col, row);
       const c = this.colorFn ? this.colorFn(colorValue) : { r: 0.6, g: 0.6, b: 0.6 };
 
-      positions.push(wx, -0.01, wz);
-      positions.push(wx, y, wz);
+      positions.push(point.x, -0.01, point.z);
+      positions.push(point.x, y, point.z);
       colors.push(c.r * 0.28, c.g * 0.28, c.b * 0.28);
       colors.push(c.r, c.g, c.b);
     }
 
-    for (let k = 0; k < steps; k += 1) {
+    for (let k = 0; k < rim.length - 1; k += 1) {
       const b = k * 2;
       indices.push(b, b + 1, b + 2);
       indices.push(b + 1, b + 3, b + 2);
     }
+
+    this._addWallGeometry(positions, colors, indices);
+  }
+
+  /**
+   * Точки контура среза: пересечения секущей плоскости с рёбрами треугольников
+   * сетки (высота интерполируется по тем же двум вершинам, что у поверхности).
+   * Возвращает null, если плоскость не задевает поверхность.
+   */
+  _wallRim(A, dx, dz) {
+    const { gridRows, gridCols, sampled, yScale } = this;
+    const halfC = (gridCols - 1) / 2;
+    const halfR = (gridRows - 1) / 2;
+    const worldX = (i) => (i - halfC) * yScale;
+    const worldZ = (j) => (j - halfR) * yScale;
+
+    // Расстояние вершины сетки до секущей плоскости (знак — какая сторона).
+    const distances = new Float32Array(gridCols * gridRows);
+    for (let j = 0; j < gridRows; j += 1) {
+      const dz0 = worldZ(j) - A.z;
+      const base = j * gridCols;
+      for (let i = 0; i < gridCols; i += 1) {
+        distances[base + i] = -dz * (worldX(i) - A.x) + dx * dz0;
+      }
+    }
+
+    const points = [];
+    const addEdge = (i0, j0, i1, j1) => {
+      const s0 = distances[j0 * gridCols + i0];
+      const s1 = distances[j1 * gridCols + i1];
+      if ((s0 > 0 && s1 > 0) || (s0 < 0 && s1 < 0)) return;
+      if (s0 === 0 && s1 === 0) return;
+      const f = s0 === s1 ? 0 : s0 / (s0 - s1);
+      const i = i0 + (i1 - i0) * f;
+      const j = j0 + (j1 - j0) * f;
+      const h0 = sampled[j0 * gridCols + i0];
+      const h1 = sampled[j1 * gridCols + i1];
+      const value = h0 + (h1 - h0) * Math.min(1, Math.max(0, f));
+      const x = worldX(i);
+      const z = worldZ(j);
+      points.push({ t: (x - A.x) * dx + (z - A.z) * dz, x, z, value });
+    };
+
+    // Треугольники клетки повторяют PlaneGeometry: (a,b,d) и (b,c,d), где
+    // a — (i,j), b — (i,j+1), c — (i+1,j+1), d — (i+1,j); диагональ b–d.
+    for (let j = 0; j < gridRows - 1; j += 1) {
+      for (let i = 0; i < gridCols - 1; i += 1) {
+        const s00 = distances[j * gridCols + i];
+        const s01 = distances[(j + 1) * gridCols + i];
+        const s11 = distances[(j + 1) * gridCols + i + 1];
+        const s10 = distances[j * gridCols + i + 1];
+        const positive = s00 > 0;
+        if (
+          positive === (s01 > 0) &&
+          positive === (s11 > 0) &&
+          positive === (s10 > 0) &&
+          s00 !== 0 && s01 !== 0 && s11 !== 0 && s10 !== 0
+        ) {
+          continue;
+        }
+        addEdge(i, j, i, j + 1);
+        addEdge(i, j + 1, i + 1, j + 1);
+        addEdge(i + 1, j, i, j);
+        addEdge(i, j + 1, i + 1, j);
+        addEdge(i + 1, j + 1, i + 1, j);
+      }
+    }
+    if (points.length < 2) return null;
+
+    points.sort((p, q) => p.t - q.t);
+    const rim = [];
+    for (const point of points) {
+      // Одно и то же пересечение ребра приходит из двух соседних клеток.
+      if (rim.length && Math.abs(point.t - rim[rim.length - 1].t) < 1e-4) continue;
+      rim.push(point);
+    }
+    if (rim.length < 2) return null;
+
+    // Стенка чуть заходит за край поверхности, чтобы торец не оставлял щель.
+    const first = rim[0];
+    const last = rim[rim.length - 1];
+    const margin = 0.5;
+    rim.unshift({ x: first.x - dx * margin, z: first.z - dz * margin, value: first.value });
+    rim.push({ x: last.x + dx * margin, z: last.z + dz * margin, value: last.value });
+    return rim;
+  }
+
+  /** Меш стенки из готовых вершин; материал общий для всех перестроек. */
+  _addWallGeometry(positions, colors, indices) {
 
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
@@ -647,6 +848,7 @@ export class SurfaceView {
     const next = Boolean(enabled);
     if (next === this.fly) return;
     this.fly = next;
+    this._setMarkCursor(false);
     this.controls.enabled = !next;
 
     if (next) {
@@ -917,6 +1119,7 @@ export class SurfaceView {
   setAnnotations(list) {
     this.annotations = Array.isArray(list) ? list : [];
     this._rebuildAnnotations();
+    this._setMarkCursor(false);
   }
 
   _rebuildAnnotations() {
@@ -928,9 +1131,14 @@ export class SurfaceView {
     }
     if (!this.mesh || !this.annotations.length || !this.rows || !this.cols) return;
 
-    const halfW = ((this.cols - 1) * this.step) / 2;
-    const halfH = ((this.rows - 1) * this.step) / 2;
+    const planeScale = this.yScale;
+    const halfW = (((this.cols - 1) * this.step) / 2) * planeScale;
+    const halfH = (((this.rows - 1) * this.step) / 2) * planeScale;
     const scale = this.heightScale * this.zFactor;
+    // Точка компактная: на большом скане она не заслоняет рельеф, но попасть
+    // по ней мышью всё равно легко — зона выбора больше самого кружка.
+    const span = Math.max(halfW * 2, halfH * 2, 1e-6);
+    const markerSize = Math.max(span * 0.045, 0.35);
     this.annotations.forEach((mark, index) => {
       if (!Number.isFinite(mark.col) || !Number.isFinite(mark.row)) return;
       const col = Math.max(0, Math.min(this.cols - 1, mark.col));
@@ -944,25 +1152,71 @@ export class SurfaceView {
       const v10 = this.colorValues ? this.colorValues[r1 * this.cols + c0] : 0;
       const v11 = this.colorValues ? this.colorValues[r1 * this.cols + c1] : 0;
       const h = (v00 * (1 - fr) * (1 - fc) + v01 * (1 - fr) * fc + v10 * fr * (1 - fc) + v11 * fr * fc) || 0;
-      const x = col * this.step - halfW;
-      const z = row * this.step - halfH;
-      const y = (h - this.min) * scale + 2;
+      const x = col * this.step * planeScale - halfW;
+      const z = row * this.step * planeScale - halfH;
+      const y = (h - this.min) * scale + markerSize * 0.7;
+
+      // Область: прозрачная плоскость над тем же участком поверхности.
+      const areaWidth = Number(mark.width) || 0;
+      const areaHeight = Number(mark.height) || 0;
+      if (areaWidth > 0 && areaHeight > 0) {
+        const planeW = areaWidth * this.step * planeScale;
+        const planeH = areaHeight * this.step * planeScale;
+        const geometry = new THREE.PlaneGeometry(planeW, planeH);
+        const material = new THREE.MeshBasicMaterial({
+          color: 0xa9762f,
+          transparent: true,
+          opacity: 0.26,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          // Область не должна прятаться за рельефом: сверху она всегда видна.
+          depthTest: false,
+        });
+        const plane = new THREE.Mesh(geometry, material);
+        plane.rotation.x = -Math.PI / 2;
+        plane.position.set(x, y + markerSize * 0.25, z);
+        plane.renderOrder = 2;
+        plane.userData.annotation = mark;
+        this.annotationGroup.add(plane);
+
+        const edgeGeometry = new THREE.EdgesGeometry(geometry);
+        const edgeMaterial = new THREE.LineBasicMaterial({
+          color: 0xa9762f,
+          transparent: true,
+          opacity: 0.9,
+          depthTest: false,
+        });
+        const edges = new THREE.LineSegments(edgeGeometry, edgeMaterial);
+        edges.rotation.x = -Math.PI / 2;
+        edges.position.copy(plane.position);
+        edges.renderOrder = 3;
+        edges.userData.annotation = mark;
+        this.annotationGroup.add(edges);
+      }
 
       // Спрайт-маркер с номером.
       const canvas = document.createElement("canvas");
       canvas.width = 64; canvas.height = 64;
       const ctx = canvas.getContext("2d");
-      ctx.fillStyle = "rgba(169, 118, 47, 0.9)";
-      ctx.beginPath(); ctx.arc(32, 32, 26, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#0d1117";
-      ctx.font = "bold 26px sans-serif";
+      // Точка в стиле приложения: латунное кольцо, тёмный центр, номер моно.
+      ctx.beginPath(); ctx.arc(32, 32, 9, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(13, 17, 23, 0.82)";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#c08a3e";
+      ctx.stroke();
+      ctx.fillStyle = "#e8d5ae";
+      ctx.font = "600 11px ui-monospace, monospace";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(String(index + 1), 32, 34);
+      ctx.fillText(String(index + 1), 32, 32.5);
       const texture = new THREE.CanvasTexture(canvas);
       const material = new THREE.SpriteMaterial({ map: texture, depthTest: false });
       const sprite = new THREE.Sprite(material);
       sprite.position.set(x, y, z);
-      sprite.scale.set(6, 6, 1);
+      sprite.scale.set(markerSize, markerSize, 1);
+      sprite.userData.annotation = mark;
+      // Последним: значок виден и выбирается поверх полупрозрачной области.
+      sprite.renderOrder = 4;
       this.annotationGroup.add(sprite);
     });
   }

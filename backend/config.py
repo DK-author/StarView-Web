@@ -14,9 +14,11 @@ BACKEND_DIR = Path(__file__).resolve().parent
 # переопределить STARVIEW_DATA_DIR, чтобы примонтировать постоянный диск.
 DATA_DIR = Path(os.getenv("STARVIEW_DATA_DIR", str(ROOT_DIR / "data")))
 LIBRARY_DIR = DATA_DIR / "library"
+AVATAR_DIR = DATA_DIR / "avatars"
 DB_PATH = DATA_DIR / "starview.db"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
+AVATAR_DIR.mkdir(parents=True, exist_ok=True)
 
 # Версия показывается в интерфейсе и в отчёте: преподавателю важно знать,
 # что у всех студентов одинаковый алгоритм расчёта.

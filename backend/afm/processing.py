@@ -55,17 +55,6 @@ def median_filter(array: np.ndarray, size: int = 3) -> np.ndarray:
     return np.median(windows, axis=(2, 3)).astype(np.float32)
 
 
-def row_level(array: np.ndarray) -> np.ndarray:
-    """Выровнять строки: убрать постоянное смещение каждой строки.
-
-    Построчное сканирование даёт «продольные полосы» — ступеньки между
-    строками. Это ровно то, что убирает Line Correction в Gwyddion.
-    """
-    row_means = np.mean(array, axis=1, keepdims=True)
-    overall = float(np.mean(row_means))
-    return (array.astype(np.float64) - row_means + overall).astype(np.float32)
-
-
 def line_smooth(array: np.ndarray, passes: int = 1) -> np.ndarray:
     """Сгладить вдоль строк фильтром 1-2-1 (мягче медианы, без «пластилина»)."""
     result = array.astype(np.float32, copy=True)
@@ -152,8 +141,12 @@ def profile(
 ) -> dict:
     """Профиль вдоль линии A-B: расстояния в нм и высоты в единицах канала."""
     rows, cols = array.shape
-    col_a, row_a = float(a["col"]), float(a["row"])
-    col_b, row_b = float(b["col"]), float(b["row"])
+    # Координаты за пределами канала обрезаются: иначе точки на краю читались
+    # из последнего пикселя, а длина считалась до несуществующей координаты.
+    col_a = min(cols - 1.0, max(0.0, float(a["col"])))
+    row_a = min(rows - 1.0, max(0.0, float(a["row"])))
+    col_b = min(cols - 1.0, max(0.0, float(b["col"])))
+    row_b = min(rows - 1.0, max(0.0, float(b["row"])))
 
     length_px = math.hypot(col_b - col_a, row_b - row_a)
     count = int(samples or 0) or int(min(2048, max(64, round(length_px))))
@@ -187,8 +180,12 @@ def profile(
 def distance(array: np.ndarray, scale: float, a: dict, b: dict) -> dict:
     """Расстояние между двумя точками: по плоскости, разница высот и уклон."""
     rows, cols = array.shape
-    col_a, row_a = float(a["col"]), float(a["row"])
-    col_b, row_b = float(b["col"]), float(b["row"])
+    # Координаты за пределами канала обрезаются: иначе точки на краю читались
+    # из последнего пикселя, а длина считалась до несуществующей координаты.
+    col_a = min(cols - 1.0, max(0.0, float(a["col"])))
+    row_a = min(rows - 1.0, max(0.0, float(a["row"])))
+    col_b = min(cols - 1.0, max(0.0, float(b["col"])))
+    row_b = min(rows - 1.0, max(0.0, float(b["row"])))
 
     length_px = math.hypot(col_b - col_a, row_b - row_a)
     step = float(scale) if scale and np.isfinite(scale) and scale > 0 else 0.0

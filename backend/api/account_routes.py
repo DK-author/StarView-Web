@@ -2,23 +2,28 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import csv
 import io
+import re
 import shutil
 import uuid
+from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from backend.accounts import store as accounts
 from backend.accounts.store import AccountError
+from backend.afm.channels import channel_unit
 from backend.afm.reader import SpmError
 from backend.afm.service import channel_payload, document_thumb, open_document
 from backend.api.routes import store as documents
 from backend.api.schemas import UploadResponse
-from backend.config import LIBRARY_DIR, MAX_LIBRARY_BYTES
+from backend.config import AVATAR_DIR, LIBRARY_DIR, MAX_LIBRARY_BYTES
 
 router = APIRouter(prefix="/api", tags=["accounts"])
 
@@ -29,6 +34,7 @@ router = APIRouter(prefix="/api", tags=["accounts"])
 class RegisterIn(BaseModel):
     email: str = Field(min_length=3, max_length=160)
     name: str = Field(min_length=2, max_length=60)
+    surname: str = Field(default="", max_length=60)
     password: str = Field(min_length=6, max_length=200)
     role: Literal["student", "assistant", "teacher", "observer", "admin"] = "student"
 
@@ -41,6 +47,7 @@ class LoginIn(BaseModel):
 
 class ProfileIn(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=60)
+    surname: str | None = Field(default=None, max_length=60)
     role: Literal["student", "assistant", "teacher", "observer", "admin"] | None = None
     bio: str | None = Field(default=None, max_length=500)
     group_name: str | None = Field(default=None, max_length=80)
@@ -87,6 +94,8 @@ class ClassFileIn(BaseModel):
 
 class LibrarySaveIn(BaseModel):
     is_public: bool = False
+    # Путь папки внутри библиотеки: «Клетки/Серия 1». Пусто — корень.
+    folder: str = Field(default="", max_length=300)
 
 
 class PublicIn(BaseModel):
@@ -96,6 +105,9 @@ class PublicIn(BaseModel):
 class AnnotationIn(BaseModel):
     col: float = Field(ge=0)
     row: float = Field(ge=0)
+    # 0 — точечная пометка, иначе прямоугольная область с центром в col/row.
+    width: float = Field(default=0, ge=0)
+    height: float = Field(default=0, ge=0)
     title: str = Field(min_length=1, max_length=160)
     body: str = Field(default="", max_length=2000)
     channel: str = Field(default="", max_length=80)
@@ -208,7 +220,9 @@ def _fail(exc: Exception, status: int = 400) -> HTTPException:
 @router.post("/auth/register")
 def register(payload: RegisterIn, request: Request = None):
     try:
-        user = accounts.register(payload.email, payload.name, payload.password, payload.role)
+        user = accounts.register(
+            payload.email, payload.name, payload.password, payload.role, payload.surname
+        )
     except AccountError as exc:
         raise _fail(exc) from exc
     ua = request.headers.get("user-agent", "") if request else ""
@@ -345,10 +359,14 @@ def me(user: dict | None = Depends(current_user)):
 
 @router.patch("/auth/me")
 def patch_me(payload: ProfileIn, user: dict = Depends(require_user)):
+    # Себе роль администратора не выдать: роль меняет только администратор.
+    if payload.role == "admin" and not user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Роль администратора назначает только администратор")
     try:
         return accounts.update_profile(
             user["id"],
             name=payload.name,
+            surname=payload.surname,
             role=payload.role,
             bio=payload.bio,
             group_name=payload.group_name,
@@ -358,6 +376,86 @@ def patch_me(payload: ProfileIn, user: dict = Depends(require_user)):
         )
     except AccountError as exc:
         raise _fail(exc) from exc
+
+
+# -------------------------------- аватар --------------------------------
+
+# Аватар готовит браузер: он вырезает квадрат 256×256 и отдаёт JPEG data-URL.
+# Сервер только проверяет формат и размер, поэтому обходимся без Pillow.
+AVATAR_NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
+AVATAR_MAX_BYTES = 400 * 1024
+
+
+class AvatarIn(BaseModel):
+    image: str = Field(min_length=32, max_length=AVATAR_MAX_BYTES * 2)
+
+
+def _avatar_bytes(image: str) -> tuple[bytes, str]:
+    data = image.strip()
+    if data.startswith("data:"):
+        data = data.split(",", 1)[-1]
+    try:
+        raw = base64.b64decode(data, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="Не удалось прочитать изображение") from exc
+    if len(raw) > AVATAR_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="Файл больше 400 КБ")
+    if raw.startswith(b"\xff\xd8\xff"):
+        return raw, ".jpg"
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        return raw, ".png"
+    raise HTTPException(status_code=400, detail="Поддерживаются JPEG и PNG")
+
+
+def _avatar_file(name: str):
+    if not name or not AVATAR_NAME_RE.fullmatch(name):
+        return None
+    path = AVATAR_DIR / name
+    return path if path.is_file() else None
+
+
+@router.post("/account/avatar")
+def upload_avatar(payload: AvatarIn, user: dict = Depends(require_user)):
+    raw, ext = _avatar_bytes(payload.image)
+    previous = (user.get("avatar") or "").strip()
+    name = f"{int(user['id'])}-{uuid.uuid4().hex[:10]}{ext}"
+    AVATAR_DIR.mkdir(parents=True, exist_ok=True)
+    (AVATAR_DIR / name).write_bytes(raw)
+    try:
+        updated = accounts.update_profile(int(user["id"]), avatar=name)
+    except AccountError as exc:
+        (AVATAR_DIR / name).unlink(missing_ok=True)
+        raise _fail(exc) from exc
+    old = _avatar_file(previous)
+    if old is not None and previous != name:
+        try:
+            old.unlink(missing_ok=True)
+        except OSError:
+            pass
+    return updated
+
+
+@router.delete("/account/avatar")
+def remove_avatar(user: dict = Depends(require_user)):
+    previous = (user.get("avatar") or "").strip()
+    updated = accounts.update_profile(int(user["id"]), avatar="")
+    old = _avatar_file(previous)
+    if old is not None:
+        try:
+            old.unlink(missing_ok=True)
+        except OSError:
+            pass
+    return updated
+
+
+@router.get("/account/avatar/{filename}")
+def get_avatar(filename: str):
+    path = _avatar_file(filename)
+    if path is None:
+        raise HTTPException(status_code=404, detail="Аватар не найден")
+    media = "image/png" if path.suffix == ".png" else "image/jpeg"
+    # Имя файла уникально для каждой загрузки, поэтому кеш можно держать долго.
+    return FileResponse(path, media_type=media, headers={"Cache-Control": "public, max-age=2592000"})
 
 
 # -------------------------------- уведомления --------------------------------
@@ -569,6 +667,15 @@ def list_assignments(class_id: int, user: dict = Depends(require_user)):
         raise _fail(exc) from exc
 
 
+@router.get("/account/assignments")
+def my_assignments(user: dict = Depends(require_user)):
+    """Задания текущего пользователя — для кнопки «Задание» в шапке."""
+    try:
+        return {"tasks": accounts.my_assignments(user)}
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
 @router.post("/classes/{class_id}/assignments")
 def create_assignment(class_id: int, payload: AssignmentIn, user: dict = Depends(require_user)):
     try:
@@ -768,9 +875,11 @@ def save_session(
             cols=int(primary.array.shape[1]),
             channel=primary.name,
             channels=document.channel_names,
-            unit="",
+            unit=channel_unit(primary.name),
             scale=float(primary.scale or 0),
             thumb=thumb,
+            is_public=bool(payload.is_public) if payload else False,
+            folder=(payload.folder if payload else ""),
         )
     except Exception:
         destination.unlink(missing_ok=True)
@@ -847,6 +956,28 @@ def delete_library(library_id: int, user: dict = Depends(require_user)):
     return {"success": True}
 
 
+# -------------------------- папки библиотеки --------------------------
+
+
+@router.get("/folders")
+def list_folders(
+    scope: Literal["mine", "public"] = "mine",
+    user: dict = Depends(require_user),
+):
+    try:
+        return accounts.list_folders(user, scope)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.patch("/folders/{folder_id}")
+def patch_folder(folder_id: int, payload: PublicIn, user: dict = Depends(require_user)):
+    try:
+        return accounts.set_folder_public(folder_id, user, payload.is_public)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
 # -------------------------------- пометки --------------------------------
 
 
@@ -870,6 +1001,8 @@ def add_annotation(library_id: int, payload: AnnotationIn, user: dict = Depends(
             payload.body,
             payload.channel,
             payload.class_id,
+            payload.width,
+            payload.height,
         )
     except AccountError as exc:
         raise _fail(exc) from exc
@@ -879,30 +1012,19 @@ def add_annotation(library_id: int, payload: AnnotationIn, user: dict = Depends(
 def patch_annotation(annotation_id: int, payload: AnnotationIn, user: dict = Depends(require_user)):
     # обновление статуса/приоритета
     try:
-        with accounts.db() as connection:
-            row = connection.execute("SELECT * FROM annotations WHERE id = ?", (annotation_id,)).fetchone()
-            if row is None:
-                raise AccountError("Пометка не найдена")
-            fields = []
-            values = []
-            if payload.status is not None:
-                fields.append("status = ?")
-                values.append(payload.status)
-            if payload.priority is not None:
-                fields.append("priority = ?")
-                values.append(payload.priority)
-            if payload.title:
-                fields.append("title = ?")
-                values.append(payload.title[:160])
-            if payload.body is not None:
-                fields.append("body = ?")
-                values.append(payload.body[:2000])
-            if fields:
-                fields.append("updated_at = ?")
-                values.append(accounts._now())
-                values.append(annotation_id)
-                connection.execute(f"UPDATE annotations SET {', '.join(fields)} WHERE id = ?", values)
-        return {"success": True}
+        return accounts.update_annotation(
+            annotation_id,
+            user,
+            title=payload.title,
+            body=payload.body,
+            status=payload.status,
+            priority=payload.priority,
+            col=payload.col,
+            row=payload.row,
+            width=payload.width,
+            height=payload.height,
+            channel=payload.channel,
+        )
     except AccountError as exc:
         raise _fail(exc) from exc
 

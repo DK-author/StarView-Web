@@ -7,6 +7,8 @@
  * динамически: сначала пробуем текущий origin, при неудаче — локальный backend.
  */
 
+import { t } from "./i18n.js";
+
 const DEFAULT_BACKEND = "http://127.0.0.1:8000";
 const PROBE_TIMEOUT_MS = 2500;
 
@@ -59,6 +61,11 @@ export async function apiBase() {
       }
     }
     const sameOrigin = window.location.protocol.startsWith("http");
+    const isLocalOrigin =
+      location.hostname === "localhost" ||
+      location.hostname === "127.0.0.1" ||
+      location.hostname === "" ||
+      location.protocol === "file:";
     if (sameOrigin) {
       try {
         await probe("");
@@ -67,6 +74,12 @@ export async function apiBase() {
       } catch (err) {
         /* страница на другом порту (Live Server) — пробуем локальный backend */
       }
+    }
+    // На удалённом origin (production) localhost-бэкенд недоступен физически —
+    // не тратим 2.5 с на таймаут и не создаём ошибку сети в консоли посетителя.
+    if (!isLocalOrigin) {
+      resolvedBase = "";
+      return resolvedBase;
     }
     try {
       await probe(DEFAULT_BACKEND);
@@ -122,13 +135,11 @@ async function request(path, options = {}) {
   } catch (error) {
     if (error?.name === "AbortError") {
       throw new Error(
-        `Превышено время ожидания сервера (${base || location.origin}). ` +
-          `Проверьте адрес API в настройках или повторите попытку.`,
+        t("api.timeout", { origin: base || location.origin }),
       );
     }
     throw new Error(
-      `Не удалось связаться с сервером (${base || location.origin}). ` +
-        `Проверьте адрес API в настройках или запустите: python -m uvicorn backend.main:app --port 8000`,
+      t("api.connectionFailed", { origin: base || location.origin }),
     );
   } finally {
     clearTimeout(timeout);
@@ -137,7 +148,7 @@ async function request(path, options = {}) {
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = payload && payload.detail ? payload.detail : `HTTP ${response.status}`;
-    const err = new Error(typeof detail === "string" ? detail : "Ошибка сервера");
+    const err = new Error(typeof detail === "string" ? detail : t("api.serverError"));
     err.status = response.status;
     throw err;
   }
@@ -173,7 +184,7 @@ export async function requestRoughness(payload) {
   return postJson("/api/roughness", payload);
 }
 
-/** Фильтры канала: plane | median | rowlevel | smooth | reset. */
+/** Фильтры канала: plane | median | smooth | reset | undo. */
 export async function requestProcessing(payload) {
   return postJson("/api/processing", payload);
 }
@@ -195,18 +206,18 @@ export async function deleteDocument(sessionId) {
 /** Base64 (float32, C-order) → Float32Array с проверкой размера. */
 export function decodeFloat32(base64, rows, cols) {
   if (typeof base64 !== "string" || !base64) {
-    throw new Error("Сервер вернул пустые данные высот");
+    throw new Error(t("api.emptyHeights"));
   }
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
 
   if (bytes.byteLength % 4 !== 0) {
-    throw new Error(`Некорректная длина данных: ${bytes.byteLength} байт`);
+    throw new Error(t("api.badLength", { bytes: bytes.byteLength }));
   }
   const expected = rows * cols * 4;
   if (bytes.byteLength !== expected) {
-    throw new Error(`Размер данных ${bytes.byteLength} байт ≠ ${rows}×${cols} float32 (${expected} байт)`);
+    throw new Error(t("api.sizeMismatch", { bytes: bytes.byteLength, rows, cols, expected }));
   }
   return new Float32Array(bytes.buffer, bytes.byteOffset, rows * cols);
 }

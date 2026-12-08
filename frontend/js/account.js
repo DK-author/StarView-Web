@@ -9,6 +9,8 @@ import { apiBase, decodeFloat32 } from "./api.js";
 import { palette, sampleColor } from "./palette.js";
 import { t } from "./i18n.js";
 import { formatValue } from "./profile.js";
+import { icon } from "./icons.js";
+import { folderGlyph } from "./library.js";
 
 const TOKEN_KEY = "starview-token";
 const ACTIONS = ["Open", "Favorite", "Delete", "Share"];
@@ -20,11 +22,23 @@ function node(tag, className, text) {
   return element;
 }
 
+// Кнопка-иконка: значок рисуется SVG в стиле рейла, подпись остаётся в title.
+function iconButton(className, name) {
+  const button = node("button", className);
+  button.innerHTML = icon(name);
+  return button;
+}
+
 function sizeText(bytes) {
   if (!Number.isFinite(bytes) || bytes <= 0) return "—";
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} КБ`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} МБ`;
+  if (bytes < 1024) return `${bytes} ${t("unit.bytes")}`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} ${t("unit.kb")}`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} ${t("unit.mb")}`;
 }
+
+// Аватар без входа: монолинейный силуэт вместо знака вопроса.
+const AVATAR_PERSON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8.4" r="3.5"></circle><path d="M4.8 19.6a7.2 7.2 0 0 1 14.4 0"></path></svg>';
 
 function initials(name) {
   return (name || "?")
@@ -35,6 +49,37 @@ function initials(name) {
     .join("");
 }
 
+function fullName(user) {
+  return [user?.name, user?.surname].filter(Boolean).join(" ").trim() || user?.name || "";
+}
+
+// Управление классом: владелец или приглашённый преподаватель/ассистент.
+function canManageClass(cls) {
+  return Boolean(cls && (cls.is_owner || ["owner", "co_teacher", "assistant"].includes(cls.my_staff_role)));
+}
+
+const STATUS_KEYS = {
+  draft: "assignment.draft",
+  published: "assignment.published",
+  closed: "assignment.closed",
+  submitted: "assignment.submitted",
+  graded: "assignment.graded",
+  returned: "assignment.returned",
+  not_started: "assignment.notStarted",
+  needs_revision: "assignment.needsRevision",
+};
+
+function statusText(status) {
+  return t(STATUS_KEYS[status] || status);
+}
+
+// Действия журнала приходят кодами вида class.join — показываем понятный текст.
+function auditText(action) {
+  const key = `audit.${action}`;
+  const label = t(key);
+  return label === key ? action : label;
+}
+
 export class Account {
   constructor({ elements, callbacks }) {
     this.el = elements;
@@ -42,8 +87,11 @@ export class Account {
     this.token = null;
     this.user = null;
     this.classes = [];
+    this.myTasks = [];
     this.counts = { library: 0, favorites: 0, classes: 0 };
     this.library = [];
+    // Сохранённые папки: в кабинете их можно публиковать и снимать с публикации.
+    this.folders = [];
     this.scope = "mine";
     this.classId = null;
     this.classDetail = null;
@@ -51,12 +99,14 @@ export class Account {
     this.tab = "profile";
     this.currentFile = null;
     this.pendingPoint = null;
+    this.editingId = null;
     this._ownedLibrary = [];
     this._libraryLoaded = false;
     this._ownedLoaded = false;
     this._progressClassId = null;
     this._assignClassId = null;
     this._annClassId = null;
+    this._recoveryCodes = [];
     this.busy = false;
 
     try {
@@ -72,6 +122,7 @@ export class Account {
 
   async api(path, { method = "GET", body } = {}) {
     const base = await apiBase();
+    this._apiBase = base;
     const headers = { Accept: "application/json" };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (this.token) headers.Authorization = `Bearer ${this.token}`;
@@ -90,9 +141,9 @@ export class Account {
     } catch (error) {
       clearTimeout(timeout);
       if (error?.name === "AbortError") {
-        throw new Error("Превышено время ожидания сервера. Проверьте адрес API в настройках.");
+        throw new Error(t("account.timeout"));
       }
-      throw new Error(`Не удалось связаться с сервером (${base || location.origin}). Проверьте адрес API в настройках.`);
+      throw new Error(t("account.connectionFailed", { origin: base || location.origin }));
     }
     clearTimeout(timeout);
 
@@ -113,6 +164,12 @@ export class Account {
     return payload;
   }
 
+  /** Адрес аватара с учётом выбранного backend (Live Server, внешний API). */
+  _avatarSrc() {
+    if (!this.user?.avatar) return "";
+    return `${this._apiBase || ""}/api/account/avatar/${encodeURIComponent(this.user.avatar)}`;
+  }
+
   get isAuthed() {
     return Boolean(this.user);
   }
@@ -120,6 +177,8 @@ export class Account {
   _clearToken() {
     this.token = null;
     this.user = null;
+    // После выхода показываем вход, а не форму регистрации.
+    this.authMode = "login";
     try {
       localStorage.removeItem(TOKEN_KEY);
     } catch (err) {
@@ -148,7 +207,24 @@ export class Account {
     this.classes = data.classes || [];
     this.counts = data.counts || this.counts;
     this.updateHeader();
+    await this._loadTasks();
     return data;
+  }
+
+  /* Задания, адресованные пользователю: шапка показывает кнопку только при них. */
+  async _loadTasks() {
+    if (!this.user) {
+      this.myTasks = [];
+      this.callbacks.onTasks?.([]);
+      return;
+    }
+    try {
+      const data = await this.api("/api/account/assignments");
+      this.myTasks = data?.tasks || [];
+    } catch (error) {
+      this.myTasks = [];
+    }
+    this.callbacks.onTasks?.(this.myTasks);
   }
 
   updateHeader() {
@@ -158,19 +234,68 @@ export class Account {
     const avatar = this.el.avatar;
     if (this.user) {
       button.classList.add("signed-in");
-      name.textContent = this.user.name;
-      avatar.textContent = initials(this.user.name);
+      name.textContent = fullName(this.user);
+      if (this.user.avatar) {
+        avatar.textContent = "";
+        const img = document.createElement("img");
+        img.alt = fullName(this.user);
+        img.src = this._avatarSrc();
+        avatar.append(img);
+      } else {
+        avatar.textContent = initials(this.user.name);
+      }
       avatar.dataset.role = this.user.role;
       button.title = `${this.user.name} · ${t(`account.role.${this.user.role}`)}`;
     } else {
       button.classList.remove("signed-in");
       name.textContent = t("account.signin");
-      avatar.textContent = "?";
+      avatar.innerHTML = AVATAR_PERSON;
       delete avatar.dataset.role;
       button.title = t("account.title");
     }
     if (this.el.saveLibrary) {
       this.el.saveLibrary.hidden = !this.user || !this.callbacks.getFile?.()?.sessionId;
+    }
+    if (!this.user) {
+      this.myTasks = [];
+      this.callbacks.onTasks?.([]);
+    }
+  }
+
+  /* ------------------------------ аватар ------------------------------ */
+
+  async _avatarDataUrl(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error(t("account.avatar.bad")));
+        image.src = url;
+      });
+      const size = 256;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      const scale = Math.max(size / img.width, size / img.height);
+      const w = img.width * scale;
+      const h = img.height * scale;
+      const x = (size - w) / 2;
+      const y = (size - h) / 2;
+      ctx.drawImage(img, x, y, w, h);
+      let quality = 0.86;
+      let dataUrl = canvas.toDataURL("image/jpeg", quality);
+      while (dataUrl.length * 0.75 > 400 * 1024 && quality > 0.45) {
+        quality -= 0.08;
+        dataUrl = canvas.toDataURL("image/jpeg", quality);
+      }
+      if (dataUrl.length * 0.75 > 400 * 1024) {
+        throw new Error(t("account.avatar.tooBig") || "Файл больше 400 КБ");
+      }
+      return dataUrl;
+    } finally {
+      URL.revokeObjectURL(url);
     }
   }
 
@@ -223,6 +348,15 @@ export class Account {
       this.el.tabs.querySelectorAll("button[data-tab]").forEach((button) => {
         button.classList.toggle("active", authed && button.dataset.tab === this.tab);
       });
+      // «Задания» нужны студенту с заданием и преподавателю со своими классами.
+      const assigns = this.el.tabs.querySelector('button[data-tab="assignments"]');
+      if (assigns) {
+        const manages = this.classes.some((c) => c.is_owner || c.my_staff_role);
+        assigns.hidden = !authed || !(this.myTasks.length || manages);
+      }
+      // «Логи аккаунтов» — только для администратора сайта.
+      const auditTab = this.el.tabs.querySelector('button[data-tab="audit"]');
+      if (auditTab) auditTab.hidden = !authed || !this.user?.is_admin;
     }
     this.el.body.replaceChildren();
 
@@ -232,12 +366,13 @@ export class Account {
     }
 
     if (this.tab === "profile") this._renderProfile();
-    else if (this.tab === "library") this._renderLibrary();
+    else if (this.tab === "published") this._renderLibrary();
     else if (this.tab === "classes") this._renderClasses();
     else if (this.tab === "notifications") this._renderNotifications();
     else if (this.tab === "assignments") this._renderAssignments();
     else if (this.tab === "announcements") this._renderAnnouncements();
     else if (this.tab === "progress") this._renderProgress();
+    else if (this.tab === "audit") this._renderAudit();
     else this._renderMarks();
   }
 
@@ -264,10 +399,14 @@ export class Account {
 
     if (this.authMode === "register") {
       this.authName = node("input", null);
-      this.authName.autocomplete = "name";
+      this.authName.autocomplete = "given-name";
       this.authName.required = true;
       this.authName.minLength = 2;
       form.append(field(t("account.name"), this.authName));
+
+      this.authSurname = node("input", null);
+      this.authSurname.autocomplete = "family-name";
+      form.append(field(t("account.surname"), this.authSurname));
     }
 
     this.authEmail = node("input", null);
@@ -329,6 +468,7 @@ export class Account {
             email,
             password,
             name: (this.authName?.value || "").trim(),
+            surname: (this.authSurname?.value || "").trim(),
           },
         });
       } else {
@@ -344,6 +484,7 @@ export class Account {
         /* токен проживёт до перезагрузки */
       }
       this.user = data.user;
+      this.authMode = "login";
       await this.refresh();
       this.tab = "profile";
       this.callbacks.onAuthChange?.(this.user);
@@ -360,15 +501,71 @@ export class Account {
     const wrap = node("div", "profile-pane");
 
     const user = node("div", "profile-user");
-    const avatar = node("span", "avatar large", initials(this.user.name));
+    const avatar = node("span", "avatar large");
     avatar.dataset.role = this.user.role;
+    if (this.user.avatar) {
+      const img = document.createElement("img");
+      img.alt = fullName(this.user);
+      img.src = this._avatarSrc();
+      avatar.append(img);
+    } else {
+      avatar.textContent = initials(this.user.name);
+    }
     const info = node("div", "profile-info");
     info.append(
-      node("strong", null, this.user.name),
+      node("strong", null, fullName(this.user)),
       node("span", "muted", this.user.email),
       node("span", "badge", t(`account.role.${this.user.role}`)),
     );
     user.append(avatar, info);
+
+    const avatarActions = node("div", "avatar-actions");
+    const uploadBtn = node("button", "btn small", t("account.avatar.upload"));
+    uploadBtn.type = "button";
+    const fileInput = node("input", null);
+    fileInput.type = "file";
+    // Принимаем любой формат, который умеет декодировать браузер: на сервер всё
+    // равно уходит квадратный JPEG после обрезки на canvas.
+    fileInput.accept = "image/*";
+    fileInput.hidden = true;
+    uploadBtn.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      uploadBtn.disabled = true;
+      try {
+        const dataUrl = await this._avatarDataUrl(file);
+        const updated = await this.api("/api/account/avatar", { method: "POST", body: { image: dataUrl } });
+        this.user = updated;
+        this.updateHeader();
+        this.callbacks.onAuthChange?.(this.user);
+        this.callbacks.toast?.(t("account.profileSaved"), "success");
+        this.render();
+      } catch (error) {
+        this.callbacks.toast?.(error.message, "error");
+      } finally {
+        uploadBtn.disabled = false;
+        fileInput.value = "";
+      }
+    });
+    avatarActions.append(uploadBtn, fileInput);
+    if (this.user.avatar) {
+      const removeBtn = node("button", "btn small ghost", t("account.avatar.remove"));
+      removeBtn.type = "button";
+      removeBtn.addEventListener("click", async () => {
+        try {
+          const updated = await this.api("/api/account/avatar", { method: "DELETE" });
+          this.user = updated;
+          this.updateHeader();
+          this.callbacks.onAuthChange?.(this.user);
+          this.callbacks.toast?.(t("account.profileSaved"), "success");
+          this.render();
+        } catch (error) {
+          this.callbacks.toast?.(error.message, "error");
+        }
+      });
+      avatarActions.append(removeBtn);
+    }
 
     const stats = node("div", "stat-grid");
     for (const [label, value] of [
@@ -388,8 +585,17 @@ export class Account {
     const nameField = node("label", "field");
     nameField.append(node("span", null, t("account.name")), nameInput);
 
+    const surnameInput = node("input", null);
+    surnameInput.value = this.user.surname || "";
+    surnameInput.maxLength = 60;
+    const surnameField = node("label", "field");
+    surnameField.append(node("span", null, t("account.surname")), surnameInput);
+
     const roleSelect = node("select", null);
-    for (const r of ["student", "assistant", "teacher", "observer", "admin"]) {
+    // Администратора не предлагаем: эту роль выдаёт только администратор.
+    const roles = ["student", "assistant", "teacher", "observer"];
+    if (this.user.is_admin) roles.push("admin");
+    for (const r of roles) {
       roleSelect.append(new Option(t(`account.role.${r}`), r));
     }
     roleSelect.value = this.user.role;
@@ -426,7 +632,7 @@ export class Account {
 
     const save = node("button", "btn primary", t("action.save"));
     save.type = "submit";
-    form.append(nameField, roleField, bioField, groupField, colorField, localeField, save);
+    form.append(nameField, surnameField, roleField, bioField, groupField, colorField, localeField, save);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       try {
@@ -434,6 +640,7 @@ export class Account {
           method: "PATCH",
           body: {
             name: nameInput.value.trim(),
+            surname: surnameInput.value.trim(),
             role: roleSelect.value,
             bio: bioInput.value.trim(),
             group_name: groupInput.value.trim(),
@@ -480,6 +687,11 @@ export class Account {
           const qr = node("img");
           qr.src = "https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=" + encodeURIComponent(res.otpauth);
           qr.alt = "QR";
+          // Без интернета внешний генератор QR недоступен — показываем подсказку.
+          qr.addEventListener("error", () => {
+            qr.remove();
+            box.append(node("p", "muted", t("account.2fa.qrHint")));
+          });
           const secret = node("code", null, res.secret);
           const codeInput = node("input", null);
           codeInput.placeholder = "123456";
@@ -492,14 +704,8 @@ export class Account {
               this.updateHeader();
               this.callbacks.onAuthChange?.(this.user);
               this.callbacks.toast?.(t("account.2fa.verified"), "success");
-              if (Array.isArray(updated.recovery_codes)) {
-                const rc = node("div", "profile-form");
-                rc.append(node("h4", null, t("account.2fa.recovery")));
-                const list = node("ul", "member-list");
-                for (const c of updated.recovery_codes) list.append(node("li", null, c));
-                rc.append(list, node("p", "muted", t("account.2fa.recoveryHint")));
-                box.append(rc);
-              }
+              // Коды переживают перерисовку: показываем их в блоке 2FA.
+              this._recoveryCodes = Array.isArray(updated.recovery_codes) ? updated.recovery_codes : [];
               this.render();
             } catch (e) { this.callbacks.toast?.(e.message, "error"); }
           });
@@ -530,16 +736,27 @@ export class Account {
         const pwd = window.prompt(t("account.password")) || "";
         try {
           const res = await this.api("/api/auth/2fa/recovery/regenerate", { method: "POST", body: { password: pwd } });
-          const rc = node("div", "profile-form");
-          rc.append(node("h4", null, t("account.2fa.recovery")));
-          const list = node("ul", "member-list");
-          for (const c of (res.recovery_codes || [])) list.append(node("li", null, c));
-          rc.append(list);
-          tfa.append(rc);
+          this._recoveryCodes = res.recovery_codes || [];
+          this.render();
           this.callbacks.toast?.(t("account.2fa.regenOk"), "success");
         } catch (e) { this.callbacks.toast?.(e.message, "error"); }
       });
       tfa.append(passInput, disableBtn, regenBtn);
+    }
+    // Свежие резервные коды остаются на экране, пока их не скроют.
+    if (this._recoveryCodes.length) {
+      const rc = node("div", "profile-form");
+      rc.append(node("h4", null, t("account.2fa.recovery")));
+      const list = node("ul", "member-list");
+      for (const c of this._recoveryCodes) list.append(node("li", null, c));
+      const hide = node("button", "btn ghost small", t("account.2fa.hideCodes"));
+      hide.type = "button";
+      hide.addEventListener("click", () => {
+        this._recoveryCodes = [];
+        this.render();
+      });
+      rc.append(list, node("p", "muted", t("account.2fa.recoveryHint")), hide);
+      tfa.append(rc);
     }
     // Сессии
     const sess = node("div", "profile-form");
@@ -566,10 +783,11 @@ export class Account {
           const who = node("span", "member-name", ua || t("account.sessions.unknown"));
           const ip = s.ip ? ` · ${s.ip}` : "";
           const seen = s.last_seen_at ? ` · ${t("account.sessions.seen")}: ${s.last_seen_at}` : "";
-          const when = node("span", "muted small", ` · ${s.created_at}${s.is_current ? " (current)" : ""}${ip}${seen}`);
+          const current = s.is_current ? ` · ${t("account.sessions.current")}` : "";
+          const when = node("span", "muted small", ` · ${s.created_at}${current}${ip}${seen}`);
           item.append(who, when);
           if (!s.is_current) {
-            const rev = node("button", "btn small icon danger", "✕");
+            const rev = iconButton("btn small icon danger", "close");
             rev.type = "button";
             rev.addEventListener("click", async () => {
               try {
@@ -618,46 +836,31 @@ export class Account {
       } catch (e) { this.callbacks.toast?.(e.message, "error"); }
     });
     danger.append(deleteBtn, node("p", "muted small", t("account.delete.hint")));
-    wrap.append(user, stats, form, tfa, sess, pw, logout, danger);
+    wrap.append(user, avatarActions, stats, form, tfa, sess, pw, logout, danger);
     this.el.body.append(wrap);
   }
 
-  _scopeButtons() {
-    const row = node("div", "segmented small");
-    for (const scope of ["mine", "favorites", "public"]) {
-      const button = node("button", null, t(`account.scope.${scope}`));
-      button.type = "button";
-      button.classList.toggle("active", this.scope === scope);
-      button.addEventListener("click", () => {
-        this.scope = scope;
-        this._libraryLoaded = false;
-        this._loadLibrary();
-      });
-      row.append(button);
-    }
-    return row;
-  }
-
+  /** В кабинете — только то, что пользователь опубликовал сам. */
   _renderLibrary() {
     if (!this._libraryLoaded) {
       this._loadLibrary();
       return;
     }
     const wrap = node("div", "library-pane");
-    const tool = node("div", "pane-toolbar");
-    const current = this.callbacks.getFile?.();
-    if (current?.sessionId) {
-      const save = node("button", "btn primary", t("account.saveCurrent"));
-      save.type = "button";
-      save.addEventListener("click", () => this.saveCurrent());
-      tool.append(save);
+    wrap.append(node("p", "hint", t("account.publishedHint")));
+
+    if (this.folders.length) {
+      const block = node("section", "cabinet-folders-block");
+      block.append(node("h4", null, `${t("library.foldersMenu")} · ${this.folders.length}`));
+      const list = node("div", "cabinet-folders");
+      for (const folder of this.folders) list.append(this._folderCard(folder));
+      block.append(list);
+      wrap.append(block);
     }
-    tool.append(this._scopeButtons());
-    wrap.append(tool);
 
     const grid = node("div", "library-grid");
     if (!this.library.length) {
-      grid.append(node("p", "empty-note", t("account.empty.library")));
+      grid.append(node("p", "empty-note", t("account.empty.published")));
     }
     for (const item of this.library) grid.append(this._libraryCard(item));
     wrap.append(grid);
@@ -694,22 +897,8 @@ export class Account {
     open.addEventListener("click", () => this.callbacks.onOpenLibrary?.(item));
     actions.append(open);
 
-    const fav = node("button", `btn small icon${item.favorite ? " active" : ""}`, item.favorite ? "★" : "☆");
-    fav.type = "button";
-    fav.title = t(item.favorite ? "account.unfavorite" : "account.favorite");
-    fav.addEventListener("click", async () => {
-      try {
-        const result = await this.api(`/api/library/${item.id}/favorite`, { method: "POST" });
-        item.favorite = result.favorite;
-        this._loadLibrary();
-      } catch (error) {
-        this.callbacks.toast?.(error.message, "error");
-      }
-    });
-    actions.append(fav);
-
     if (item.owner_id === this.user?.id) {
-      const pub = node("button", "btn small icon", item.is_public ? "◎" : "◌");
+      const pub = iconButton("btn small icon", item.is_public ? "eye" : "eyeOff");
       pub.type = "button";
       pub.title = t(item.is_public ? "account.makePrivate" : "account.makePublic");
       pub.addEventListener("click", async () => {
@@ -725,7 +914,7 @@ export class Account {
       });
       actions.append(pub);
 
-      const remove = node("button", "btn small icon danger", "✕");
+      const remove = iconButton("btn small icon danger", "trash");
       remove.type = "button";
       remove.title = t("account.delete");
       remove.addEventListener("click", async () => {
@@ -743,6 +932,48 @@ export class Account {
     body.append(actions);
     card.append(thumb, body);
     return card;
+  }
+
+  /** Карточка папки для кабинета: иконка, счётчик и публикация. */
+  _folderCard(folder) {
+    const card = node("article", "library-card folder-card static");
+    const thumb = node("div", "library-thumb folder-thumb");
+    thumb.innerHTML = folderGlyph();
+
+    const body = node("div", "library-card-body");
+    const title = node("strong", "library-title", folder.path);
+    title.title = folder.path;
+
+    const meta = node("div", "library-meta");
+    meta.append(node("span", null, t("library.folderFiles", { n: folder.files || 0 })));
+    meta.append(
+      folder.is_public
+        ? node("span", "badge", t("account.public"))
+        : node("span", "muted", t("account.folderPrivate")),
+    );
+
+    const actions = node("div", "card-actions");
+    const pub = iconButton("btn small icon", folder.is_public ? "eye" : "eyeOff");
+    pub.type = "button";
+    pub.title = t(folder.is_public ? "account.makePrivate" : "account.makePublic");
+    pub.addEventListener("click", () => this.toggleFolder(folder));
+    actions.append(pub);
+
+    body.append(title, meta, actions);
+    card.append(thumb, body);
+    return card;
+  }
+
+  async toggleFolder(folder) {
+    try {
+      await this.api(`/api/folders/${folder.id}`, {
+        method: "PATCH",
+        body: { is_public: !folder.is_public },
+      });
+      this._loadLibrary();
+    } catch (error) {
+      this.callbacks.toast?.(error.message, "error");
+    }
   }
 
   _paintThumb(canvas, thumb) {
@@ -785,7 +1016,12 @@ export class Account {
 
   async _loadLibrary() {
     try {
-      this.library = await this.api(`/api/library?scope=${this.scope}`);
+      const [items, folders] = await Promise.all([
+        this.api("/api/library?scope=public"),
+        this.api("/api/folders?scope=mine"),
+      ]);
+      this.library = (items || []).filter((item) => item.owner_id === this.user?.id);
+      this.folders = folders || [];
       this._libraryLoaded = true;
       this.render();
     } catch (error) {
@@ -825,7 +1061,7 @@ export class Account {
     }
     const wrap = node("div", "classes-pane");
 
-    if (this.user.role === "teacher") {
+    if (["teacher", "assistant", "admin"].includes(this.user.role)) {
       const form = node("form", "class-form");
       const name = node("input", null);
       name.placeholder = t("class.name");
@@ -1009,7 +1245,7 @@ export class Account {
       const role = node("span", "badge", t(`account.role.${member.role}`));
       row.append(avatar, who, role);
       if (detail.is_owner && member.id !== this.user.id) {
-        const remove = node("button", "btn small icon danger", "✕");
+        const remove = iconButton("btn small icon danger", "trash");
         remove.type = "button";
         remove.title = t("class.removeMember");
         remove.addEventListener("click", async () => {
@@ -1047,7 +1283,7 @@ export class Account {
           for (const e of entries) {
             const item = node("li", "member");
             const who = node("span", "member-name", e.actor_name || "");
-            const action = node("span", "muted", ` ${e.action}`);
+            const action = node("span", "muted", ` ${auditText(e.action)}`);
             const when = node("span", "muted small", ` · ${e.created_at}`);
             item.append(who, action, when);
             logList.append(item);
@@ -1097,7 +1333,7 @@ export class Account {
       for (const s of detail.staff || []) {
         const row = node("li", "member");
         row.append(node("span", "member-name", s.name), node("span", "badge", s.role));
-        const remove = node("button", "btn small icon danger", "✕");
+        const remove = iconButton("btn small icon danger", "trash");
         remove.type = "button";
         remove.addEventListener("click", async () => {
           try {
@@ -1150,7 +1386,7 @@ export class Account {
       for (const g of detail.groups || []) {
         const row = node("li", "member");
         row.append(node("span", "member-name", g.name), node("span", "muted", `${g.members}`));
-        const del = node("button", "btn small icon danger", "✕");
+        const del = iconButton("btn small icon danger", "trash");
         del.type = "button";
         del.addEventListener("click", async () => {
           try {
@@ -1273,18 +1509,26 @@ export class Account {
       const card = node("article", "mark");
       const indexBadge = node("span", "mark-index", String(index + 1));
       const body = node("div", "mark-body");
+      const area = Number(mark.width) > 0 && Number(mark.height) > 0;
       body.append(
         node("strong", null, mark.title),
-        node("span", "mark-coord", t("marks.point", {
-          col: formatValue(mark.col),
-          row: formatValue(mark.row),
-        })),
-        mark.body ? node("p", null, mark.body) : null,
+        node("span", "mark-coord", area
+          ? t("marks.area", {
+            w: formatValue(mark.width),
+            h: formatValue(mark.height),
+            col: formatValue(mark.col),
+            row: formatValue(mark.row),
+          })
+          : t("marks.point", {
+            col: formatValue(mark.col),
+            row: formatValue(mark.row),
+          })),
+        ...(mark.body ? [node("p", null, mark.body)] : []),
         node("span", "muted", t("marks.by", { name: mark.author_name })),
       );
       card.append(indexBadge, body);
       if (mark.author_id === this.user.id || file.ownerId === this.user.id) {
-        const remove = node("button", "btn small icon danger", "✕");
+        const remove = iconButton("btn small icon danger", "trash");
         remove.type = "button";
         remove.title = t("marks.delete");
         remove.addEventListener("click", async () => {
@@ -1339,12 +1583,12 @@ export class Account {
       const body = node("div", "mark-body");
       body.append(
         node("strong", null, n.title),
-        n.body ? node("p", null, n.body) : null,
+        ...(n.body ? [node("p", null, n.body)] : []),
         node("span", "muted", n.created_at),
       );
       card.append(body);
       if (!n.read) {
-        const btn = node("button", "btn small icon", "✓");
+        const btn = iconButton("btn small icon", "check");
         btn.type = "button";
         btn.title = t("notification.readAll");
         btn.addEventListener("click", async () => {
@@ -1385,16 +1629,22 @@ export class Account {
     });
     const toolbar = node("div", "pane-toolbar");
     toolbar.append(select);
+    const scenario = node("button", "btn small", t("task.load"));
+    scenario.type = "button";
+    scenario.title = t("task.intro");
+    scenario.addEventListener("click", () => this.callbacks.onTaskScenario?.());
+    toolbar.append(scenario);
     const cls = this.classes.find((c) => c.id === this._progressClassId);
-    if (cls?.is_owner) {
+    if (canManageClass(cls)) {
       const exportBtn = node("button", "btn small", t("class.exportCsv"));
       exportBtn.type = "button";
       exportBtn.addEventListener("click", async () => {
         try {
-          const base = await (await fetch("/api/health")).json().then(() => "");
-          const res = await fetch(`/api/classes/${this._progressClassId}/export.csv`, {
+          const base = await apiBase();
+          const res = await fetch(`${base}/api/classes/${this._progressClassId}/export.csv`, {
             headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
           });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const text = await res.text();
           const blob = new Blob([text], { type: "text/csv" });
           const url = URL.createObjectURL(blob);
@@ -1412,7 +1662,7 @@ export class Account {
     wrap.append(toolbar);
 
     const classId = this._progressClassId;
-    if (cls?.is_owner) {
+    if (canManageClass(cls)) {
       let data = null;
       try {
         data = await this.api(`/api/classes/${classId}/progress`);
@@ -1435,7 +1685,7 @@ export class Account {
           row.append(node("td", null, s.student_name));
           for (const a of data.assignments) {
             const task = s.tasks[a.id] || {};
-            const cell = node("td", null, task.status || "not_started");
+            const cell = node("td", null, statusText(task.status || "not_started"));
             if (task.grade != null) cell.textContent += ` (${task.grade})`;
             row.append(cell);
           }
@@ -1458,15 +1708,60 @@ export class Account {
         const body = node("div", "mark-body");
         body.append(
           node("strong", null, item.title),
-          node("span", null, `${t("progress.status")}: ${item.status}${item.overdue ? " (" + t("assignment.overdue") + ")" : ""}`),
-          item.grade != null ? node("span", null, `${t("progress.grade")}: ${item.grade}`) : null,
-          item.deadline ? node("span", "muted", item.deadline) : null,
+          node("span", null, `${t("progress.status")}: ${statusText(item.status)}${item.overdue ? " (" + t("assignment.overdue") + ")" : ""}`),
+          ...(item.grade != null ? [node("span", null, `${t("progress.grade")}: ${item.grade}`)] : []),
+          ...(item.deadline ? [node("span", "muted", item.deadline)] : []),
         );
         card.append(body);
         list.append(card);
       }
       wrap.append(list);
     }
+    this.el.body.append(wrap);
+  }
+
+  /* ----------------------------- логи аккаунтов (админ) ----------------------------- */
+
+  async _renderAudit() {
+    const wrap = node("div", "audit-pane");
+    wrap.append(node("h3", null, t("account.tab.audit")));
+    let entries = [];
+    try {
+      entries = await this.api("/api/audit?limit=200");
+    } catch (err) {
+      wrap.append(node("p", "empty-note", err?.message || "error"));
+      this.el.body.append(wrap);
+      return;
+    }
+    if (!Array.isArray(entries) || !entries.length) {
+      wrap.append(node("p", "empty-note", t("account.empty.audit") || "Логов пока нет"));
+      this.el.body.append(wrap);
+      return;
+    }
+    const list = node("div", "audit-list");
+    entries.forEach((e) => {
+      const card = node("article", "audit-entry");
+      const head = node("div", "audit-head");
+      head.append(
+        node("strong", null, e.actor_name || (e.actor_id != null ? `#${e.actor_id}` : "—")),
+        node("span", "muted", ` ${auditText(e.action)}`),
+      );
+      const meta = node("div", "audit-meta muted");
+      meta.append(
+        node("span", null, `${e.target_type || ""}${e.target_id != null ? " #" + e.target_id : ""}`),
+        node("span", null, ` · ${e.created_at || ""}`),
+      );
+      card.append(head, meta);
+      if (e.details && e.details !== "{}") {
+        try {
+          const d = JSON.parse(e.details);
+          const pre = node("pre", "audit-details", JSON.stringify(d, null, 2));
+          card.append(pre);
+        } catch (err) {}
+      }
+      list.append(card);
+    });
+    wrap.append(list);
     this.el.body.append(wrap);
   }
 
@@ -1490,7 +1785,8 @@ export class Account {
     const toolbar = node("div", "pane-toolbar");
     toolbar.append(select);
     const cls = this.classes.find((c) => c.id === this._assignClassId);
-    if (cls?.is_owner) {
+    const manager = canManageClass(cls);
+    if (manager) {
       const createBtn = node("button", "btn primary small", t("assignment.create"));
       createBtn.type = "button";
       createBtn.addEventListener("click", () => this._createAssignmentDialog());
@@ -1511,15 +1807,15 @@ export class Account {
       const body = node("div", "mark-body");
       body.append(
         node("strong", null, a.title),
-        a.description ? node("p", null, a.description) : null,
-        node("span", "muted", `${a.status}${a.deadline ? " · " + a.deadline : ""}`),
+        ...(a.description ? [node("p", null, a.description)] : []),
+        node("span", "muted", `${statusText(a.status)}${a.deadline ? " · " + a.deadline : ""}`),
       );
       card.append(body);
       const open = node("button", "btn small", t("account.open"));
       open.type = "button";
       open.addEventListener("click", () => this._openAssignment(a.id));
       card.append(open);
-      if (cls?.is_owner) {
+      if (manager) {
         const pub = node("button", "btn small", a.status === "draft" ? t("assignment.publish") : t("assignment.close"));
         pub.type = "button";
         pub.addEventListener("click", async () => {
@@ -1564,7 +1860,8 @@ export class Account {
     }
     // сдача (для студента)
     const cls = this.classes.find((c) => c.id === a.class_id);
-    if (!cls?.is_owner) {
+    const manager = canManageClass(cls);
+    if (!manager) {
       const submitBtn = node("button", "btn primary", t("assignment.submit"));
       submitBtn.type = "button";
       submitBtn.addEventListener("click", async () => {
@@ -1582,18 +1879,18 @@ export class Account {
       wrap.append(submitBtn);
     }
     // сдачи (для преподавателя)
-    if (cls?.is_owner && a.submissions?.length) {
+    if (manager && a.submissions?.length) {
       const list = node("div", "marks-list");
       for (const s of a.submissions) {
         const card = node("article", "mark");
         const body = node("div", "mark-body");
         body.append(
           node("strong", null, s.student_name),
-          node("span", null, `${s.status}${s.grade != null ? " · " + s.grade : ""}`),
-          s.feedback ? node("p", null, s.feedback) : null,
+          node("span", null, `${statusText(s.status)}${s.grade != null ? " · " + s.grade : ""}`),
+          ...(s.feedback ? [node("p", null, s.feedback)] : []),
         );
         card.append(body);
-        const gradeBtn = node("button", "btn small", t("assignment.graded"));
+        const gradeBtn = node("button", "btn small", t("assignment.grade"));
         gradeBtn.type = "button";
         gradeBtn.addEventListener("click", async () => {
           const grade = window.prompt(t("progress.grade"), s.grade ?? "");
@@ -1655,7 +1952,8 @@ export class Account {
     const toolbar = node("div", "pane-toolbar");
     toolbar.append(select);
     const cls = this.classes.find((c) => c.id === this._annClassId);
-    if (cls?.is_owner) {
+    const manager = canManageClass(cls);
+    if (manager) {
       const createBtn = node("button", "btn primary small", t("announcement.create"));
       createBtn.type = "button";
       createBtn.addEventListener("click", async () => {
@@ -1689,12 +1987,12 @@ export class Account {
       const body = node("div", "mark-body");
       body.append(
         node("strong", null, a.title),
-        a.body ? node("p", null, a.body) : null,
+        ...(a.body ? [node("p", null, a.body)] : []),
         node("span", "muted", `${a.author_name} · ${a.created_at}`),
       );
       card.append(body);
-      if (cls?.is_owner) {
-        const del = node("button", "btn small icon danger", "✕");
+      if (manager) {
+        const del = iconButton("btn small icon danger", "trash");
         del.type = "button";
         del.addEventListener("click", async () => {
           try {
@@ -1732,15 +2030,51 @@ export class Account {
     this.callbacks.onStartAnnotate?.();
   }
 
+  _annotationPointText(point) {
+    const width = Number(point.width) || 0;
+    const height = Number(point.height) || 0;
+    return width > 0 && height > 0
+      ? t("marks.area", {
+        w: formatValue(width),
+        h: formatValue(height),
+        col: formatValue(point.col),
+        row: formatValue(point.row),
+      })
+      : t("marks.point", {
+        col: formatValue(point.col),
+        row: formatValue(point.row),
+      });
+  }
+
   openAnnotationDialog(point) {
     if (!this.currentFile?.libraryId) return;
-    this.pendingPoint = point;
-    this.el.annotationPoint.textContent = t("marks.point", {
-      col: formatValue(point.col),
-      row: formatValue(point.row),
-    });
+    this.editingId = null;
+    this.pendingPoint = {
+      col: point.col,
+      row: point.row,
+      width: Number(point.width) || 0,
+      height: Number(point.height) || 0,
+    };
+    this.el.annotationPoint.textContent = this._annotationPointText(this.pendingPoint);
     this.el.annotationTitle.value = "";
     this.el.annotationBody.value = "";
+    this.el.annotationDialog.hidden = false;
+    setTimeout(() => this.el.annotationTitle.focus(), 30);
+  }
+
+  /** Редактирование существующей пометки преподавателем прямо из сцены. */
+  openAnnotationEdit(mark) {
+    if (!this.currentFile?.libraryId || !mark) return;
+    this.editingId = mark.id;
+    this.pendingPoint = {
+      col: mark.col,
+      row: mark.row,
+      width: Number(mark.width) || 0,
+      height: Number(mark.height) || 0,
+    };
+    this.el.annotationPoint.textContent = this._annotationPointText(this.pendingPoint);
+    this.el.annotationTitle.value = mark.title || "";
+    this.el.annotationBody.value = mark.body || "";
     this.el.annotationDialog.hidden = false;
     setTimeout(() => this.el.annotationTitle.focus(), 30);
   }
@@ -1748,6 +2082,7 @@ export class Account {
   closeAnnotationDialog() {
     this.el.annotationDialog.hidden = true;
     this.pendingPoint = null;
+    this.editingId = null;
   }
 
   async saveAnnotation() {
@@ -1759,19 +2094,31 @@ export class Account {
       this.callbacks.toast?.(t("marks.field.title"), "error");
       return;
     }
+    const body = {
+      col: point.col,
+      row: point.row,
+      width: Number(point.width) || 0,
+      height: Number(point.height) || 0,
+      title,
+      body: this.el.annotationBody.value.trim(),
+      channel: file.channel || "",
+    };
     try {
-      const mark = await this.api(`/api/library/${file.libraryId}/annotations`, {
-        method: "POST",
-        body: {
-          col: point.col,
-          row: point.row,
-          title,
-          body: this.el.annotationBody.value.trim(),
-          channel: file.channel || "",
-        },
-      });
-      this.callbacks.onAnnotationAdded?.(mark);
-      this.callbacks.toast?.(t("marks.saved"), "success");
+      if (this.editingId) {
+        const mark = await this.api(`/api/annotations/${this.editingId}`, {
+          method: "PATCH",
+          body,
+        });
+        this.callbacks.onAnnotationUpdated?.(mark);
+        this.callbacks.toast?.(t("marks.updated"), "success");
+      } else {
+        const mark = await this.api(`/api/library/${file.libraryId}/annotations`, {
+          method: "POST",
+          body,
+        });
+        this.callbacks.onAnnotationAdded?.(mark);
+        this.callbacks.toast?.(t("marks.saved"), "success");
+      }
       this.closeAnnotationDialog();
     } catch (error) {
       this.callbacks.toast?.(error.message, "error");

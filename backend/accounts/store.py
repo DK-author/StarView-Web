@@ -24,7 +24,7 @@ import threading
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
-from backend.config import DATA_DIR, DB_PATH, LIBRARY_DIR
+from backend.config import AVATAR_DIR, DATA_DIR, DB_PATH, LIBRARY_DIR
 
 PBKDF2_ROUNDS = 210_000
 TOKEN_TTL_DAYS = 30
@@ -90,6 +90,15 @@ CREATE TABLE IF NOT EXISTS library (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS library_folders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    is_public INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    UNIQUE (owner_id, path)
+);
+
 CREATE TABLE IF NOT EXISTS favorites (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     library_id INTEGER NOT NULL REFERENCES library(id) ON DELETE CASCADE,
@@ -111,6 +120,8 @@ CREATE TABLE IF NOT EXISTS annotations (
     class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
     col REAL NOT NULL,
     row REAL NOT NULL,
+    width REAL NOT NULL DEFAULT 0,
+    height REAL NOT NULL DEFAULT 0,
     channel TEXT DEFAULT '',
     title TEXT NOT NULL,
     body TEXT DEFAULT '',
@@ -121,6 +132,7 @@ CREATE INDEX IF NOT EXISTS idx_annotations_library ON annotations(library_id);
 CREATE INDEX IF NOT EXISTS idx_memberships_user ON memberships(user_id);
 CREATE INDEX IF NOT EXISTS idx_memberships_class ON memberships(class_id);
 CREATE INDEX IF NOT EXISTS idx_library_owner ON library(owner_id);
+CREATE INDEX IF NOT EXISTS idx_library_folders_owner ON library_folders(owner_id);
 CREATE INDEX IF NOT EXISTS idx_favorites_user ON favorites(user_id);
 CREATE INDEX IF NOT EXISTS idx_class_files_class ON class_files(class_id);
 CREATE INDEX IF NOT EXISTS idx_class_files_library ON class_files(library_id);
@@ -309,6 +321,8 @@ def init_db() -> None:
                 "ALTER TABLE users ADD COLUMN bio TEXT DEFAULT ''",
                 "ALTER TABLE users ADD COLUMN group_name TEXT DEFAULT ''",
                 "ALTER TABLE users ADD COLUMN avatar_color TEXT DEFAULT ''",
+                "ALTER TABLE users ADD COLUMN surname TEXT DEFAULT ''",
+                "ALTER TABLE users ADD COLUMN avatar TEXT DEFAULT ''",
                 "ALTER TABLE users ADD COLUMN locale TEXT DEFAULT 'ru'",
                 "ALTER TABLE users ADD COLUMN last_seen_at TEXT DEFAULT ''",
                 "ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'active'",
@@ -341,12 +355,19 @@ def init_db() -> None:
                 "ALTER TABLE annotations ADD COLUMN resolved_at TEXT DEFAULT ''",
                 "ALTER TABLE annotations ADD COLUMN priority TEXT DEFAULT 'normal'",
                 "ALTER TABLE annotations ADD COLUMN updated_at TEXT DEFAULT ''",
+                "ALTER TABLE annotations ADD COLUMN width REAL NOT NULL DEFAULT 0",
+                "ALTER TABLE annotations ADD COLUMN height REAL NOT NULL DEFAULT 0",
             ]
             for stmt in _MIGRATIONS:
                 try:
                     connection.execute(stmt)
                 except sqlite3.OperationalError:
                     pass  # колонка уже существует
+            # Папки, сохранённые до появления таблицы, заводим из путей файлов.
+            for row in connection.execute(
+                "SELECT DISTINCT owner_id, folder FROM library WHERE folder <> ''"
+            ).fetchall():
+                _ensure_folder_chain(connection, int(row["owner_id"]), row["folder"])
         _initialized = True
         cleanup_expired_sessions()
 
@@ -383,10 +404,12 @@ def _public_user(row: sqlite3.Row | dict) -> dict:
         "id": int(row["id"]),
         "email": row["email"],
         "name": row["name"],
+        "surname": get("surname", "") or "",
         "role": row["role"],
         "bio": get("bio", "") or "",
         "group_name": get("group_name", "") or "",
         "avatar_color": get("avatar_color", "") or "",
+        "avatar": get("avatar", "") or "",
         "locale": get("locale", "ru") or "ru",
         "status": get("status", "active") or "active",
         "is_admin": bool(get("is_admin", 0)),
@@ -399,10 +422,21 @@ def _public_user(row: sqlite3.Row | dict) -> dict:
 # ------------------------------- аккаунты -------------------------------
 
 
-def register(email: str, name: str, password: str, role: str = "student") -> dict:
+def register(
+    email: str,
+    name: str,
+    password: str,
+    role: str = "student",
+    surname: str = "",
+) -> dict:
     email = (email or "").strip().lower()
     name = (name or "").strip()
-    role = role if role in ("student", "assistant", "teacher", "observer", "admin") else "student"
+    surname = (surname or "").strip()[:60]
+    # Права администратора при самостоятельной регистрации не выдаются:
+    # иначе первый же запрос к /auth/register даёт полный доступ.
+    if role == "admin":
+        raise AccountError("Роль администратора назначает только администратор")
+    role = role if role in ("student", "assistant", "teacher", "observer") else "student"
 
     if not EMAIL_RE.match(email):
         raise AccountError("Введите корректный адрес электронной почты")
@@ -416,9 +450,9 @@ def register(email: str, name: str, password: str, role: str = "student") -> dic
     try:
         with db() as connection:
             cursor = connection.execute(
-                "INSERT INTO users (email, name, role, salt, password_hash, created_at)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
-                (email, name, role, salt, password_hash, _now()),
+                "INSERT INTO users (email, name, surname, role, salt, password_hash, created_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (email, name, surname, role, salt, password_hash, _now()),
             )
             user_id = int(cursor.lastrowid)
             row = connection.execute(
@@ -441,6 +475,12 @@ def authenticate(email: str, password: str, totp_code: str = "") -> dict:
     candidate = _hash_password(password or "", row["salt"])
     if not secrets.compare_digest(candidate, row["password_hash"]):
         raise AccountError("Неверная почта или пароль")
+    try:
+        status = row["status"] or "active"
+    except (KeyError, IndexError):
+        status = "active"
+    if status == "disabled":
+        raise AccountError("Аккаунт отключён")
     try:
         enabled = int(row["totp_enabled"] or 0)
     except (KeyError, IndexError):
@@ -490,7 +530,8 @@ def user_by_token(token: str | None) -> dict | None:
     with db() as connection:
         row = connection.execute(
             "SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id"
-            " WHERE s.token_hash = ? AND s.expires_at > ?",
+            " WHERE s.token_hash = ? AND s.expires_at > ?"
+            " AND COALESCE(u.status, 'active') != 'disabled'",
             (_hash_token(token), _now()),
         ).fetchone()
     return _public_user(row) if row else None
@@ -535,9 +576,15 @@ def delete_account(user: dict, password: str) -> None:
         raise AccountError("Пользователь не найден")
     if not secrets.compare_digest(_hash_password(password or "", row["salt"]), row["password_hash"]):
         raise AccountError("Неверный пароль")
-    # Собрать файлы библиотеки для удаления с диска.
+    # Собрать файлы библиотеки и аватар для удаления с диска.
     stored_names = []
+    avatar_name = ""
     with db() as connection:
+        profile = connection.execute(
+            "SELECT avatar FROM users WHERE id = ?", (int(user["id"]),)
+        ).fetchone()
+        if profile is not None:
+            avatar_name = profile["avatar"] or ""
         for r in connection.execute(
             "SELECT stored_name FROM library WHERE owner_id = ?", (int(user["id"]),)
         ).fetchall():
@@ -565,16 +612,23 @@ def delete_account(user: dict, password: str) -> None:
             (LIBRARY_DIR / name).unlink(missing_ok=True)
         except Exception:
             pass
+    if avatar_name and re.fullmatch(r"[A-Za-z0-9._-]{1,80}", avatar_name):
+        try:
+            (AVATAR_DIR / avatar_name).unlink(missing_ok=True)
+        except Exception:
+            pass
     _audit(user["id"], "account.delete", "user", user["id"], {})
 
 
 def update_profile(
     user_id: int,
     name: str | None = None,
+    surname: str | None = None,
     role: str | None = None,
     bio: str | None = None,
     group_name: str | None = None,
     avatar_color: str | None = None,
+    avatar: str | None = None,
     locale: str | None = None,
     status: str | None = None,
 ) -> dict:
@@ -586,6 +640,12 @@ def update_profile(
             raise AccountError("Имя должно содержать минимум 2 символа")
         fields.append("name = ?")
         values.append(name)
+    if surname is not None:
+        surname = surname.strip()
+        if len(surname) > 60:
+            raise AccountError("Фамилия длиннее 60 символов")
+        fields.append("surname = ?")
+        values.append(surname)
     if role is not None:
         if role not in ("student", "assistant", "teacher", "observer", "admin"):
             raise AccountError("Неизвестная роль")
@@ -597,6 +657,13 @@ def update_profile(
     if group_name is not None:
         fields.append("group_name = ?")
         values.append(group_name.strip()[:80])
+    if avatar is not None:
+        # Имя файла в папке data/avatars: буквы-цифры, точка и дефис, без путей.
+        safe = str(avatar).strip()
+        if safe and not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", safe):
+            raise AccountError("Недопустимое имя файла аватара")
+        fields.append("avatar = ?")
+        values.append(safe)
     if avatar_color is not None:
         fields.append("avatar_color = ?")
         values.append(avatar_color.strip()[:20])
@@ -942,8 +1009,34 @@ def _library_row(row: sqlite3.Row) -> dict:
         "thumb": thumb,
         "is_public": bool(row["is_public"]),
         "favorite": bool(row["favorite"]),
+        "folder": (row["folder"] or "") if "folder" in row.keys() else "",
         "created_at": row["created_at"],
     }
+
+
+def _clean_folder(value: str) -> str:
+    """Относительный путь папки: без ведущих слешей и выхода выше корня."""
+    parts = []
+    for part in str(value or "").replace("\\", "/").split("/"):
+        part = part.strip()
+        if part and part not in (".", ".."):
+            parts.append(part[:80])
+    return "/".join(parts)[:300]
+
+
+def _ensure_folder_chain(connection, owner_id: int, path: str) -> None:
+    """Записать все уровни пути: «A/B/C» → A, A/B, A/B/C (родители нужны меню)."""
+    folder = _clean_folder(path)
+    if not folder:
+        return
+    parts = folder.split("/")
+    stamp = _now()
+    for index in range(1, len(parts) + 1):
+        connection.execute(
+            "INSERT OR IGNORE INTO library_folders (owner_id, path, is_public, created_at)"
+            " VALUES (?, ?, 0, ?)",
+            (int(owner_id), "/".join(parts[:index]), stamp),
+        )
 
 
 def add_library(
@@ -958,12 +1051,14 @@ def add_library(
     unit: str,
     scale: float,
     thumb: dict | None,
+    is_public: bool = False,
+    folder: str = "",
 ) -> dict:
     with db() as connection:
         cursor = connection.execute(
             "INSERT INTO library (owner_id, filename, stored_name, size_bytes, rows, cols,"
-            " channel, channels, unit, scale, thumb, created_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " channel, channels, unit, scale, thumb, is_public, folder, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 owner["id"],
                 filename,
@@ -976,10 +1071,13 @@ def add_library(
                 unit,
                 float(scale or 0),
                 json.dumps(thumb) if thumb else "",
+                1 if is_public else 0,
+                _clean_folder(folder),
                 _now(),
             ),
         )
         library_id = int(cursor.lastrowid)
+        _ensure_folder_chain(connection, int(owner["id"]), folder)
     return get_library(library_id, owner)
 
 
@@ -1002,7 +1100,12 @@ def list_library(user: dict, scope: str = "mine", class_id: int | None = None) -
             "EXISTS(SELECT 1 FROM favorites f WHERE f.library_id = l.id AND f.user_id = :uid)"
         )
     elif scope == "public":
-        where.append("l.is_public = 1")
+        # Файл виден всем, если опубликован сам или лежит в опубликованной папке.
+        where.append(
+            "(l.is_public = 1 OR EXISTS (SELECT 1 FROM library_folders lf"
+            " WHERE lf.owner_id = l.owner_id AND lf.is_public = 1"
+            " AND (l.folder = lf.path OR l.folder LIKE lf.path || '/%')))"
+        )
     elif scope == "class":
         if not class_id:
             raise AccountError("Не указан класс")
@@ -1027,6 +1130,67 @@ def get_library(library_id: int, user: dict) -> dict:
     if row is None:
         raise AccountError("Файл не найден в библиотеке")
     return _library_row(row)
+
+
+FOLDER_SELECT = (
+    "SELECT f.id, f.owner_id, f.path, f.is_public, f.created_at,"
+    " u.name AS owner_name, u.surname AS owner_surname,"
+    " (SELECT COUNT(*) FROM library l WHERE l.owner_id = f.owner_id"
+    "   AND (l.folder = f.path OR l.folder LIKE f.path || '/%')) AS files"
+    " FROM library_folders f JOIN users u ON u.id = f.owner_id"
+)
+
+
+def _folder_row(row: sqlite3.Row) -> dict:
+    path = row["path"] or ""
+    owner = " ".join(
+        part for part in (row["owner_name"], row["owner_surname"]) if part
+    ).strip()
+    parent = path.rsplit("/", 1)[0] if "/" in path else ""
+    return {
+        "id": int(row["id"]),
+        "owner_id": int(row["owner_id"]),
+        "owner_name": owner,
+        "path": path,
+        "name": path.rsplit("/", 1)[-1],
+        "parent": parent,
+        "depth": path.count("/"),
+        "is_public": bool(row["is_public"]),
+        "files": int(row["files"] or 0),
+        "created_at": row["created_at"],
+    }
+
+
+def list_folders(user: dict, scope: str = "mine") -> list[dict]:
+    """Сохранённые папки: свои для библиотеки, опубликованные — для каталога."""
+    where = "f.is_public = 1" if scope == "public" else "f.owner_id = :uid"
+    query = FOLDER_SELECT + " WHERE " + where + " ORDER BY f.path COLLATE NOCASE"
+    with db() as connection:
+        rows = connection.execute(query, {"uid": user["id"]}).fetchall()
+    return [_folder_row(row) for row in rows]
+
+
+def set_folder_public(folder_id: int, user: dict, value: bool) -> dict:
+    """Публикация папки: флаг папки и её файлов — для будущих файлов тоже."""
+    with db() as connection:
+        row = connection.execute(
+            "SELECT id, owner_id, path FROM library_folders WHERE id = ?", (folder_id,)
+        ).fetchone()
+        if row is None:
+            raise AccountError("Папка не найдена")
+        if int(row["owner_id"]) != user["id"]:
+            raise AccountError("Публиковать папку может только её владелец")
+        flag = 1 if value else 0
+        connection.execute(
+            "UPDATE library_folders SET is_public = ? WHERE id = ?", (flag, folder_id)
+        )
+        connection.execute(
+            "UPDATE library SET is_public = ? WHERE owner_id = ?"
+            " AND (folder = ? OR folder LIKE ?)",
+            (flag, int(row["owner_id"]), row["path"], row["path"] + "/%"),
+        )
+        updated = connection.execute(FOLDER_SELECT + " WHERE f.id = ?", (folder_id,)).fetchone()
+    return _folder_row(updated)
 
 
 def library_owned(library_id: int, owner_id: int) -> dict | None:
@@ -1098,9 +1262,14 @@ def _annotation_row(row: sqlite3.Row) -> dict:
         "class_id": int(row["class_id"]) if row["class_id"] is not None else None,
         "col": float(row["col"]),
         "row": float(row["row"]),
+        "width": float(row["width"] or 0),
+        "height": float(row["height"] or 0),
         "channel": row["channel"] or "",
         "title": row["title"],
         "body": row["body"] or "",
+        "status": row["status"] if "status" in row.keys() else "open",
+        "priority": row["priority"] if "priority" in row.keys() else "normal",
+        "updated_at": row["updated_at"] if "updated_at" in row.keys() else "",
         "created_at": row["created_at"],
     }
 
@@ -1126,6 +1295,8 @@ def add_annotation(
     body: str = "",
     channel: str = "",
     class_id: int | None = None,
+    width: float = 0.0,
+    height: float = 0.0,
 ) -> dict:
     get_library(library_id, user)
     if user["role"] != "teacher":
@@ -1138,13 +1309,16 @@ def add_annotation(
     with db() as connection:
         cursor = connection.execute(
             "INSERT INTO annotations (library_id, author_id, class_id, col, row,"
-            " channel, title, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " width, height, channel, title, body, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 library_id,
                 user["id"],
                 int(class_id) if class_id else None,
                 float(col),
                 float(row),
+                max(0.0, float(width or 0)),
+                max(0.0, float(height or 0)),
                 channel or "",
                 title[:160],
                 body[:2000],
@@ -1172,6 +1346,78 @@ def delete_annotation(annotation_id: int, user: dict) -> None:
         if int(row["author_id"]) != user["id"] and int(row["owner_id"]) != user["id"]:
             raise AccountError("Удалить пометку может автор или владелец файла")
         connection.execute("DELETE FROM annotations WHERE id = ?", (annotation_id,))
+
+
+def update_annotation(
+    annotation_id: int,
+    user: dict,
+    title: str | None = None,
+    body: str | None = None,
+    status: str | None = None,
+    priority: str | None = None,
+    col: float | None = None,
+    row: float | None = None,
+    width: float | None = None,
+    height: float | None = None,
+    channel: str | None = None,
+) -> dict:
+    """Правка пометки: автор, владелец файла или администратор."""
+    with db() as connection:
+        existing = connection.execute(
+            "SELECT a.author_id, l.owner_id FROM annotations a"
+            " JOIN library l ON l.id = a.library_id WHERE a.id = ?",
+            (annotation_id,),
+        ).fetchone()
+        if existing is None:
+            raise AccountError("Пометка не найдена")
+        allowed = (
+            int(existing["author_id"]) == user["id"]
+            or int(existing["owner_id"]) == user["id"]
+            or bool(user.get("is_admin"))
+        )
+        if not allowed:
+            raise AccountError("Изменять пометку может автор или владелец файла")
+        fields: list[str] = []
+        values: list[object] = []
+        if title:
+            fields.append("title = ?")
+            values.append(title.strip()[:160])
+        if body is not None:
+            fields.append("body = ?")
+            values.append(body[:2000])
+        if status:
+            fields.append("status = ?")
+            values.append(status)
+        if priority:
+            fields.append("priority = ?")
+            values.append(priority)
+        if col is not None:
+            fields.append("col = ?")
+            values.append(float(col))
+        if row is not None:
+            fields.append("row = ?")
+            values.append(float(row))
+        if width is not None:
+            fields.append("width = ?")
+            values.append(max(0.0, float(width)))
+        if height is not None:
+            fields.append("height = ?")
+            values.append(max(0.0, float(height)))
+        if channel is not None:
+            fields.append("channel = ?")
+            values.append(channel)
+        if not fields:
+            raise AccountError("Нет изменений")
+        fields.append("updated_at = ?")
+        values.append(_now())
+        values.append(annotation_id)
+        connection.execute(f"UPDATE annotations SET {', '.join(fields)} WHERE id = ?", values)
+        row_data = connection.execute(
+            "SELECT a.*, u.name AS author_name FROM annotations a"
+            " JOIN users u ON u.id = a.author_id WHERE a.id = ?",
+            (annotation_id,),
+        ).fetchone()
+    return _annotation_row(row_data)
 
 
 
@@ -1335,6 +1581,11 @@ def add_staff(class_id: int, user: dict, member_id: int, role: str = "co_teacher
         owner_row = connection.execute("SELECT owner_id FROM classes WHERE id = ?", (class_id,)).fetchone()
         if owner_row is None or (int(owner_row["owner_id"]) != user["id"] and not user.get("is_admin")):
             raise AccountError("Добавлять преподавателей может только владелец")
+        member = connection.execute(
+            "SELECT 1 FROM users WHERE id = ?", (member_id,)
+        ).fetchone()
+        if member is None:
+            raise AccountError("Пользователь не найден")
         connection.execute(
             "INSERT OR REPLACE INTO class_staff (class_id, user_id, role, added_at) VALUES (?, ?, ?, ?)",
             (class_id, member_id, role, _now()),
@@ -1394,6 +1645,12 @@ def add_group_member(group_id: int, user_id: int, actor: dict) -> None:
         class_id = int(g["class_id"])
         if not is_class_manager(class_id, actor):
             raise AccountError("Добавлять в группу может только преподаватель")
+        member = connection.execute(
+            "SELECT 1 FROM memberships WHERE class_id = ? AND user_id = ?",
+            (class_id, user_id),
+        ).fetchone()
+        if member is None:
+            raise AccountError("Участник не найден в классе")
         connection.execute("INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)", (group_id, user_id))
         connection.execute("UPDATE memberships SET group_id = ? WHERE class_id = ? AND user_id = ?", (group_id, class_id, user_id))
     _audit(actor["id"], "group.add_member", "group", group_id, {"user_id": user_id})
@@ -1463,9 +1720,17 @@ def add_class_file(class_id: int, library_id: int, user: dict) -> None:
     if not is_class_manager(class_id, user):
         raise AccountError("Добавлять файлы в класс может только преподаватель")
     with db() as connection:
-        owned = connection.execute("SELECT 1 FROM library WHERE id = ?", (library_id,)).fetchone()
+        owned = connection.execute(
+            "SELECT owner_id, is_public FROM library WHERE id = ?", (library_id,)
+        ).fetchone()
         if owned is None:
             raise AccountError("Файл библиотеки не найден")
+        if (
+            int(owned["owner_id"]) != user["id"]
+            and not owned["is_public"]
+            and not user.get("is_admin")
+        ):
+            raise AccountError("Добавить в класс можно только свой файл")
         connection.execute(
             "INSERT OR IGNORE INTO class_files (class_id, library_id, added_at) VALUES (?, ?, ?)",
             (class_id, library_id, _now()),
@@ -1538,6 +1803,14 @@ def create_assignment(class_id: int, user: dict, **fields) -> dict:
     title = (fields.get("title") or "").strip()
     if len(title) < 2:
         raise AccountError("Название задания слишком короткое")
+    if fields.get("target_group_id"):
+        with db() as connection:
+            group = connection.execute(
+                "SELECT 1 FROM groups WHERE id = ? AND class_id = ?",
+                (int(fields["target_group_id"]), class_id),
+            ).fetchone()
+        if group is None:
+            raise AccountError("Группа не найдена")
     now = _now()
     with db() as connection:
         cursor = connection.execute(
@@ -1562,9 +1835,20 @@ def create_assignment(class_id: int, user: dict, **fields) -> dict:
             ),
         )
         assignment_id = int(cursor.lastrowid)
-        # материалы
+        # материалы: только свои или уже публичные файлы
         for lid in fields.get("materials") or []:
             try:
+                lib = connection.execute(
+                    "SELECT owner_id, is_public FROM library WHERE id = ?", (int(lid),)
+                ).fetchone()
+                if lib is None:
+                    continue
+                if (
+                    int(lib["owner_id"]) != user["id"]
+                    and not lib["is_public"]
+                    and not user.get("is_admin")
+                ):
+                    continue
                 connection.execute(
                     "INSERT OR IGNORE INTO assignment_materials (assignment_id, library_id, added_at) VALUES (?, ?, ?)",
                     (assignment_id, int(lid), now),
@@ -1584,6 +1868,10 @@ def get_assignment(assignment_id: int, user: dict) -> dict:
         class_id = a["class_id"]
         if not class_visible(class_id, user) and not is_class_manager(class_id, user):
             raise AccountError("Задание не найдено")
+        manager = is_class_manager(class_id, user)
+        # Черновик виден только преподавателям: раньше он открывался по прямому id.
+        if not manager and a["status"] == "draft":
+            raise AccountError("Задание не найдено")
         mats = connection.execute(
             "SELECT l.*, u.name AS owner_name, EXISTS(SELECT 1 FROM favorites f WHERE f.library_id=l.id AND f.user_id=?) AS favorite"
             " FROM assignment_materials am JOIN library l ON l.id=am.library_id JOIN users u ON u.id=l.owner_id WHERE am.assignment_id=?",
@@ -1597,6 +1885,9 @@ def get_assignment(assignment_id: int, user: dict) -> dict:
             (assignment_id,),
         ).fetchall()
         a["submissions"] = [_submission_row(s) for s in subs]
+        # Студент видит только свою сдачу, а не работы всего класса.
+        if not manager:
+            a["submissions"] = [s for s in a["submissions"] if s["student_id"] == user["id"]]
         # комментарии по сдачам не тянем здесь
     return a
 
@@ -1647,6 +1938,71 @@ def list_assignments(class_id: int, user: dict) -> list[dict]:
     return result
 
 
+def my_assignments(user: dict) -> list[dict]:
+    """Задания, адресованные пользователю и ещё не сданные.
+
+    Для кнопки «Задание» в шапке: draft-задания не видны, закрытые без сдачи
+    остаются как просроченные, преподаватели и ассистенты класса в список не
+    попадают — им кнопка не нужна.
+    """
+    with db() as connection:
+        rows = connection.execute(
+            "SELECT a.*, c.name AS class_name, m.group_id AS my_group_id"
+            " FROM assignments a"
+            " JOIN memberships m ON m.class_id = a.class_id AND m.user_id = ?"
+            " JOIN classes c ON c.id = a.class_id"
+            " WHERE a.status IN ('published', 'closed')"
+            " ORDER BY a.created_at DESC",
+            (user["id"],),
+        ).fetchall()
+        submissions = connection.execute(
+            "SELECT assignment_id, status, grade FROM submissions"
+            " WHERE student_id = ? ORDER BY version DESC",
+            (user["id"],),
+        ).fetchall()
+
+    latest: dict[int, sqlite3.Row] = {}
+    for row in submissions:
+        latest.setdefault(int(row["assignment_id"]), row)
+
+    now = _now()[:10]
+    tasks: list[dict] = []
+    for row in rows:
+        class_id = int(row["class_id"])
+        if is_class_manager(class_id, user):
+            continue
+        target = row["target"] or "all"
+        if target == "group":
+            my_group = row["my_group_id"]
+            if my_group is None or int(row["target_group_id"] or 0) != int(my_group):
+                continue
+        elif target in ("users", "selected"):
+            try:
+                ids = json.loads(row["target_user_ids"] or "[]")
+            except (TypeError, ValueError):
+                ids = []
+            if int(user["id"]) not in [int(i) for i in ids if str(i).isdigit()]:
+                continue
+        submission = latest.get(int(row["id"]))
+        status = (submission["status"] if submission else "") or ""
+        if status in ("submitted", "graded"):
+            continue
+        deadline = (row["deadline"] or "")[:10]
+        tasks.append(
+            {
+                "id": int(row["id"]),
+                "class_id": class_id,
+                "class_name": row["class_name"],
+                "title": row["title"],
+                "deadline": row["deadline"] or "",
+                "overdue": bool(deadline) and deadline < now,
+                "status": status or "new",
+                "grade": submission["grade"] if submission else None,
+            }
+        )
+    return tasks
+
+
 def update_assignment(assignment_id: int, user: dict, **fields) -> dict:
     a = get_assignment(assignment_id, user)
     class_id = a["class_id"]
@@ -1668,6 +2024,14 @@ def update_assignment(assignment_id: int, user: dict, **fields) -> dict:
             value = json.dumps(value or [], ensure_ascii=False)
         if key == "target_user_ids":
             value = json.dumps(value or [], ensure_ascii=False)
+        if key == "target_group_id" and value:
+            with db() as connection:
+                group = connection.execute(
+                    "SELECT 1 FROM groups WHERE id = ? AND class_id = ?",
+                    (int(value), class_id),
+                ).fetchone()
+            if group is None:
+                raise AccountError("Группа не найдена")
         if key == "status":
             if value not in ("draft", "published", "closed"):
                 raise AccountError("Неизвестный статус задания")
@@ -1691,6 +2055,17 @@ def update_assignment(assignment_id: int, user: dict, **fields) -> dict:
             connection.execute("DELETE FROM assignment_materials WHERE assignment_id = ?", (assignment_id,))
             for lid in fields.get("materials") or []:
                 try:
+                    lib = connection.execute(
+                        "SELECT owner_id, is_public FROM library WHERE id = ?", (int(lid),)
+                    ).fetchone()
+                    if lib is None:
+                        continue
+                    if (
+                        int(lib["owner_id"]) != user["id"]
+                        and not lib["is_public"]
+                        and not user.get("is_admin")
+                    ):
+                        continue
                     connection.execute(
                         "INSERT OR IGNORE INTO assignment_materials (assignment_id, library_id, added_at) VALUES (?, ?, ?)",
                         (assignment_id, int(lid), _now()),
@@ -1728,6 +2103,11 @@ def submit_assignment(assignment_id: int, user: dict, content: dict | None = Non
         raise AccountError("Задание не найдено")
     if a["status"] not in ("published", "closed"):
         raise AccountError("Задание ещё не опубликовано")
+    if file_library_id is not None:
+        try:
+            get_library(int(file_library_id), user)
+        except AccountError as exc:
+            raise AccountError("Файл для сдачи не найден") from exc
     now = _now()
     status = "draft" if as_draft else "submitted"
     submitted_at = "" if as_draft else now
@@ -1871,9 +2251,17 @@ def create_announcement(class_id: int, user: dict, title: str, body: str = "", p
         members = connection.execute(
             "SELECT user_id FROM memberships WHERE class_id = ? AND status='active'", (class_id,)
         ).fetchall()
+    target = target or "all"
     for m in members:
-        if int(m["user_id"]) != user["id"]:
-            notify(int(m["user_id"]), "announcement", title, (body or "")[:200], f"announcement:{ann_id}")
+        if int(m["user_id"]) == user["id"]:
+            continue
+        if target != "all":
+            recipient_manager = is_class_manager(class_id, {"id": int(m["user_id"])})
+            if target == "students" and recipient_manager:
+                continue
+            if target == "staff" and not recipient_manager:
+                continue
+        notify(int(m["user_id"]), "announcement", title, (body or "")[:200], f"announcement:{ann_id}")
     _audit(user["id"], "announcement.create", "announcement", ann_id, {"class_id": class_id})
     return get_announcement(ann_id, user)
 
@@ -1911,7 +2299,13 @@ def list_announcements(class_id: int, user: dict) -> list[dict]:
             "SELECT a.*, u.name AS author_name FROM announcements a JOIN users u ON u.id=a.author_id"
             " WHERE a.class_id = ? ORDER BY a.pinned DESC, a.created_at DESC", (class_id,)
         ).fetchall()
-    return [_announcement_row(r) for r in rows]
+    # Объявления «только преподавателям» не должны попадать студентам.
+    manager = is_class_manager(class_id, user)
+    return [
+        _announcement_row(r)
+        for r in rows
+        if manager or (r["target"] or "all") != "staff"
+    ]
 
 
 def delete_announcement(announcement_id: int, user: dict) -> None:
@@ -1983,7 +2377,16 @@ def class_progress(class_id: int, user: dict) -> dict:
     if not is_class_manager(class_id, user):
         raise AccountError("Доступ запрещён")
     assignments = [get_assignment(a["id"], user) for a in list_assignments(class_id, user)]
-    members = [m for m in class_detail(class_id, user).get("members_detail", []) if m["role"] != "teacher"]
+    detail = class_detail(class_id, user)
+    staff_ids = {int(s["user_id"]) for s in detail.get("staff", [])}
+    # В сводке успеваемости — только студенты, без преподавателей и ассистентов.
+    members = [
+        m
+        for m in detail.get("members_detail", [])
+        if m["role_in_class"] == "student"
+        and m["id"] not in staff_ids
+        and m["role"] not in ("teacher", "admin")
+    ]
     matrix = []
     for m in members:
         row = {"student_id": m["id"], "student_name": m["name"], "tasks": {}}
@@ -2011,6 +2414,7 @@ def export_class_csv(class_id: int, user: dict) -> str:
     progress = class_progress(class_id, user)
     lines = []
     header = ["student"] + [a["title"] for a in progress["assignments"]]
+    # BOM помогает Excel открыть русский CSV без кракозябр.
     lines.append(",".join(_csv_escape(h) for h in header))
     for s in progress["students"]:
         row = [s["student_name"]]
@@ -2021,7 +2425,7 @@ def export_class_csv(class_id: int, user: dict) -> str:
                 val = f"{val}:{t['grade']}"
             row.append(val)
         lines.append(",".join(_csv_escape(v) for v in row))
-    return "\n".join(lines)
+    return "\ufeff" + "\n".join(lines)
 
 
 def _csv_escape(value) -> str:

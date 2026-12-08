@@ -64,6 +64,11 @@ class AfmDocument:
     # История обработки канала: «Вернуть оригинал» перечитывает файл, а Ctrl+Z
     # откатывает один шаг назад (плоскость, фильтр, выравнивание строк).
     history: dict[str, list[np.ndarray]] = field(default_factory=dict)
+    # Последний результат ИИ-анализа клеток и параметры, под которые он
+    # посчитан: при повторном открытии того же скана с теми же каналами
+    # результат отдаётся из кэша, а не пересчитывается заново.
+    last_analysis: dict | None = field(default=None)
+    last_analysis_params: tuple | None = field(default=None)
 
     @property
     def channel_names(self) -> list[str]:

@@ -7,6 +7,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
+from backend.afm.cells import analyze_cells
 from backend.afm.channels import channel_unit
 from backend.afm.processing import (
     distance,
@@ -17,7 +18,6 @@ from backend.afm.processing import (
     polygon_mask,
     profile,
     region_stats,
-    row_level,
     smooth_2d,
 )
 from backend.afm.reader import SpmError
@@ -28,6 +28,8 @@ from backend.afm.service import (
     preview_document,
 )
 from backend.api.schemas import (
+    CellAnalysisRequest,
+    CellAnalysisResponse,
     ChannelDataResponse,
     DistanceRequest,
     DistanceResponse,
@@ -207,8 +209,10 @@ async def roughness(request: RoughnessRequest):
         if x2 - x1 < 2 or y2 - y1 < 2:
             raise HTTPException(status_code=422, detail="Выделенная область слишком мала")
 
+        # Границы включительные: рамка на карте нарисована от x1 до x2 и от y1
+        # до y2, поэтому последний столбец и строка тоже входят в область.
         mask = np.zeros((rows, cols), dtype=bool)
-        mask[y1:y2, x1:x2] = True
+        mask[y1 : y2 + 1, x1 : x2 + 1] = True
         ra, rq, mean, pixels = region_stats(array, mask)
         if pixels < 10:
             raise HTTPException(
@@ -245,10 +249,14 @@ async def processing(request: ProcessingRequest):
             result, coefficients = plane_level(channel.array)
             info = coefficients
         elif action == "median":
-            result = median_filter(channel.array, request.size)
-            info = {"size": float(request.size)}
-        elif action == "rowlevel":
-            result = row_level(channel.array)
+            # Размер окна медианы всегда нечётный: сообщаем фактический, иначе
+            # при size=4 в отчёте одно число, а фильтр применяется с другим.
+            side = int(request.size)
+            if side % 2 == 0:
+                side += 1
+            side = max(3, min(9, side))
+            result = median_filter(channel.array, side)
+            info = {"size": float(side)}
         elif action == "smooth":
             result = smooth_2d(line_smooth(channel.array))
         elif action == "undo":
@@ -310,6 +318,53 @@ async def measure_distance(request: DistanceRequest):
     )
     payload["unit"] = channel_unit(channel.name) or "nm"
     return DistanceResponse(**payload)
+
+
+@router.post("/cells/analyze", response_model=CellAnalysisResponse)
+async def cells_analyze(request: CellAnalysisRequest):
+    """Сегментация клеток и разбор по нескольким каналам."""
+    try:
+        document = store.get(request.session_id)
+        height = document.get(request.height_channel)
+        second = None
+        if request.second_channel and request.second_channel != height.name:
+            second = document.get(request.second_channel)
+    except SpmError as exc:
+        raise _http_error(exc, status=404) from exc
+
+    params = (request.height_channel, request.second_channel, request.min_area_um2, request.max_cells)
+    # Кэш: если параметры те же, что и при прошлом расчёте — отдаём готовый
+    # результат без повторного прогона нейросети.
+    if document.last_analysis is not None and document.last_analysis_params == params:
+        return CellAnalysisResponse(**document.last_analysis)
+
+    try:
+        result = await run_in_threadpool(
+            analyze_cells,
+            height.array,
+            second.array if second else None,
+            scale_nm_per_pixel=height.scale,
+            second_name=second.name if second else "",
+            min_area_um2=request.min_area_um2,
+            max_cells=request.max_cells,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    document.last_analysis = result
+    document.last_analysis_params = params
+    return CellAnalysisResponse(**result)
+
+
+@router.get("/files/{session_id}/cells")
+async def cells_cached(session_id: str):
+    """Последний результат ИИ-анализа для этого файла (из кэша сервера)."""
+    try:
+        document = store.get(session_id)
+    except SpmError as exc:
+        raise _http_error(exc, status=404) from exc
+    if document.last_analysis is None:
+        return {"result": None, "params": None}
+    return {"result": document.last_analysis, "params": list(document.last_analysis_params or ())}
 
 
 @router.delete("/files/{session_id}")

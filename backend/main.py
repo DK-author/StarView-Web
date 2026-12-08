@@ -6,6 +6,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
+import threading
+
 from backend.api.account_routes import router as account_router
 from backend.api.routes import router
 from backend.config import APP_VERSION, CORS_ORIGINS, FRONTEND_DIR
@@ -22,10 +24,29 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Опубликованный сайт открыт по HTTPS, а backend работает на 127.0.0.1.
+    # Chrome помечает такой запрос как обращение к локальной сети и присылает
+    # preflight с Access-Control-Request-Private-Network; без этого флага
+    # Starlette отвечает 400 «Disallowed CORS private-network».
+    allow_private_network=True,
 )
 
 app.include_router(router)
 app.include_router(account_router)
+
+
+@app.on_event("startup")
+def _warmup_cellpose() -> None:
+    """Поднять воркер Cellpose в фоне, чтобы первый анализ не ждал загрузки весов."""
+    def _run() -> None:
+        try:
+            import numpy as np
+            from backend.afm import cellpose_bridge
+            if cellpose_bridge.available():
+                cellpose_bridge.segment(np.zeros((64, 64), dtype=np.float32), timeout=300)
+        except Exception:
+            pass
+    threading.Thread(target=_run, daemon=True).start()
 
 
 # Фронтенд отдаётся явными маршрутами. StaticFiles на "/" перехватывал бы
@@ -59,10 +80,15 @@ async def scripts(script: str) -> FileResponse:
 
 @app.get("/favicon.svg", include_in_schema=False)
 async def favicon_svg() -> FileResponse:
-    """Иконка дубового листочка — она же марка в шапке."""
-    return _serve("assets/oak-leaf.svg")
+    """Иконка вкладки: тот же знак, что в шапке (лист и латунная звезда)."""
+    return _serve("assets/icons/starview-mark.svg")
 
 
 @app.get("/favicon.ico", include_in_schema=False)
-async def favicon():
-    raise HTTPException(status_code=404)
+async def favicon() -> FileResponse:
+    return _serve("assets/icons/favicon.ico")
+
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+async def manifest() -> FileResponse:
+    return _serve("manifest.webmanifest")
