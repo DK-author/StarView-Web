@@ -19,31 +19,58 @@ import {
   uploadSpm,
 } from "./api.js";
 import { PALETTES, gradientCss, palette, sampleColor } from "./palette.js";
-import { SurfaceView } from "./surface.js";
+let SurfaceView = null;
+async function ensureSurfaceModule() {
+  if (SurfaceView) return SurfaceView;
+  const mod = await import("./surface.js");
+  await mod.ensureThree();
+  SurfaceView = mod.SurfaceView;
+  return SurfaceView;
+}
 import { MapView } from "./map.js";
 import { Gallery } from "./gallery.js";
+import { LibraryDialog } from "./library.js";
+import { AnalysisPanel } from "./analysis.js";
 import { ProfilePanel, formatLength, formatValue } from "./profile.js";
-import { applyStatic, setLang, t } from "./i18n.js";
+import { applyStatic, getLang, setLang, t } from "./i18n.js";
+import { helpFor } from "./help.js";
 import { Account } from "./account.js";
 
 const $ = (id) => document.getElementById(id);
 
+// Второй канал для анализа клеток: адгезия, диссипация, ошибка пиковой силы.
+const SECOND_CHANNEL_HINTS = ["Adhesion", "Dissipation", "Error", "Modulus", "Amplitude", "Phase"];
+function pickSecondChannel(channels, height) {
+  if (!Array.isArray(channels) || !channels.length) return "";
+  const match = channels.find((name) => {
+    if (name === height) return false;
+    const lower = String(name).toLowerCase();
+    return SECOND_CHANNEL_HINTS.some((hint) => lower.includes(hint.toLowerCase()));
+  });
+  if (match) return match;
+  return channels.find((name) => name !== height) || "";
+}
+
 const el = {
   fileInput: $("file-input"),
   folderInput: $("folder-input"),
-  browseBtn: $("browse-btn"),
   btnFolder: $("btn-folder"),
   btnOpen: $("btn-open"),
   btnHelp: $("btn-help"),
+  helpNav: $("help-nav"),
+  helpArticle: $("help-article"),
+  helpPrev: $("help-prev"),
+  helpNext: $("help-next"),
+  helpCount: $("help-count"),
+  helpIntro: $("help-intro"),
   btnDocs: $("btn-docs"),
-  btnSimple: $("btn-simple"),
   btnTask: $("btn-task"),
   taskDialog: $("task-dialog"),
   taskClose: $("task-close"),
   taskLoad: $("task-load"),
   taskFile: $("task-file"),
   taskContent: $("task-content"),
-  btnCommand: $("btn-command"),
+  btnLibrary: $("btn-library"),
   btnSettings: $("btn-settings"),
   emptyOpen: $("empty-open"),
   emptyFolder: $("empty-folder"),
@@ -89,7 +116,6 @@ const el = {
   btnScreenshot: $("btn-screenshot"),
   procPlane: $("proc-plane"),
   procMedian: $("proc-median"),
-  procRowLevel: $("proc-rowlevel"),
   procSmooth: $("proc-smooth"),
   procReset: $("proc-reset"),
   lightAzimuth: $("light-azimuth"),
@@ -140,6 +166,11 @@ const el = {
   helpClose: $("help-close"),
   docsDialog: $("docs-dialog"),
   docsClose: $("docs-close"),
+  markDialog: $("mark-dialog"),
+  markTitle: $("mark-dialog-title"),
+  markMeta: $("mark-dialog-meta"),
+  markBody: $("mark-dialog-body"),
+  markClose: $("mark-dialog-close"),
   galleryDialog: $("gallery-dialog"),
   galleryGrid: $("gallery-grid"),
   galleryEmpty: $("gallery-empty"),
@@ -151,6 +182,24 @@ const el = {
   galleryReopen: $("gallery-reopen"),
   galleryClose: $("gallery-close"),
   galleryProgress: $("gallery-progress"),
+  libraryDialog: $("library-dialog"),
+  libraryGrid: $("library-grid"),
+  libraryEmpty: $("library-empty"),
+  libraryCount: $("library-count"),
+  librarySearch: $("library-search"),
+  librarySort: $("library-sort"),
+  libraryAdd: $("library-add"),
+  libraryLocal: $("library-local"),
+  librarySaveFolder: $("library-save-folder"),
+  libraryFolderInput: $("library-folder-input"),
+  libraryFolders: $("library-folders"),
+  libraryFoldersList: $("library-folders-list"),
+  libraryFoldersCount: $("library-folders-count"),
+  libraryCrumbs: $("library-crumbs"),
+  libraryBar: $("library-bar"),
+  libraryClose: $("library-close"),
+  libraryStatus: $("library-status"),
+  libraryInput: $("library-input"),
   commandPalette: $("command-palette"),
   commandInput: $("command-input"),
   commandList: $("command-list"),
@@ -159,10 +208,27 @@ const el = {
 };
 
 Object.assign(el, {
+  offlineBanner: $("offline-banner"),
+  offlineBannerText: $("offline-banner-text"),
+  offlineBannerClose: $("offline-banner-close"),
   btnAccount: $("btn-account"),
   accountAvatar: $("account-avatar"),
   accountName: $("account-name"),
   accountDialog: $("account-dialog"),
+  btnAnalysis: $("btn-analysis"),
+  cellsBtn: $("cells-btn"),
+  analysisDialog: $("analysis-dialog"),
+  analysisClose: $("analysis-close"),
+  analysisHeight: $("analysis-height"),
+  analysisSecond: $("analysis-second"),
+  analysisRun: $("analysis-run"),
+  analysisExport: $("analysis-export"),
+  analysisGeo: $("analysis-geo"),
+  analysisDelete: $("analysis-delete"),
+  analysisUndo: $("analysis-undo"),
+  analysisSpinner: $("analysis-spinner"),
+  analysisBody: $("analysis-body"),
+  analysisStatus: $("analysis-status"),
   cabinetTabs: $("cabinet-tabs"),
   cabinetBody: $("cabinet-body"),
   accountClose: $("account-close"),
@@ -184,15 +250,19 @@ Object.assign(el, {
   appVersion: $("app-version"),
   annotationDialog: $("annotation-dialog"),
   annotationPoint: $("annotation-point"),
-  annotationTitle: $("annotation-title"),
+  annotationTitle: $("annotation-title-input"),
   annotationBody: $("annotation-body"),
   annotationSave: $("annotation-save"),
   annotationCancel: $("annotation-cancel"),
+  markActions: $("mark-actions"),
+  markEdit: $("mark-edit"),
+  markDelete: $("mark-delete"),
   procUndo: $("proc-undo"),
 });
 
 const DEFAULT_PREFS = {
-  theme: "light",
+  theme: "dark",
+  design: "olive",
   lang: "ru",
   detail: 512,
   axes: "extent",
@@ -205,12 +275,18 @@ const DEFAULT_PREFS = {
   split: 55,
   sidebar: 272,
   inspector: 340,
-  simple: false,
 };
 
 function loadPrefs() {
   try {
     const raw = JSON.parse(localStorage.getItem("afm-prefs") || "{}");
+    // Возврат к оливковому оформлению: у старых сохранений тема была светлой
+    // по умолчанию, поэтому один раз переключаем её на тёмную. Явный выбор
+    // пользователя после этого сохраняется как обычно.
+    if (raw.design !== "olive") {
+      raw.theme = "dark";
+      raw.design = "olive";
+    }
     return {
       ...DEFAULT_PREFS,
       ...raw,
@@ -266,9 +342,12 @@ const APP_VERSION = "1.1-edu";
 let surface = null;
 let map = null;
 let gallery = null;
+let libraryDialog = null;
+let analysisPanel = null;
 let profilePanel = null;
 let account = null;
 let toastTimer = null;
+let offlineBannerKey = null;
 
 /* ------------------------------ сообщения ------------------------------ */
 
@@ -291,6 +370,19 @@ function renderStatus() {
   el.statusDot.classList.toggle("ok", kind === "ok");
   el.statusDot.classList.toggle("busy", kind === "busy");
   el.statusDot.classList.toggle("error", kind === "error");
+}
+
+function showOfflineBanner(key) {
+  if (!el.offlineBanner) return;
+  if (sessionStorage.getItem("starview-offline-banner-dismissed") === "1") return;
+  offlineBannerKey = key;
+  el.offlineBannerText.textContent = t(key);
+  el.offlineBanner.hidden = false;
+}
+
+function hideOfflineBanner() {
+  if (el.offlineBanner) el.offlineBanner.hidden = true;
+  try { sessionStorage.setItem("starview-offline-banner-dismissed", "1"); } catch (e) {}
 }
 
 function showToast(message, kind = "info") {
@@ -328,7 +420,7 @@ function colorFn() {
 function applyColors() {
   if (!state.colorValues) return;
   const fn = colorFn();
-  surface.recolor(state.colorValues, fn);
+  if (surface) surface.recolor(state.colorValues, fn);
   map.setColorFn(fn);
   map.render();
 
@@ -353,7 +445,7 @@ function renderPalettes() {
     button.className = "palette-swatch";
     button.dataset.cmap = name;
     button.title = name;
-    button.setAttribute("aria-label", `Палитра ${name}`);
+    button.setAttribute("aria-label", t("cmd.palette", { name }));
     button.style.background = gradientCss(palette(name));
     button.addEventListener("click", () => setCmap(name));
     el.paletteGrid.append(button);
@@ -452,7 +544,7 @@ function updateInfo() {
     : "—";
   el.crumbFile.textContent = state.filename || "—";
   el.inspectorNote.textContent = state.rows
-    ? `${state.unit || ""}${state.scale ? ` · ${state.scale.toFixed(2)} нм/px` : ""}`.trim() || "—"
+    ? `${state.unit || ""}${state.scale ? ` · ${state.scale.toFixed(2)} ${t("unit.nmPerPx")}` : ""}`.trim() || "—"
     : "—";
 
   el.metricDz.textContent = state.rows
@@ -462,7 +554,7 @@ function updateInfo() {
   if (el.infoVersion) el.infoVersion.textContent = `StarView ${APP_VERSION}`;
   if (el.appVersion) el.appVersion.textContent = `v${APP_VERSION}`;
   el.statusMeta.textContent = state.rows
-    ? `${label} · ${state.rows}×${state.cols}${state.scale ? ` · ${state.scale.toFixed(2)} нм/px` : ""}`
+    ? `${label} · ${state.rows}×${state.cols}${state.scale ? ` · ${state.scale.toFixed(2)} ${t("unit.nmPerPx")}` : ""}`
     : "—";
 }
 
@@ -606,14 +698,29 @@ function startAnnotation() {
 /* ------------------------------ отрисовка сцены ------------------------------ */
 
 function surfaceOptions() {
-  surface.setTheme(prefs.theme === "dark");
-  surface.setDetail(prefs.detail);
-  surface.setLight(prefs.light);
-  surface.setAxesMode(prefs.axes);
-  surface.setGridVisible(prefs.grid);
+  if (surface) surface.setTheme(prefs.theme === "dark");
+  if (surface) surface.setDetail(prefs.detail);
+  if (surface) surface.setLight(prefs.light);
+  if (surface) surface.setAxesMode(prefs.axes);
+  if (surface) surface.setGridVisible(prefs.grid);
 }
 
-function presentSurface(payload, { keepCut = false } = {}) {
+async function presentSurface(payload, { keepCut = false } = {}) {
+  if (!surface) {
+    setStatus("loading.proc", null, "busy");
+    try {
+      const SurfaceView = await ensureSurfaceModule();
+      surface = new SurfaceView($("canvas-container"), $("axes-canvas"));
+      surface.onAnnotationClick = openMarkDialog;
+      surface.onFlyChange = (on) => {
+        el.btnFly.classList.toggle("active", on);
+        setStatus(on ? "status.flyOn" : "status.flyOff");
+      };
+    } catch (e) {
+      showToast(t("toast.offlineStatic"), "error");
+      throw e;
+    }
+  }
   state.heights = payload.heights;
   state.colorValues = payload.colorValues || payload.heights;
   state.rows = payload.rows;
@@ -624,6 +731,12 @@ function presentSurface(payload, { keepCut = false } = {}) {
   state.max = payload.cmax;
   state.unit = payload.unit || "";
   state.scale = Number.isFinite(payload.scale) ? payload.scale : 0;
+  // Файл без размера скана: длины придётся показывать в пикселях — объясняем
+  // это один раз на документ, а не при каждом переключении канала.
+  if (!state.scale && state.scaleWarned !== state.sessionId) {
+    state.scaleWarned = state.sessionId;
+    showToast(t("toast.noScale"), "error");
+  }
   state.rangeMin = null;
   state.rangeMax = null;
   state.contrast = 0;
@@ -643,6 +756,9 @@ function presentSurface(payload, { keepCut = false } = {}) {
   if (!keepCut) {
     profilePanel.clear();
     state.cutLine = null;
+    // 3D-сцена сбрасывает разрез при перестройке поверхности — линия на
+    // 2D-карте должна исчезнуть вместе с ним, иначе остаётся висеть без профиля.
+    map.clearCut();
     el.stage.classList.remove("has-profile");
   }
 
@@ -681,7 +797,7 @@ async function loadChannels() {
       }
     }
 
-    presentSurface({
+    await presentSurface({
       heights,
       colorValues,
       rows: geometry.rows,
@@ -745,10 +861,42 @@ function updateFileThumb() {
   }
 }
 
+function isRemoteOrigin() {
+  return !(
+    location.hostname === "localhost" ||
+    location.hostname === "127.0.0.1" ||
+    location.hostname === "" ||
+    location.protocol === "file:"
+  );
+}
+
+/** Проверка доступности backend (единый helper для boot и handleFile). */
+async function checkBackendAvailability() {
+  const base = await apiBase();
+  let ok = false;
+  try {
+    const r = await fetch(`${base}/api/health`, { cache: "no-store" });
+    if (r.ok) {
+      const b = await r.json().catch(() => null);
+      if (b && b.status === "ok") ok = true;
+    }
+  } catch (e) { /* ignore */ }
+  const isRemote = isRemoteOrigin();
+  const key = isRemote ? "toast.offlineStatic" : "toast.offline";
+  return { ok, isRemote, key, base };
+}
+
 async function handleFile(file, options = {}) {
   if (state.busy) return;
   if (!file || !file.name.toLowerCase().endsWith(".spm")) {
     showToast(t("toast.notSpm"), "error");
+    return;
+  }
+
+  // На статическом сайте (без backend) загрузка невозможна — показываем подсказку.
+  const { ok: backendOk, key } = await checkBackendAvailability();
+  if (!backendOk) {
+    showToast(t(key) || t("toast.offline"), "error");
     return;
   }
 
@@ -774,7 +922,7 @@ async function handleFile(file, options = {}) {
 /* --------------------------- показ открытого файла --------------------------- */
 
 /** Показать результат загрузки: и из локального файла, и из библиотеки. */
-function applyUpload(result, options = {}) {
+async function applyUpload(result, options = {}) {
   state.sessionId = result.session_id;
   state.filename = result.filename;
   state.channels = result.channels;
@@ -789,7 +937,7 @@ function applyUpload(result, options = {}) {
   renderChannels();
 
   const heights = decodeFloat32(result.data.data_b64, result.data.rows, result.data.cols);
-  presentSurface({
+  await presentSurface({
     heights,
     colorValues: heights,
     rows: result.data.rows,
@@ -949,6 +1097,65 @@ function onCutReady(line) {
   buildProfile(line);
 }
 
+let currentMark = null;
+
+function openMarkDialog(mark) {
+  if (!mark || !el.markDialog) return;
+  currentMark = mark;
+  const width = Number(mark.width) || 0;
+  const height = Number(mark.height) || 0;
+  const isArea = width > 0 && height > 0;
+  const where = isArea
+    ? t("marks.area", {
+        w: formatValue(width),
+        h: formatValue(height),
+        col: formatValue(mark.col),
+        row: formatValue(mark.row),
+      })
+    : t("marks.point", { col: formatValue(mark.col), row: formatValue(mark.row) });
+  el.markTitle.textContent = mark.title || t("marks.none");
+  el.markMeta.textContent = [where, t("marks.by", { name: mark.author_name || "—" })].join(" · ");
+  el.markBody.textContent = mark.body || t("marks.noBody");
+  el.markBody.classList.toggle("is-empty", !mark.body);
+  // В режиме просмотра преподаватель правит и удаляет пометку прямо из сцены.
+  // Кнопки показываем только тем, кому сервер это разрешит: автор, владелец
+  // файла или администратор — иначе действие упадёт на проверке прав.
+  const user = account?.user;
+  const canManage = Boolean(
+    user &&
+      user.role === "teacher" &&
+      state.libraryId &&
+      (user.is_admin || mark.author_id === user.id || state.libraryOwnerId === user.id),
+  );
+  if (el.markActions) el.markActions.hidden = !canManage;
+  el.markDialog.hidden = false;
+  el.markClose.focus();
+}
+
+function editCurrentMark() {
+  if (!currentMark) return;
+  el.markDialog.hidden = true;
+  account?.openAnnotationEdit(currentMark);
+}
+
+async function deleteCurrentMark() {
+  if (!currentMark) return;
+  if (!window.confirm(t("marks.deleteConfirm", { title: currentMark.title || "" }))) return;
+  try {
+    await account.api(`/api/annotations/${currentMark.id}`, { method: "DELETE" });
+    state.annotations = state.annotations.filter((mark) => mark.id !== currentMark.id);
+    map.setAnnotations(state.annotations);
+    if (surface) surface.setAnnotations(state.annotations);
+    account.setFile(annotationFile());
+    account.render();
+    el.markDialog.hidden = true;
+    currentMark = null;
+    showToast(t("marks.deleted"), "success");
+  } catch (error) {
+    showToast(error.message, "error");
+  }
+}
+
 function onTogglePart(side) {
   surface.togglePart(side);
   map.setPartVisibility(surface.part1Visible, surface.part2Visible);
@@ -957,7 +1164,7 @@ function onTogglePart(side) {
 }
 
 function resetCut() {
-  surface.resetCut();
+  if (surface) surface.resetCut();
   map.clearCut();
   state.cutLine = null;
   state.mode = null;
@@ -966,6 +1173,11 @@ function resetCut() {
   syncToolButtons();
   setHint("hint.toolsIdle");
   setStatus("status.cutReset");
+}
+
+/** Длина в единицах канала, а без масштаба — в пикселях. */
+function lengthLabel(nm, px) {
+  return state.scale > 0 ? formatLength(nm) : `${formatValue(px)} ${t("unit.px")}`;
 }
 
 async function buildProfile(line) {
@@ -981,7 +1193,7 @@ async function buildProfile(line) {
     el.stage.classList.add("has-profile");
     setStatus(
       "status.profile",
-      { l: formatLength(payload.length_nm), dz: `${formatValue(payload.dz)} ${payload.unit}`.trim() },
+      { l: lengthLabel(payload.length_nm, payload.length_px), dz: `${formatValue(payload.dz)} ${payload.unit}`.trim() },
       "ok",
     );
   } catch (error) {
@@ -1042,7 +1254,7 @@ async function measureDistance(pair) {
     setStatus(
       "status.distance",
       {
-        l: formatLength(result.lateral_nm),
+        l: lengthLabel(result.lateral_nm, result.length_px),
         dz: `${formatValue(result.dz)} ${state.unit}`.trim(),
         slope: result.slope_deg.toFixed(1),
       },
@@ -1050,7 +1262,7 @@ async function measureDistance(pair) {
     );
     showToast(
       t("status.distance", {
-        l: formatLength(result.lateral_nm),
+        l: lengthLabel(result.lateral_nm, result.length_px),
         dz: `${formatValue(result.dz)} ${state.unit}`.trim(),
         slope: result.slope_deg.toFixed(1),
       }),
@@ -1066,7 +1278,6 @@ async function measureDistance(pair) {
 const PROCESSING_LABELS = {
   plane: "proc.plane",
   median: "proc.median",
-  rowlevel: "proc.rowlevel",
   smooth: "proc.smooth",
   reset: "proc.reset",
   undo: "proc.undo",
@@ -1088,7 +1299,7 @@ async function applyProcessing(action) {
 
     const data = result.data;
     const heights = decodeFloat32(data.data_b64, data.rows, data.cols);
-    presentSurface({
+    await presentSurface({
       heights,
       colorValues: heights,
       rows: data.rows,
@@ -1106,6 +1317,8 @@ async function applyProcessing(action) {
       setStatus("status.planeDone", { a: result.info.a?.toFixed(4) ?? "0", b: result.info.b?.toFixed(4) ?? "0" }, "ok");
     } else if (action === "reset") {
       setStatus("status.original", null, "ok");
+    } else if (action === "undo") {
+      setStatus("status.undoDone", null, "ok");
     } else {
       setStatus("status.filterDone", { name: t(PROCESSING_LABELS[action] || "card.processing") }, "ok");
     }
@@ -1130,7 +1343,7 @@ function setView(view) {
   });
   if (state.colorValues) {
     map.render();
-    surface.drawAxes();
+    if (surface) surface.drawAxes();
   }
 }
 
@@ -1212,6 +1425,82 @@ function applyColorRange() {
   drawHistogram();
 }
 
+/* -------------------------------- справка -------------------------------- */
+
+// Дерево справки живёт в help.js: разделы → статьи, отдельно для каждого языка.
+let helpArticleId = null;
+
+function helpItems() {
+  return helpFor(getLang()).groups.flatMap((group) => group.items);
+}
+
+function helpIndex(id) {
+  const index = helpItems().findIndex((item) => item.id === id);
+  return index < 0 ? 0 : index;
+}
+
+function showHelpArticle(id) {
+  const items = helpItems();
+  const index = helpIndex(id);
+  const item = items[index];
+  if (!item || !el.helpArticle) return;
+  helpArticleId = item.id;
+  el.helpArticle.replaceChildren();
+  const title = document.createElement("h3");
+  title.textContent = item.title;
+  el.helpArticle.append(title);
+  for (const text of item.body) {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = text;
+    el.helpArticle.append(paragraph);
+  }
+  el.helpNav?.querySelectorAll(".help-link").forEach((link) => {
+    link.classList.toggle("active", link.dataset.help === item.id);
+  });
+  if (el.helpCount) el.helpCount.textContent = `${index + 1} / ${items.length}`;
+  if (el.helpPrev) el.helpPrev.disabled = index === 0;
+  if (el.helpNext) el.helpNext.disabled = index === items.length - 1;
+  el.helpArticle.scrollTop = 0;
+}
+
+function renderHelp() {
+  if (!el.helpNav || !el.helpArticle) return;
+  const tree = helpFor(getLang());
+  if (el.helpIntro) el.helpIntro.textContent = tree.intro;
+  el.helpNav.replaceChildren();
+  for (const group of tree.groups) {
+    const box = document.createElement("div");
+    box.className = "help-group";
+    const head = document.createElement("div");
+    head.className = "help-group-title";
+    head.textContent = group.title;
+    box.append(head);
+    for (const item of group.items) {
+      const link = document.createElement("button");
+      link.type = "button";
+      link.className = "help-link";
+      link.dataset.help = item.id;
+      link.textContent = item.title;
+      link.addEventListener("click", () => showHelpArticle(item.id));
+      box.append(link);
+    }
+    el.helpNav.append(box);
+  }
+  showHelpArticle(helpArticleId || tree.groups[0].items[0].id);
+}
+
+function stepHelp(delta) {
+  const items = helpItems();
+  const next = Math.min(items.length - 1, Math.max(0, helpIndex(helpArticleId) + delta));
+  showHelpArticle(items[next].id);
+}
+
+function openHelp() {
+  if (!el.helpDialog) return;
+  el.helpDialog.hidden = false;
+  renderHelp();
+}
+
 /* --------------------------------- язык --------------------------------- */
 
 function hintKeyForMode() {
@@ -1228,6 +1517,11 @@ function applyLanguage(code) {
   savePrefs();
 
   applyStatic();
+  document.title = t("app.title");
+  renderHelp();
+  if (offlineBannerKey && el.offlineBanner && !el.offlineBanner.hidden) {
+    el.offlineBannerText.textContent = t(offlineBannerKey);
+  }
   renderStatus();
   renderChannels();
   renderFileList();
@@ -1239,6 +1533,7 @@ function applyLanguage(code) {
   if (!el.commandPalette.hidden) renderCommands(el.commandInput.value);
   renderParameters(state.lastParams, state.paramsScope);
   if (account && account.user) account.render();
+  if (libraryDialog?.isOpen) libraryDialog.render();
   el.gallerySearch.placeholder = t("gallery.search");
   el.commandInput.placeholder = t("command.placeholder");
 }
@@ -1252,19 +1547,20 @@ function applyTheme(theme) {
   document.body.classList.toggle("light-theme", value === "light");
   el.theme.value = value;
   if (surface) {
-    surface.setTheme(value === "dark");
-    surface.drawAxes();
+         if (surface) surface.setTheme(value === "dark");
+    if (surface) surface.drawAxes();
   }
   if (map) map.render();
   if (profilePanel) profilePanel.refresh();
   if (!el.colorDialog.hidden) drawHistogram();
 }
 
-function applySimple(on) {
-  prefs.simple = Boolean(on);
-  document.body.classList.toggle("simplified", prefs.simple);
-  if (el.btnSimple) el.btnSimple.classList.toggle("active", prefs.simple);
-  try { localStorage.setItem("afm-prefs", JSON.stringify(prefs)); } catch (e) {}
+
+function node(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined && text !== null) element.textContent = text;
+  return element;
 }
 
 let taskScenario = null;
@@ -1280,7 +1576,7 @@ function handleTaskFile() {
       taskStep = 0;
       renderTask();
     } catch (e) {
-      if (el.taskContent) el.taskContent.textContent = t("task.parseError") || "Ошибка разбора JSON";
+      if (el.taskContent) el.taskContent.textContent = t("task.parseError");
     }
   };
   reader.readAsText(file);
@@ -1296,18 +1592,19 @@ function renderTask() {
   const steps = Array.isArray(taskScenario.steps) ? taskScenario.steps : [];
   const step = steps[taskStep];
   if (!step) {
-    el.taskContent.append(node("p", null, t("task.done") || "Все шаги выполнены."));
+    el.taskContent.append(node("p", null, t("task.done")));
+
     return;
   }
   el.taskContent.append(node("p", null, `${taskStep + 1}/${steps.length}: ${step.instruction || ""}`));
-  const check = node("button", "btn", t("task.check") || "Проверить");
+  const check = node("button", "btn", t("task.check"));
   check.type = "button";
   check.addEventListener("click", () => checkTaskStep(step));
   el.taskContent.append(check);
   const result = node("p", "muted", "");
   result.id = "task-result";
   el.taskContent.append(result);
-  const next = node("button", "btn ghost", t("task.next") || "Далее");
+  const next = node("button", "btn ghost", t("task.next"));
   next.type = "button";
   next.addEventListener("click", () => { if (taskStep < steps.length - 1) { taskStep += 1; renderTask(); } });
   el.taskContent.append(next);
@@ -1315,17 +1612,17 @@ function renderTask() {
 
 function checkTaskStep(step) {
   const res = document.getElementById("task-result");
-  if (!step || !step.check) { if (res) res.textContent = t("task.noCheck") || "Нет критерия проверки."; return; }
+  if (!step || !step.check) { if (res) res.textContent = t("task.noCheck"); return; }
   const c = step.check;
   const params = state.lastParams || {};
   const value = params[c.param];
   const expected = Number(c.expected);
   const tol = Number(c.tolerance || 0);
-  if (!Number.isFinite(value)) { if (res) res.textContent = t("task.noData") || "Нет данных. Сначала загрузите файл и посчитайте параметр."; return; }
+  if (!Number.isFinite(value)) { if (res) res.textContent = t("task.noData"); return; }
   const ok = Math.abs(value - expected) <= tol;
   if (res) res.textContent = ok
-    ? (t("task.ok") || "Верно") + ` (${value.toFixed(3)} ≈ ${expected})`
-    : (t("task.fail") || "Не совпадает") + ` (${value.toFixed(3)} vs ${expected}, допуск ${tol})`;
+    ? t("task.ok") + ` (${value.toFixed(3)} ≈ ${expected})`
+    : t("task.fail") + ` (${value.toFixed(3)} vs ${expected}, ${t("task.tolerance", { tol })})`;
 }
 function isDark() {
   return document.body.classList.contains("dark-theme");
@@ -1358,7 +1655,7 @@ function resetLayout() {
   applyLayout();
   savePrefs();
   map.drawOverlay();
-  surface.drawAxes();
+  if (surface) surface.drawAxes();
 }
 
 function applyLight() {
@@ -1392,7 +1689,7 @@ function applyDetail(value) {
   el.viewDetail.value = String(prefs.detail);
   savePrefs();
   if (!surface || !state.heights) return;
-  surface.setDetail(prefs.detail);
+  if (surface) surface.setDetail(prefs.detail);
   surface.build(state.heights, state.rows, state.cols, state.gmin, state.gmax);
   surface.setZScale(prefs.zScale);
   surface.setAspect(prefs.aspect);
@@ -1400,6 +1697,8 @@ function applyDetail(value) {
   profilePanel.clear();
   el.stage.classList.remove("has-profile");
   state.cutLine = null;
+  // Перестройка поверхности сбрасывает разрез в 3D — убираем и линию на карте.
+  map.clearCut();
 }
 
 function applyZScale(value) {
@@ -1420,7 +1719,6 @@ function applyAspect(value) {
 
 function applyPrefs() {
   applyTheme(prefs.theme);
-  applySimple(prefs.simple);
   applyLayout();
   applyLight();
   applyAxes(prefs.axes);
@@ -1453,10 +1751,10 @@ function commandItems() {
     { label: t("cmd.cut"), hint: "C", run: () => setMode("cut") },
     { label: t("cmd.roughness"), hint: "M", run: () => setMode("roughness") },
     { label: t("cmd.distance"), hint: "D", run: () => setMode("distance") },
+    { label: t("cmd.annotate"), hint: "N", run: startAnnotation },
     { label: t("cmd.resetCut"), run: resetCut },
     { label: t("cmd.plane"), run: () => applyProcessing("plane") },
     { label: t("cmd.median"), run: () => applyProcessing("median") },
-    { label: t("cmd.rowlevel"), run: () => applyProcessing("rowlevel") },
     { label: t("cmd.smooth"), run: () => applyProcessing("smooth") },
     { label: t("cmd.original"), run: () => applyProcessing("reset") },
     { label: t("cmd.undo"), hint: "Ctrl Z", run: () => applyProcessing("undo") },
@@ -1464,12 +1762,13 @@ function commandItems() {
     { label: t("cmd.zoomReset"), hint: "0", run: () => map.resetZoom() },
     { label: t("cmd.save"), run: () => account?.saveCurrent() },
     { label: t("cmd.account"), run: () => account?.open("profile") },
-    { label: t("cmd.library"), run: () => account?.open("library") },
+    { label: t("cmd.library"), run: openLibrary },
+    { label: t("cmd.analysis"), hint: "Ctrl+Shift+A", run: () => analysisPanel?.toggle() },
     { label: t("cmd.color"), run: openColorDialog },
     { label: t("cmd.settings"), run: () => { el.settingsDialog.hidden = false; } },
-    { label: t("cmd.help"), hint: "?", run: () => { el.helpDialog.hidden = false; } },
+    { label: t("cmd.help"), hint: "?", run: openHelp },
+    { label: t("docs.title"), run: () => { if (el.docsDialog) el.docsDialog.hidden = false; } },
     { label: t("cmd.theme"), run: () => applyTheme(isDark() ? "light" : "dark") },
-    { label: t("app.simple"), run: () => applySimple(!prefs.simple) },
     ...Object.keys(PALETTES).map((name) => ({
       label: t("cmd.palette", { name }),
       run: () => setCmap(name),
@@ -1529,6 +1828,7 @@ function runCommand(index) {
   item.run();
 }
 
+/** Дополнительные диалоги, которые не лежат в el напрямую. */
 function openCommands() {
   el.commandPalette.hidden = false;
   el.commandInput.value = "";
@@ -1543,11 +1843,14 @@ function closeCommands() {
 /* --------------------------------- действия --------------------------------- */
 
 function resetView() {
+  // До открытия файла 3D-сцены ещё нет: горячая клавиша R не должна падать.
+  if (!surface) return;
   surface.resetView();
   setStatus("status.viewReset");
 }
 
 function toggleFly() {
+  if (!surface) return;
   surface.setFly(!surface.isFlying);
 }
 
@@ -1560,6 +1863,10 @@ function cycleAxes() {
 }
 
 function takeScreenshot() {
+  if (!surface) {
+    showToast(t("status.noFile"), "error");
+    return;
+  }
   let shot = null;
   try {
     shot = surface.screenshotCanvas(2);
@@ -1617,6 +1924,32 @@ function takeScreenshot() {
 
 function openFolderPicker() {
   el.folderInput.click();
+}
+
+/* ------------------------------ библиотека ------------------------------ */
+
+/** Открыть окно библиотеки: файлы на сервере, загрузка и публикация. */
+function openLibrary() {
+  if (!account?.user) {
+    showToast(t("library.authRequired"), "error");
+    account?.open("profile");
+    return;
+  }
+  libraryDialog?.show();
+}
+
+/** Показать файл из библиотеки в сцене (из кабинета или из диалога). */
+async function openLibraryItem(item) {
+  try {
+    const result = await account.api(`/api/library/${item.id}/open`);
+    applyUpload(result);
+    libraryDialog?.close();
+    account.close();
+    setStatus("status.opened", { name: result.filename }, "ok");
+    showToast(t("status.opened", { name: result.filename }), "success");
+  } catch (error) {
+    showToast(error.message, "error");
+  }
 }
 
 /* ------------------------- сохранённая папка (FS Access API) ------------------------- */
@@ -1677,21 +2010,21 @@ async function openFolderWithSave() {
     if (files.length) gallery.show(files, handle.name || "folder");
     else showToast(t("gallery.empty"), "info");
   } catch (e) {
-    if (e && e.name !== "AbortError") showToast(t("status.folderFailed") || "Не удалось открыть папку", "error");
+    if (e && e.name !== "AbortError") showToast(t("status.folderFailed"), "error");
   }
 }
 
 async function reopenSavedFolder() {
   const handle = await _loadFolderHandle();
-  if (!handle) { showToast(t("status.noSavedFolder") || "Нет сохранённой папки", "info"); return; }
+  if (!handle) { showToast(t("status.noSavedFolder"), "info"); return; }
   try {
     const perm = await handle.requestPermission({ mode: "read" });
-    if (perm !== "granted") { showToast(t("status.noAccess") || "Нет доступа к папке", "error"); return; }
+    if (perm !== "granted") { showToast(t("status.noAccess"), "error"); return; }
     const files = await _walkDirectory(handle, "");
     if (files.length) gallery.show(files, handle.name || "folder");
     else showToast(t("gallery.empty"), "info");
   } catch (e) {
-    showToast(t("status.folderFailed") || "Не удалось открыть папку", "error");
+    showToast(t("status.folderFailed"), "error");
   }
 }
 
@@ -1713,7 +2046,7 @@ function bindEvents() {
   el.btnOpen.addEventListener("click", () => el.fileInput.click());
   el.emptyOpen.addEventListener("click", () => el.fileInput.click());
 
-  for (const button of [el.browseBtn, el.btnFolder, el.emptyFolder, el.galleryPick]) {
+  for (const button of [el.btnFolder, el.emptyFolder, el.galleryPick]) {
     button.addEventListener("click", openFolderWithSave);
   }
 
@@ -1724,7 +2057,6 @@ function bindEvents() {
   el.folderInput.addEventListener("change", handleFolderInput);
   if (el.galleryReopen) el.galleryReopen.addEventListener("click", reopenSavedFolder);
 
-  el.btnCommand.addEventListener("click", openCommands);
   el.commandInput.addEventListener("input", () => renderCommands(el.commandInput.value));
   el.commandInput.addEventListener("keydown", (event) => {
     if (event.key === "ArrowDown") {
@@ -1771,7 +2103,6 @@ function bindEvents() {
 
   el.procPlane.addEventListener("click", () => applyProcessing("plane"));
   el.procMedian.addEventListener("click", () => applyProcessing("median"));
-  el.procRowLevel.addEventListener("click", () => applyProcessing("rowlevel"));
   el.procSmooth.addEventListener("click", () => applyProcessing("smooth"));
   el.procReset.addEventListener("click", () => applyProcessing("reset"));
   el.procUndo.addEventListener("click", () => applyProcessing("undo"));
@@ -1923,16 +2254,38 @@ function bindEvents() {
   el.settingsClose.addEventListener("click", () => {
     el.settingsDialog.hidden = true;
   });
+  if (el.offlineBannerClose) {
+    el.offlineBannerClose.addEventListener("click", hideOfflineBanner);
+  }
   el.settingsResetLayout.addEventListener("click", resetLayout);
 
-    el.btnHelp.addEventListener("click", () => { el.helpDialog.hidden = false; });
-  if (el.btnSimple) el.btnSimple.addEventListener("click", () => applySimple(!prefs.simple));
-  if (el.btnTask) el.btnTask.addEventListener("click", () => { if (el.taskDialog) el.taskDialog.hidden = false; });
+    el.btnLibrary?.addEventListener("click", openLibrary);
+  el.markEdit?.addEventListener("click", editCurrentMark);
+  el.markDelete?.addEventListener("click", deleteCurrentMark);
+  el.btnHelp.addEventListener("click", openHelp);
+  el.helpPrev?.addEventListener("click", () => stepHelp(-1));
+  el.helpNext?.addEventListener("click", () => stepHelp(1));
+  el.helpNav?.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const links = [...el.helpNav.querySelectorAll(".help-link")];
+    const index = links.indexOf(document.activeElement);
+    if (index < 0) return;
+    event.preventDefault();
+    const target = Math.min(links.length - 1, Math.max(0, index + (event.key === "ArrowDown" ? 1 : -1)));
+    links[target].focus();
+  });
+  if (el.btnTask) el.btnTask.addEventListener("click", () => { account.setTab("assignments"); account.open("assignments"); });
   if (el.taskClose) el.taskClose.addEventListener("click", () => { if (el.taskDialog) el.taskDialog.hidden = true; });
   if (el.taskLoad) el.taskLoad.addEventListener("click", () => el.taskFile?.click());
   if (el.taskFile) el.taskFile.addEventListener("change", handleTaskFile);
   el.helpClose.addEventListener("click", () => {
     el.helpDialog.hidden = true;
+  });
+  el.markClose.addEventListener("click", () => {
+    el.markDialog.hidden = true;
+  });
+  el.markDialog.addEventListener("click", (event) => {
+    if (event.target === el.markDialog) el.markDialog.hidden = true;
   });
   if (el.btnDocs) el.btnDocs.addEventListener("click", () => { if (el.docsDialog) el.docsDialog.hidden = false; });
   if (el.docsClose) el.docsClose.addEventListener("click", () => { if (el.docsDialog) el.docsDialog.hidden = true; });
@@ -1958,14 +2311,17 @@ function bindEvents() {
     if (event.target === el.galleryDialog) gallery.close();
   });
 
-  for (const dialog of [el.colorDialog, el.settingsDialog, el.helpDialog, el.docsDialog]) {
+  for (const dialog of [el.colorDialog, el.settingsDialog, el.helpDialog, el.docsDialog, el.taskDialog]) {
     dialog.addEventListener("click", (event) => {
       if (event.target === dialog) dialog.hidden = true;
     });
   }
 
   document.addEventListener("keydown", (event) => {
-    const inField = event.target.matches("input, select, textarea");
+    // У события, отправленного самому документу (расширения, программный вызов),
+    // target может быть без matches — без проверки падал весь обработчик клавиш.
+    const inField =
+      event.target instanceof Element && event.target.matches("input, select, textarea");
     const key = event.key.toLowerCase();
     const code = event.code;
 
@@ -1973,6 +2329,24 @@ function bindEvents() {
       event.preventDefault();
       if (el.commandPalette.hidden) openCommands();
       else closeCommands();
+      return;
+    }
+
+    // Esc закрывает любую открытую панель, даже если фокус стоит в поле ввода
+    // (поиск в папке, адрес API, файл сценария задания).
+    if (key === "escape" || code === "Escape") {
+      el.colorDialog.hidden = true;
+      el.settingsDialog.hidden = true;
+      el.helpDialog.hidden = true;
+      el.docsDialog.hidden = true;
+      el.taskDialog.hidden = true;
+      el.markDialog.hidden = true;
+      libraryDialog?.close();
+      account?.close();
+      account?.closeAnnotationDialog();
+      closeCommands();
+      if (gallery) gallery.close();
+      if (surface && surface.isFlying) surface.setFly(false);
       return;
     }
 
@@ -1990,21 +2364,15 @@ function bindEvents() {
       return;
     }
 
+    if ((event.ctrlKey || event.metaKey) && event.shiftKey && (key === "a" || code === "KeyA")) {
+      event.preventDefault();
+      analysisPanel?.toggle();
+      return;
+    }
+
     // Одиночные буквы не должны перехватывать системные сочетания
     // (Ctrl+Shift+R = перезагрузка страницы, а не «сбросить вид»).
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-
-    if (key === "escape" || code === "Escape") {
-      el.colorDialog.hidden = true;
-      el.settingsDialog.hidden = true;
-      el.helpDialog.hidden = true;
-      account?.close();
-      account?.closeAnnotationDialog();
-      closeCommands();
-      if (gallery) gallery.close();
-      if (surface && surface.isFlying) surface.setFly(false);
-      return;
-    }
 
     // В режиме полёта WASD принадлежат камере, а не горячим клавишам.
     if (surface && surface.isFlying) return;
@@ -2013,8 +2381,8 @@ function bindEvents() {
     if (key === "c" || code === "KeyC") setMode("cut");
     if (key === "m" || code === "KeyM") setMode("roughness");
     if (key === "d" || code === "KeyD") setMode("distance");
+    if (key === "n" || code === "KeyN") startAnnotation();
     if (key === "f" || code === "KeyF") toggleFly();
-    if (key === "s" || code === "KeyS") applySimple(!prefs.simple);
     if (key === "1" || code === "Digit1") setView("3d");
     if (key === "2" || code === "Digit2") setView("2d");
     if (key === "3" || code === "Digit3") setView("split");
@@ -2026,7 +2394,50 @@ function bindEvents() {
   window.addEventListener("resize", () => {
     map.drawOverlay();
     profilePanel.refresh();
-    surface.drawAxes();
+    if (surface) surface.drawAxes();
+  });
+}
+
+function bindMovableDialog(dialogEl) {
+  if (!dialogEl) return;
+  const header = dialogEl?.querySelector('.dialog-head');
+  if (!header) return;
+  const box = header.parentElement;
+  if (!header) return;
+  let dragging = false;
+  let start = null;
+  let origin = null;
+
+  header.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    const rect = dialogEl.getBoundingClientRect();
+    start = { x: event.clientX, y: event.clientY };
+    origin = { x: rect.left, y: rect.top };
+    dragging = true;
+    try { dialogEl.setPointerCapture(event.pointerId); } catch (e) { /* ignore */ }
+    event.preventDefault();
+  });
+
+  window.addEventListener('pointermove', (event) => {
+    if (!dragging || !start || !origin) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    const left = origin.x + dx;
+    const top = origin.y + dy;
+    const maxX = window.innerWidth - rect.width;
+    const maxY = window.innerHeight - rect.height;
+    dialogEl.style.left = `${Math.max(0, Math.min(left, maxX))}px`;
+    dialogEl.style.top = `${Math.max(0, Math.min(top, maxY))}px`;
+    dialogEl.style.right = 'auto';
+    dialogEl.style.bottom = 'auto';
+    dialogEl.style.margin = '0';
+    dialogEl.dataset.moved = '1';
+  });
+
+  window.addEventListener('pointerup', () => {
+    dragging = false;
+    start = null;
+    origin = null;
   });
 }
 
@@ -2065,7 +2476,7 @@ function bindResizers() {
         savePrefs();
         map.drawOverlay();
         profilePanel.refresh();
-        surface.drawAxes();
+        if (surface) surface.drawAxes();
       };
 
       window.addEventListener("pointermove", move);
@@ -2100,7 +2511,7 @@ function bindResizers() {
         window.removeEventListener("pointerup", up);
         savePrefs();
         map.drawOverlay();
-        surface.drawAxes();
+        if (surface) surface.drawAxes();
       };
 
       window.addEventListener("pointermove", move);
@@ -2114,22 +2525,32 @@ function bindDrop() {
   const stage = el.stage;
   let depth = 0;
 
-  stage.addEventListener("dragenter", (event) => {
-    event.preventDefault();
+  const isFileDrag = (event) => {
+    const types = event.dataTransfer?.types;
+    return Boolean(types && Array.from(types).includes("Files"));
+  };
+  const highlight = (on) => stage?.classList.toggle("is-dragover", on);
+
+  // Теперь перетаскивание .spm работает по всему окну, а не только по сценам.
+  // Раньше бросок на панель «Данные» или «Свойства» закрывал страницу в браузере;
+  // сейчас курсор подсвечивается (красная обводка + подсказка) и бросок открывает файл.
+  document.addEventListener("dragenter", (event) => {
+    if (!isFileDrag(event)) return;
     depth += 1;
-    stage.classList.add("is-dragover");
+    highlight(true);
   });
-  stage.addEventListener("dragover", (event) => {
-    event.preventDefault();
+  document.addEventListener("dragover", (event) => {
+    if (isFileDrag(event)) event.preventDefault();
   });
-  stage.addEventListener("dragleave", () => {
+  document.addEventListener("dragleave", (event) => {
+    if (!isFileDrag(event)) return;
     depth = Math.max(0, depth - 1);
-    if (!depth) stage.classList.remove("is-dragover");
+    if (!depth) highlight(false);
   });
-  stage.addEventListener("drop", (event) => {
+  document.addEventListener("drop", (event) => {
     event.preventDefault();
     depth = 0;
-    stage.classList.remove("is-dragover");
+    highlight(false);
     const files = Array.from(event.dataTransfer?.files || []);
     if (!files.length) return;
     if (files.length === 1) {
@@ -2143,13 +2564,89 @@ function bindDrop() {
     }
     gallery.show(spm, "");
   });
-
-  // Браузер иначе открывает файл вместо страницы.
-  document.addEventListener("dragover", (event) => event.preventDefault());
-  document.addEventListener("drop", (event) => event.preventDefault());
 }
 
 /* ---------------------------------- запуск ---------------------------------- */
+
+/** Ловушка фокуса в модальных диалогах (WCAG 2.1.2) + возврат фокуса. */
+function setupDialogFocusTrap() {
+  const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  const openers = new WeakMap();
+  const traps = new WeakSet();
+
+  function focusables(dlg) {
+    return [...dlg.querySelectorAll(FOCUSABLE)].filter((el) => {
+      // видимые элементы (offsetParent === null у position:fixed, поэтому проверяем getClientRects)
+      return el.getClientRects().length > 0 || el === document.activeElement;
+    });
+  }
+
+  function onKeydown(event) {
+    if (event.key !== "Tab") return;
+    const dlg = event.currentTarget;
+    const list = focusables(dlg);
+    if (!list.length) {
+      // нет фокусируемых — держим фокус на самом диалоге
+      if (dlg.tabIndex < 0) dlg.tabIndex = -1;
+      event.preventDefault();
+      dlg.focus();
+      return;
+    }
+    const first = list[0];
+    const last = list[list.length - 1];
+    if (event.shiftKey) {
+      if (document.activeElement === first || !dlg.contains(document.activeElement)) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else {
+      if (document.activeElement === last || !dlg.contains(document.activeElement)) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  }
+
+  const observer = new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      if (m.type !== "attributes" || m.attributeName !== "hidden") continue;
+      const dlg = m.target;
+      if (!dlg || typeof dlg.matches !== "function" || !dlg.matches('[role="dialog"]')) continue;
+      if (dlg.hidden) {
+        // закрытие — возвращаем фокус
+        const opener = openers.get(dlg);
+        if (opener && document.contains(opener)) {
+          try { opener.focus(); } catch (e) { /* ignore */ }
+        }
+        openers.delete(dlg);
+        if (traps.has(dlg)) {
+          dlg.removeEventListener("keydown", onKeydown);
+          traps.delete(dlg);
+        }
+      } else {
+        // открытие — запоминаем инициатора и фокусируем первый элемент
+        const active = document.activeElement;
+        if (active && !dlg.contains(active)) openers.set(dlg, active);
+        if (!traps.has(dlg)) {
+          dlg.addEventListener("keydown", onKeydown);
+          traps.add(dlg);
+        }
+        requestAnimationFrame(() => {
+          const list = focusables(dlg);
+          if (list.length) list[0].focus();
+          else {
+            if (dlg.tabIndex < 0) dlg.tabIndex = -1;
+            dlg.focus();
+          }
+        });
+      }
+    }
+  });
+
+  document.querySelectorAll('[role="dialog"]').forEach((dlg) => {
+    observer.observe(dlg, { attributes: true, attributeFilter: ["hidden"] });
+  });
+}
 
 async function boot() {
   profilePanel = new ProfilePanel({
@@ -2161,29 +2658,34 @@ async function boot() {
     onClose: () => el.stage.classList.remove("has-profile"),
   });
 
-  surface = new SurfaceView($("canvas-container"), $("axes-canvas"));
-  surface.onFlyChange = (on) => {
-    el.btnFly.classList.toggle("active", on);
-    setStatus(on ? "status.flyOn" : "status.flyOff");
-  };
-
   map = new MapView(el.mapCanvas, el.mapOverlay, el.mapEmpty, el.mapWrap);
   map.onRoughness = calculateRoughness;
   map.onCut = onCutReady;
   map.onCutCleared = () => {
-    surface.resetCut();
+    if (surface) surface.resetCut();
     map.setPartVisibility(true, true);
     state.cutLine = null;
     profilePanel.clear();
     el.stage.classList.remove("has-profile");
   };
   map.onDistance = measureDistance;
-  map.onAnnotate = (point) => {
+  map.onAnnotate = (selection) => {
     state.mode = null;
     syncToolButtons();
     setHint("hint.toolsIdle");
-    account?.openAnnotationDialog(point);
+    if (selection?.rect) {
+      const { x1, y1, x2, y2 } = selection.rect;
+      account?.openAnnotationDialog({
+        col: (x1 + x2) / 2,
+        row: (y1 + y2) / 2,
+        width: x2 - x1,
+        height: y2 - y1,
+      });
+      return;
+    }
+    account?.openAnnotationDialog(selection);
   };
+  map.onAnnotationClick = openMarkDialog;
   map.onTogglePart = onTogglePart;
   map.onReset = () => {
     resetCut();
@@ -2227,30 +2729,41 @@ async function boot() {
       annotationPoint: el.annotationPoint,
       annotationTitle: el.annotationTitle,
       annotationBody: el.annotationBody,
+      annotationSave: el.annotationSave,
+      annotationCancel: el.annotationCancel,
     },
     callbacks: {
       toast: showToast,
+      onTasks: (tasks) => {
+        if (!el.btnTask) return;
+        el.btnTask.hidden = tasks.length === 0;
+        el.btnTask.title = tasks.length ? `${t("app.task")} · ${tasks.length}` : t("app.task");
+      },
+      onTaskScenario: () => {
+        if (el.taskDialog) el.taskDialog.hidden = false;
+      },
       cmap: () => state.cmap,
       getFile: () => ({ sessionId: state.sessionId, filename: state.filename }),
       onAuthChange: (user) => {
         state.user = user;
         updateAccountContext();
+        // После выхода серверные файлы недоступны — окно библиотеки закрываем.
+        if (!user) libraryDialog?.close();
       },
-      onOpenLibrary: async (item) => {
-        try {
-          const result = await account.api(`/api/library/${item.id}/open`);
-          applyUpload(result);
-          account.close();
-          setStatus("status.opened", { name: result.filename }, "ok");
-          showToast(t("status.opened", { name: result.filename }), "success");
-        } catch (error) {
-          showToast(error.message, "error");
-        }
-      },
+      onOpenLibrary: (item) => openLibraryItem(item),
       onRequestAnnotate: () => startAnnotation(),
       onStartAnnotate: () => startAnnotation(),
       onAnnotationAdded: (mark) => {
         state.annotations = [...state.annotations, mark];
+        map.setAnnotations(state.annotations);
+        surface.setAnnotations(state.annotations);
+        account.setFile(annotationFile());
+        account.render();
+      },
+      onAnnotationUpdated: (mark) => {
+        state.annotations = state.annotations.map((entry) =>
+          entry.id === mark.id ? mark : entry,
+        );
         map.setAnnotations(state.annotations);
         surface.setAnnotations(state.annotations);
         account.setFile(annotationFile());
@@ -2262,9 +2775,78 @@ async function boot() {
         surface.setAnnotations(state.annotations);
         account.setFile(annotationFile());
         account.render();
+        if (libraryDialog?.isOpen) libraryDialog.load();
       },
     },
   });
+
+  libraryDialog = new LibraryDialog({
+    dialog: el.libraryDialog,
+    grid: el.libraryGrid,
+    empty: el.libraryEmpty,
+    count: el.libraryCount,
+    search: el.librarySearch,
+    sort: el.librarySort,
+    addBtn: el.libraryAdd,
+    localBtn: el.libraryLocal,
+    folderBtn: el.librarySaveFolder,
+    folderInput: el.libraryFolderInput,
+    foldersEl: el.libraryFolders,
+    foldersList: el.libraryFoldersList,
+    foldersCount: el.libraryFoldersCount,
+    crumbsEl: el.libraryCrumbs,
+    barEl: el.libraryBar,
+    closeBtn: el.libraryClose,
+    input: el.libraryInput,
+    status: el.libraryStatus,
+    request: (path, options) => account.api(path, options),
+    onOpen: (item) => openLibraryItem(item),
+    onLocal: openFolderWithSave,
+    toast: showToast,
+    getColor: () => palette(state.cmap),
+  });
+
+  analysisPanel = new AnalysisPanel({
+    dialog: el.analysisDialog,
+    closeBtn: el.analysisClose,
+    heightSelect: el.analysisHeight,
+    secondSelect: el.analysisSecond,
+    runBtn: el.analysisRun,
+    exportBtn: el.analysisExport,
+    geoBtn: el.analysisGeo,
+    deleteBtn: el.analysisDelete,
+    undoBtn: el.analysisUndo,
+    spinner: el.analysisSpinner,
+    body: el.analysisBody,
+    status: el.analysisStatus,
+    request: (path, options) => account.api(path, options),
+    getContext: () => ({
+      sessionId: state.sessionId,
+      channels: state.channels,
+      labels: state.labels,
+      height: state.geometryChannel,
+      second: pickSecondChannel(state.channels, state.geometryChannel),
+    }),
+    onPoints: (points) => map.setMarkers(points),
+    onCells: (cells) => map.setCells(cells),
+    onSelect: (index) => map.setSelectedCell(index),
+    toast: showToast,
+  });
+  map.onCellPick = (index) => analysisPanel.selectCell(index);
+  el.btnAnalysis?.addEventListener("click", () => analysisPanel.toggle());
+  el.cellsBtn?.addEventListener("click", () => {
+    analysisPanel.open();
+  });
+  bindMovableDialog($("analysis-dialog"));
+  bindMovableDialog($("gallery-dialog"));
+  bindMovableDialog($("library-dialog"));
+  bindMovableDialog($("color-dialog"));
+  bindMovableDialog($("settings-dialog"));
+  bindMovableDialog($("help-dialog"));
+  bindMovableDialog($("docs-dialog"));
+  bindMovableDialog($("account-dialog"));
+  bindMovableDialog($("task-dialog"));
+  bindMovableDialog($("command-palette"));
 
   applyPrefs();
   applyStatic();
@@ -2273,6 +2855,7 @@ async function boot() {
   renderFileList();
   syncToolButtons();
   setView(state.view);
+  setupDialogFocusTrap();
   bindEvents();
   bindResizers();
   bindDrop();
@@ -2283,14 +2866,18 @@ async function boot() {
   state.user = account.user;
   updateAccountContext();
 
-  const base = await apiBase();
-  try {
-    const response = await fetch(`${base}/api/health`, { cache: "no-store" });
-    if (!response.ok) throw new Error(String(response.status));
+  const { ok: backendOk, key } = await checkBackendAvailability();
+  if (backendOk) {
     setStatus("status.readyHint", null, "ok");
-  } catch (err) {
-    setStatus("toast.offline", null, "error");
-    showToast(t("toast.offline"), "error");
+    if (el.offlineBanner) el.offlineBanner.hidden = true;
+  } else if (isRemoteOrigin()) {
+    // На статическом сайте backend отсутствует штатно: не показываем ошибку
+    // на старте, чтобы экран совпадал с обычным рабочим состоянием.
+    // Предупреждение появится только при попытке загрузить .spm.
+    setStatus("status.readyHint", null, "idle");
+  } else {
+    setStatus(key, null, "error");
+    showToast(t(key) || t("toast.offline"), "error");
   }
 }
 
