@@ -483,9 +483,9 @@
     <span class="version" id="app-version">v1.1-edu</span>
   </footer>
 
-  <div class="dialog movable-dialog" id="gallery-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="gallery-title">
+  <div class="dialog" id="gallery-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="gallery-title">
     <div class="dialog-box gallery-box movable">
-      <header class="dialog-head gallery-resizer">
+      <header class="dialog-head">
         <div class="dialog-head-text">
           <h2 class="dialog-title" id="gallery-title" data-i18n="gallery.title">Папка</h2>
           <p class="dialog-sub" id="gallery-count">—</p>
@@ -522,9 +522,9 @@
     </div>
   </div>
 
-  <div class="dialog movable-dialog" id="analysis-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="analysis-title">
+  <div class="dialog" id="analysis-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="analysis-title">
     <div class="dialog-box analysis-box movable">
-      <header class="dialog-head analysis-resizer">
+      <header class="dialog-head">
         <div class="dialog-head-text">
           <h2 class="dialog-title" id="analysis-title" data-i18n="analysis.title">ИИ-анализ клеток</h2>
           <p class="dialog-sub" data-i18n="analysis.subtitle">Границы по нескольким каналам и разбор по шаблону</p>
@@ -553,9 +553,9 @@
     </div>
   </div>
 
-  <div class="dialog movable-dialog" id="library-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="library-title">
+  <div class="dialog" id="library-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="library-title">
     <div class="dialog-box gallery-box movable">
-      <header class="dialog-head library-resizer">
+      <header class="dialog-head">
         <div class="dialog-head-text">
           <h2 class="dialog-title" id="library-title" data-i18n="library.title">Библиотека</h2>
           <p class="dialog-sub" id="library-count" data-i18n="library.subtitle">Файлы на сервере: открыть и опубликовать</p>
@@ -605,8 +605,8 @@
     </div>
   </div>
 
-  <div class="palette movable-dialog" id="command-palette" hidden role="dialog" aria-modal="true" data-i18n-aria="command.title">
-    <div class="palette-box">
+  <div class="palette" id="command-palette" hidden role="dialog" aria-modal="true" data-i18n-aria="command.title">
+    <div class="palette-box movable movable-header">
       <input id="command-input" class="palette-input" data-i18n-placeholder="command.placeholder" placeholder="Команда или палитра…" autocomplete="off">
       <ul class="palette-list" id="command-list"></ul>
       <div class="palette-foot">
@@ -617,7 +617,7 @@
     </div>
   </div>
 
-  <div class="dialog movable-dialog" id="color-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="color-title">
+  <div class="dialog" id="color-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="color-title">
     <div class="dialog-box movable">
       <div class="dialog-title" id="color-title" data-i18n="color.title">Настройка цвета</div>
       <canvas id="histogram" width="380" height="110"></canvas>
@@ -633,7 +633,7 @@
     </div>
   </div>
 
-  <div class="dialog movable-dialog" id="settings-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="dialog" id="settings-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="dialog-box movable">
       <div class="dialog-title" id="settings-title" data-i18n="settings.title">Настройки</div>
       <label class="field row">
@@ -668,7 +668,7 @@
     </div>
   </div>
 
-  <div class="dialog movable-dialog" id="help-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
+  <div class="dialog" id="help-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
     <div class="dialog-box help-box movable">
       <header class="dialog-head">
         <div class="dialog-head-text">
@@ -706,7 +706,7 @@
     </div>
   </div>
 
-<div class="dialog movable-dialog" id="docs-dialog" hidden>
+<div class="dialog" id="docs-dialog" hidden>
     <div class="dialog-box help-box movable">
       <header class="dialog-head">
         <div class="dialog-head-text">
@@ -726,7 +726,7 @@
     </div>
   </div>
 
-<div class="dialog movable-dialog" id="task-dialog" hidden>
+<div class="dialog" id="task-dialog" hidden>
     <div class="dialog-box">
       <header class="dialog-head">
         <div class="dialog-head-text">
@@ -743,7 +743,7 @@
     </div>
   </div>
 
-  <div class="dialog movable-dialog" id="account-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="account-title">
+  <div class="dialog" id="account-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="account-title">
     <div class="dialog-box cabinet-box movable">
       <header class="dialog-head">
         <div class="dialog-head-text">
@@ -788,7 +788,7 @@
     </div>
   </div>
 
-  <div class="overlay" id="loading-overlay" hidden role="status" aria-live="polite" aria-atomic="true" data-ds="loading">
+  <div class="overlay movable-dialog" id="loading-overlay" hidden role="status" aria-live="polite" aria-atomic="true" data-ds="loading">
     <div class="spinner" aria-hidden="true"></div>
     <div class="overlay-text" data-i18n="loading.upload">Загрузка…</div>
     <div class="overlay-hint" data-i18n="loading.read">Чтение каналов на сервере</div>

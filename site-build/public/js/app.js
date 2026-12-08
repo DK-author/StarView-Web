@@ -10934,6 +10934,7 @@ function bindMovableDialog(dialogEl) {
     dialogEl.style.right = "auto";
     dialogEl.style.bottom = "auto";
     dialogEl.style.margin = "0";
+    dialogEl.dataset.moved = "1";
   });
   window.addEventListener("pointerup", () => {
     dragging = false;
@@ -11325,6 +11326,16 @@ async function boot() {
     analysisPanel.open();
   });
   bindMovableDialog($("analysis-dialog"));
+  bindMovableDialog($("gallery-dialog"));
+  bindMovableDialog($("library-dialog"));
+  bindMovableDialog($("color-dialog"));
+  bindMovableDialog($("settings-dialog"));
+  bindMovableDialog($("help-dialog"));
+  bindMovableDialog($("docs-dialog"));
+  bindMovableDialog($("account-dialog"));
+  bindMovableDialog($("task-dialog"));
+  if (el.commandPalette)
+    bindMovableDialog(el.commandPalette);
   bindMovableDialog($("gallery-dialog"));
   bindMovableDialog($("library-dialog"));
   bindMovableDialog($("color-dialog"));
