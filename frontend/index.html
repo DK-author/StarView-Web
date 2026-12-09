@@ -121,6 +121,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.5c2.4 0 4.4 1.6 4.4 3.6s-2 3.6-4.4 3.6-4.4-1.6-4.4-3.6 2-3.6 4.4-3.6z"></path><path d="M6.4 11.6c1.6 0 2.9 1.3 2.9 2.9s-1.3 2.9-2.9 2.9-2.9-1.3-2.9-2.9 1.3-2.9 2.9-2.9z"></path><path d="M17.6 11.6c1.6 0 2.9 1.3 2.9 2.9s-1.3 2.9-2.9 2.9-2.9-1.3-2.9-2.9 1.3-2.9 2.9-2.9z"></path><path d="M12 12.4v8.6"></path></svg>
         <span class="rail-label" data-i18n="rail.cells">Клетки</span>
       </button>
+      <button class="rail-btn" id="surface-btn" data-i18n-title="surface.title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 17.5c2.6 0 3.4-3.2 6-3.2s3.4 3.2 6 3.2 3.4-3.2 6-3.2"></path><path d="M3 11.5c2.6 0 3.4-3.2 6-3.2s3.4 3.2 6 3.2 3.4-3.2 6-3.2"></path><path d="M3 5.5c2.6 0 3.4-2 6-2s3.4 2 6 2 3.4-2 6-2"></path></svg>
+        <span class="rail-label" data-i18n="rail.surface">Поверхность</span>
+      </button>
     </aside>
 
     <aside class="panel sidebar" id="sidebar">
@@ -416,16 +420,54 @@
               <span class="group-mark">05</span>
             </div>
             <div class="group-body">
+              <label class="field">
+                <span data-i18n="proc.align">Выравнивание</span>
+                <select id="proc-align-mode">
+                  <option value="plane" data-i18n="proc.align.plane">Плоскость</option>
+                  <option value="flatten" data-i18n="proc.align.flatten">Построчно (Flatten)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span data-i18n="proc.order">Порядок полинома</span>
+                <select id="proc-order">
+                  <option value="0" data-i18n="proc.order.0">0 — сдвиг строки</option>
+                  <option value="1" selected data-i18n="proc.order.1">1 — наклон</option>
+                  <option value="2" data-i18n="proc.order.2">2 — изгиб</option>
+                  <option value="3" data-i18n="proc.order.3">3 — изгиб и волна</option>
+                </select>
+              </label>
+              <button class="btn ghost wide" id="proc-align-apply"><span data-i18n="proc.apply">Применить выравнивание</span></button>
+
               <div class="btn-row">
-                <button class="btn ghost" id="proc-plane"><span data-i18n="proc.plane">Выровнять плоскость</span></button>
                 <button class="btn ghost" id="proc-median"><span data-i18n="proc.median">Очистить шум</span></button>
-              </div>
-              <div class="btn-row">
                 <button class="btn ghost" id="proc-smooth"><span data-i18n="proc.smooth">Сгладить</span></button>
-                <button class="btn ghost" id="proc-undo" data-i18n-title="proc.undoHint"><span data-i18n="proc.undo">Отменить (Ctrl+Z)</span></button>
               </div>
+
+              <label class="field">
+                <span data-i18n="proc.axis">Ось фильтра</span>
+                <select id="proc-axis">
+                  <option value="x">X</option>
+                  <option value="y">Y</option>
+                </select>
+              </label>
+              <label class="field slider">
+                <span><span data-i18n="proc.sigma">Ширина ядра</span> <output id="proc-sigma-val">1.5 px</output></span>
+                <input type="range" id="proc-sigma" min="0.5" max="8" step="0.5" value="1.5">
+              </label>
               <div class="btn-row">
-                <button class="btn ghost wide" id="proc-reset"><span data-i18n="proc.reset">Вернуть оригинал</span></button>
+                <button class="btn ghost" id="proc-gaussian"><span data-i18n="proc.gaussian">Сгладить по оси</span></button>
+                <button class="btn ghost" id="proc-highpass"><span data-i18n="proc.highpass">Границы</span></button>
+              </div>
+
+              <label class="field slider">
+                <span><span data-i18n="proc.cleanLevel">Отсечение выбросов</span> <output id="proc-clean-val">3.0 σ</output></span>
+                <input type="range" id="proc-clean" min="1" max="6" step="0.5" value="3">
+              </label>
+              <button class="btn ghost wide" id="proc-clean-apply"><span data-i18n="proc.cleanApply">Убрать выбросы</span></button>
+
+              <div class="btn-row">
+                <button class="btn ghost" id="proc-undo" data-i18n-title="proc.undoHint"><span data-i18n="proc.undo">Отменить (Ctrl+Z)</span></button>
+                <button class="btn ghost" id="proc-reset"><span data-i18n="proc.reset">Вернуть оригинал</span></button>
               </div>
               <p class="hint" data-i18n="proc.hint">Фильтры меняют данные канала. «Вернуть оригинал» перечитывает файл заново.</p>
             </div>
@@ -549,6 +591,34 @@
         <button class="btn danger" id="analysis-delete" disabled data-i18n="analysis.deleteCell">Удалить клетку</button>
         <button class="btn ghost" id="analysis-undo" hidden data-i18n="analysis.undoDelete">Отменить удаление</button>
         <span class="hint" data-i18n="analysis.hint">Клик по клетке на карте или в списке — её разбор.</span>
+      </footer>
+    </div>
+  </div>
+
+  <div class="dialog" id="surface-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="surface-title">
+    <div class="dialog-box analysis-box movable">
+      <header class="dialog-head">
+        <div class="dialog-head-text">
+          <h2 class="dialog-title" id="surface-title" data-i18n="surface.title">Анализ поверхности</h2>
+          <p class="dialog-sub" data-i18n="surface.subtitle">Опорная кривая, спектр, частицы и качество скана</p>
+        </div>
+        <div class="dialog-head-actions">
+          <button class="btn icon" id="surface-close" data-i18n-aria="app.close" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg></button>
+        </div>
+      </header>
+      <nav class="surface-tabs" id="surface-tabs">
+        <button data-stab="bearing" class="active" data-i18n="surface.tab.bearing">Опорная кривая</button>
+        <button data-stab="psd" data-i18n="surface.tab.psd">Спектр</button>
+        <button data-stab="particles" data-i18n="surface.tab.particles">Частицы</button>
+        <button data-stab="quality" data-i18n="surface.tab.quality">Качество</button>
+      </nav>
+      <div class="analysis-controls" id="surface-controls"></div>
+      <div class="analysis-body" id="surface-body"></div>
+      <footer class="dialog-foot">
+        <span class="analysis-spinner" id="surface-spinner" hidden aria-hidden="true"></span>
+        <span id="surface-status"></span>
+        <button class="btn ghost" id="surface-export" disabled data-i18n="surface.export">Экспорт CSV</button>
+        <span class="hint" data-i18n="surface.hint">Расчёт идёт по текущим данным канала.</span>
       </footer>
     </div>
   </div>

@@ -87,8 +87,25 @@ class RoughnessResponse(BaseModel):
 class ProcessingRequest(BaseModel):
     session_id: str
     channel: str | None = None
-    action: Literal["plane", "median", "smooth", "reset", "undo"]
+    action: Literal[
+        "plane",
+        "flatten",
+        "median",
+        "smooth",
+        "gaussian",
+        "highpass",
+        "clean",
+        "reset",
+        "undo",
+    ]
     size: int = Field(default=3, ge=3, le=9)
+    # Flatten: порядок полинома 0–3 (0 — только сдвиг строки).
+    order: int = Field(default=1, ge=0, le=3)
+    # Gaussian / highpass: ось и ширина ядра в пикселях.
+    axis: Literal["x", "y"] = "x"
+    sigma: float = Field(default=1.5, ge=0.3, le=12.0)
+    # Clean Image: порог отсечения в сигмах.
+    level: float = Field(default=3.0, ge=0.5, le=10.0)
 
 
 class ProcessingResponse(BaseModel):
@@ -137,6 +154,72 @@ class DistanceResponse(BaseModel):
     h2: float
     scale_nm_per_pixel: float
     unit: str
+
+
+class BearingRequest(BaseModel):
+    session_id: str
+    channel: str | None = None
+
+
+class BearingResponse(BaseModel):
+    curve: list[list[float]]
+    levels: list[dict]
+    stats: dict
+    unit: str
+    scale_nm_per_pixel: float = 0.0
+
+
+class PsdRequest(BaseModel):
+    session_id: str
+    channel: str | None = None
+
+
+class PsdResponse(BaseModel):
+    freqs: list[float]
+    psd: list[float]
+    slope: float
+    rms: float
+    unit: str
+    nyquist: float
+    scale_nm_per_pixel: float = 0.0
+
+
+class ParticleRequest(BaseModel):
+    """Particle Analysis: порог по высоте, морфология и отбор объектов."""
+
+    session_id: str
+    channel: str | None = None
+    threshold_percent: float = Field(default=50.0, ge=0.0, le=100.0)
+    direction: Literal["above", "below"] = "above"
+    neighborhood: int = Field(default=3, ge=3, le=11)
+    pixels_off: int = Field(default=1, ge=1, le=121)
+    include_boundary: bool = True
+    filter_sigma: float = Field(default=3.0, ge=0.0, le=5.0)
+    max_particles: int = Field(default=200, ge=1, le=500)
+
+
+class ParticleResponse(BaseModel):
+    summary: dict
+    particles: list[dict]
+    histogram: dict
+    unit: str = ""
+    scale_nm_per_pixel: float = 0.0
+
+
+class QualityRequest(BaseModel):
+    session_id: str
+    channel: str | None = None
+    sigma: float = Field(default=3.0, ge=1.0, le=6.0)
+
+
+class QualityResponse(BaseModel):
+    spikes: int
+    spike_share: float
+    bad_rows: list[int]
+    row_spread: float
+    points: list[dict]
+    verdict: str
+    unit: str = ""
 
 
 class CellAnalysisRequest(BaseModel):

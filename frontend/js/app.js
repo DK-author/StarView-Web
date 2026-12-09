@@ -31,6 +31,7 @@ import { MapView } from "./map.js";
 import { Gallery } from "./gallery.js";
 import { LibraryDialog } from "./library.js";
 import { AnalysisPanel } from "./analysis.js";
+import { SurfaceAnalysisPanel } from "./surface-analysis.js";
 import { ProfilePanel, formatLength, formatValue } from "./profile.js";
 import { applyStatic, getLang, setLang, t } from "./i18n.js";
 import { helpFor } from "./help.js";
@@ -114,7 +115,17 @@ const el = {
   btnFly: $("btn-fly"),
   btnAxes: $("btn-axes"),
   btnScreenshot: $("btn-screenshot"),
-  procPlane: $("proc-plane"),
+  procAlignMode: $("proc-align-mode"),
+  procAlignApply: $("proc-align-apply"),
+  procOrder: $("proc-order"),
+  procAxis: $("proc-axis"),
+  procSigma: $("proc-sigma"),
+  procSigmaVal: $("proc-sigma-val"),
+  procGaussian: $("proc-gaussian"),
+  procHighpass: $("proc-highpass"),
+  procClean: $("proc-clean"),
+  procCleanVal: $("proc-clean-val"),
+  procCleanApply: $("proc-clean-apply"),
   procMedian: $("proc-median"),
   procSmooth: $("proc-smooth"),
   procReset: $("proc-reset"),
@@ -258,6 +269,15 @@ Object.assign(el, {
   markEdit: $("mark-edit"),
   markDelete: $("mark-delete"),
   procUndo: $("proc-undo"),
+  surfaceBtn: $("surface-btn"),
+  surfaceDialog: $("surface-dialog"),
+  surfaceClose: $("surface-close"),
+  surfaceTabs: $("surface-tabs"),
+  surfaceControls: $("surface-controls"),
+  surfaceBody: $("surface-body"),
+  surfaceStatus: $("surface-status"),
+  surfaceSpinner: $("surface-spinner"),
+  surfaceExport: $("surface-export"),
 });
 
 const DEFAULT_PREFS = {
@@ -344,6 +364,7 @@ let map = null;
 let gallery = null;
 let libraryDialog = null;
 let analysisPanel = null;
+let surfacePanel = null;
 let profilePanel = null;
 let account = null;
 let toastTimer = null;
@@ -1277,13 +1298,17 @@ async function measureDistance(pair) {
 
 const PROCESSING_LABELS = {
   plane: "proc.plane",
+  flatten: "proc.align.flatten",
   median: "proc.median",
   smooth: "proc.smooth",
+  gaussian: "proc.gaussian",
+  highpass: "proc.highpass",
+  clean: "proc.cleanApply",
   reset: "proc.reset",
   undo: "proc.undo",
 };
 
-async function applyProcessing(action) {
+async function applyProcessing(action, extra = {}) {
   if (!state.sessionId) {
     showToast(t("status.noFile"), "error");
     return;
@@ -1295,6 +1320,7 @@ async function applyProcessing(action) {
       channel: state.geometryChannel,
       action,
       size: 3,
+      ...extra,
     });
 
     const data = result.data;
@@ -1315,6 +1341,18 @@ async function applyProcessing(action) {
 
     if (action === "plane") {
       setStatus("status.planeDone", { a: result.info.a?.toFixed(4) ?? "0", b: result.info.b?.toFixed(4) ?? "0" }, "ok");
+    } else if (action === "flatten") {
+      setStatusRaw(t("proc.flattenDone", { order: result.info.order ?? 1 }), "ok");
+    } else if (action === "gaussian" || action === "highpass") {
+      setStatusRaw(
+        t(action === "gaussian" ? "proc.gaussDone" : "proc.highpassDone", {
+          axis: extra.axis === "y" ? "Y" : "X",
+          sigma: Number(result.info.sigma ?? extra.sigma ?? 0).toFixed(1),
+        }),
+        "ok",
+      );
+    } else if (action === "clean") {
+      setStatusRaw(t("proc.cleanDone", { n: Math.round(result.info.replaced ?? 0) }), "ok");
     } else if (action === "reset") {
       setStatus("status.original", null, "ok");
     } else if (action === "undo") {
@@ -1754,6 +1792,8 @@ function commandItems() {
     { label: t("cmd.annotate"), hint: "N", run: startAnnotation },
     { label: t("cmd.resetCut"), run: resetCut },
     { label: t("cmd.plane"), run: () => applyProcessing("plane") },
+    { label: t("cmd.surface"), hint: "Ctrl+Shift+S", run: () => surfacePanel?.open("bearing") },
+    { label: t("cmd.particles"), run: () => surfacePanel?.open("particles") },
     { label: t("cmd.median"), run: () => applyProcessing("median") },
     { label: t("cmd.smooth"), run: () => applyProcessing("smooth") },
     { label: t("cmd.original"), run: () => applyProcessing("reset") },
@@ -2101,11 +2141,35 @@ function bindEvents() {
     setHint(state.mode === "roughness" ? hintKeyForMode() : "hint.toolsIdle");
   });
 
-  el.procPlane.addEventListener("click", () => applyProcessing("plane"));
+  el.procAlignApply?.addEventListener("click", () => {
+    const mode = el.procAlignMode?.value === "flatten" ? "flatten" : "plane";
+    applyProcessing(mode, { order: Number(el.procOrder?.value || 1) });
+  });
   el.procMedian.addEventListener("click", () => applyProcessing("median"));
   el.procSmooth.addEventListener("click", () => applyProcessing("smooth"));
   el.procReset.addEventListener("click", () => applyProcessing("reset"));
   el.procUndo.addEventListener("click", () => applyProcessing("undo"));
+  el.procSigma?.addEventListener("input", () => {
+    if (el.procSigmaVal) el.procSigmaVal.textContent = `${Number(el.procSigma.value).toFixed(1)} px`;
+  });
+  el.procClean?.addEventListener("input", () => {
+    if (el.procCleanVal) el.procCleanVal.textContent = `${Number(el.procClean.value).toFixed(1)} σ`;
+  });
+  el.procGaussian?.addEventListener("click", () =>
+    applyProcessing("gaussian", {
+      axis: el.procAxis?.value === "y" ? "y" : "x",
+      sigma: Number(el.procSigma?.value || 1.5),
+    }),
+  );
+  el.procHighpass?.addEventListener("click", () =>
+    applyProcessing("highpass", {
+      axis: el.procAxis?.value === "y" ? "y" : "x",
+      sigma: Number(el.procSigma?.value || 1.5),
+    }),
+  );
+  el.procCleanApply?.addEventListener("click", () =>
+    applyProcessing("clean", { level: Number(el.procClean?.value || 3) }),
+  );
 
   const lightInputs = [
     [el.lightAzimuth, "azimuth"],
@@ -2367,6 +2431,12 @@ function bindEvents() {
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && (key === "a" || code === "KeyA")) {
       event.preventDefault();
       analysisPanel?.toggle();
+      return;
+    }
+
+    if ((event.ctrlKey || event.metaKey) && event.shiftKey && (key === "s" || code === "KeyS")) {
+      event.preventDefault();
+      surfacePanel?.open("bearing");
       return;
     }
 
@@ -2832,6 +2902,27 @@ async function boot() {
     onSelect: (index) => map.setSelectedCell(index),
     toast: showToast,
   });
+  surfacePanel = new SurfaceAnalysisPanel({
+    dialog: el.surfaceDialog,
+    closeBtn: el.surfaceClose,
+    tabsEl: el.surfaceTabs,
+    controlsEl: el.surfaceControls,
+    bodyEl: el.surfaceBody,
+    statusEl: el.surfaceStatus,
+    spinner: el.surfaceSpinner,
+    exportBtn: el.surfaceExport,
+    request: (path, options) => account.api(path, options),
+    getContext: () => ({
+      sessionId: state.sessionId,
+      channel: state.geometryChannel,
+      labels: state.labels,
+    }),
+    toast: showToast,
+    onChange: (open) => el.surfaceBtn?.classList.toggle("active", open),
+  });
+  el.surfaceBtn?.addEventListener("click", () => surfacePanel.open("bearing"));
+  bindMovableDialog($("surface-dialog"));
+
   map.onCellPick = (index) => analysisPanel.selectCell(index);
   el.btnAnalysis?.addEventListener("click", () => analysisPanel.toggle());
   el.cellsBtn?.addEventListener("click", () => {

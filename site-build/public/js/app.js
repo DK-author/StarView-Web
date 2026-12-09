@@ -110,6 +110,80 @@ var init_i18n = __esm(() => {
     "proc.undo": "Отменить (Ctrl+Z)",
     "proc.undoHint": "Откатить последний шаг обработки",
     "proc.hint": "Фильтры меняют данные канала. Ctrl+Z откатывает шаг, «Вернуть оригинал» перечитывает файл заново.",
+    "proc.align": "Выравнивание",
+    "proc.align.plane": "Плоскость",
+    "proc.align.flatten": "Построчно (Flatten)",
+    "proc.order": "Порядок полинома",
+    "proc.order.0": "0 — сдвиг строки",
+    "proc.order.1": "1 — наклон",
+    "proc.order.2": "2 — изгиб",
+    "proc.order.3": "3 — изгиб и волна",
+    "proc.apply": "Применить выравнивание",
+    "proc.axis": "Ось фильтра",
+    "proc.sigma": "Ширина ядра",
+    "proc.gaussian": "Сгладить по оси",
+    "proc.highpass": "Границы",
+    "proc.cleanLevel": "Отсечение выбросов",
+    "proc.cleanApply": "Убрать выбросы",
+    "proc.flattenDone": "Flatten: порядок {order}",
+    "proc.gaussDone": "Gaussian {axis}, σ {sigma}",
+    "proc.highpassDone": "Highpass {axis}, σ {sigma}",
+    "proc.cleanDone": "Заменено точек: {n}",
+    "rail.surface": "Поверхность",
+    "cmd.surface": "Анализ поверхности",
+    "cmd.particles": "Частицы по порогу",
+    "surface.title": "Анализ поверхности",
+    "surface.subtitle": "Опорная кривая, спектр, частицы и качество скана",
+    "surface.tab.bearing": "Опорная кривая",
+    "surface.tab.psd": "Спектр",
+    "surface.tab.particles": "Частицы",
+    "surface.tab.quality": "Качество",
+    "surface.export": "Экспорт CSV",
+    "surface.hint": "Расчёт идёт по текущим данным канала.",
+    "surface.more": "Дополнительно",
+    "surface.run": "Посчитать",
+    "surface.running": "Считаю…",
+    "surface.done": "Готово",
+    "surface.failed": "Не удалось посчитать",
+    "surface.empty": "Откройте файл .spm",
+    "surface.noData": "Нет данных для расчёта",
+    "surface.channel": "Канал",
+    "surface.bearing.curve": "Кривая опорной площади",
+    "surface.bearing.levels": "Уровни",
+    "surface.bearing.percent": "Доля площади, %",
+    "surface.bearing.depth": "Глубина",
+    "surface.bearing.height": "Высота",
+    "surface.psd.title": "Спектральная плотность мощности",
+    "surface.psd.slope": "Наклон, log–log",
+    "surface.psd.rms": "RMS",
+    "surface.psd.freq": "Частота",
+    "surface.particles.threshold": "Порог по высоте, %",
+    "surface.particles.direction": "Направление",
+    "surface.particles.above": "Выше порога",
+    "surface.particles.below": "Ниже порога",
+    "surface.particles.neighborhood": "Окно морфологии",
+    "surface.particles.off": "Пикселей выкл.",
+    "surface.particles.boundary": "Считать частицы на краю",
+    "surface.particles.filter": "Отсев мелких, σ",
+    "surface.particles.count": "Частиц",
+    "surface.particles.coverage": "Заполнение",
+    "surface.particles.meanArea": "Средняя площадь",
+    "surface.particles.meanDiameter": "Средний диаметр",
+    "surface.particles.removed": "Отсеяно мелких",
+    "surface.particles.table": "Частицы",
+    "surface.particles.area": "Площадь, мкм²",
+    "surface.particles.diameter": "Диаметр, мкм",
+    "surface.particles.height": "Высота",
+    "surface.particles.edge": "Край",
+    "surface.quality.verdict": "Оценка",
+    "surface.quality.good": "Скан чистый",
+    "surface.quality.suspect": "Есть замечания",
+    "surface.quality.bad": "Скан с дефектами",
+    "surface.quality.spikes": "Спайков",
+    "surface.quality.rows": "Сбойные строки",
+    "surface.quality.sigma": "Порог, σ",
+    "surface.quality.none": "Сбойных строк нет",
+    "surface.quality.hint": "Спайки и сбойные строки портят Ra и границы. Проверьте скан до измерений.",
     "card.light": "Свет",
     "light.azimuth": "Азимут",
     "light.elevation": "Высота",
@@ -373,6 +447,80 @@ var init_i18n = __esm(() => {
     "proc.undo": "Адмяніць (Ctrl+Z)",
     "proc.undoHint": "Адкаціць апошні крок апрацоўкі",
     "proc.hint": "Фільтры змяняюць даныя канала. Ctrl+Z адкатвае крок, «Вярнуць арыгінал» перачытвае файл.",
+    "proc.align": "Выраўноўванне",
+    "proc.align.plane": "Плоскасць",
+    "proc.align.flatten": "Парадкова (Flatten)",
+    "proc.order": "Парадак палінома",
+    "proc.order.0": "0 — зрух радка",
+    "proc.order.1": "1 — нахіл",
+    "proc.order.2": "2 — выгін",
+    "proc.order.3": "3 — выгін і хваля",
+    "proc.apply": "Прымяніць выраўноўванне",
+    "proc.axis": "Вось фільтра",
+    "proc.sigma": "Шырыня ядра",
+    "proc.gaussian": "Згладзіць па восі",
+    "proc.highpass": "Мяжы",
+    "proc.cleanLevel": "Адсячэнне выкідаў",
+    "proc.cleanApply": "Прыбраць выкіды",
+    "proc.flattenDone": "Flatten: парадак {order}",
+    "proc.gaussDone": "Gaussian {axis}, σ {sigma}",
+    "proc.highpassDone": "Highpass {axis}, σ {sigma}",
+    "proc.cleanDone": "Заменина пунктаў: {n}",
+    "rail.surface": "Паверхня",
+    "cmd.surface": "Аналіз паверхні",
+    "cmd.particles": "Часціцы па парогу",
+    "surface.title": "Аналіз паверхні",
+    "surface.subtitle": "Апорная крывая, спектр, часціцы і якасць скана",
+    "surface.tab.bearing": "Апорная крывая",
+    "surface.tab.psd": "Спектр",
+    "surface.tab.particles": "Часціцы",
+    "surface.tab.quality": "Якасць",
+    "surface.export": "Экспорт CSV",
+    "surface.hint": "Разлік ідзе па бягучых даных канала.",
+    "surface.more": "Дадаткова",
+    "surface.run": "Падлічыць",
+    "surface.running": "Лічу…",
+    "surface.done": "Гатова",
+    "surface.failed": "Не ўдалося падлічыць",
+    "surface.empty": "Адкрыйце файл .spm",
+    "surface.noData": "Няма даных для разліку",
+    "surface.channel": "Канал",
+    "surface.bearing.curve": "Крывая апорнай плошчы",
+    "surface.bearing.levels": "Узроўні",
+    "surface.bearing.percent": "Доля плошчы, %",
+    "surface.bearing.depth": "Глыбіня",
+    "surface.bearing.height": "Вышыня",
+    "surface.psd.title": "Спектральная шчыльнасць магутнасці",
+    "surface.psd.slope": "Нахіл, log–log",
+    "surface.psd.rms": "RMS",
+    "surface.psd.freq": "Частата",
+    "surface.particles.threshold": "Парог па вышыні, %",
+    "surface.particles.direction": "Кірунак",
+    "surface.particles.above": "Вышэй парога",
+    "surface.particles.below": "Ніжэй парога",
+    "surface.particles.neighborhood": "Акно марфалогіі",
+    "surface.particles.off": "Пікселяў выкл.",
+    "surface.particles.boundary": "Лічыць часціцы на краі",
+    "surface.particles.filter": "Адсеў дробных, σ",
+    "surface.particles.count": "Часціц",
+    "surface.particles.coverage": "Запаўненне",
+    "surface.particles.meanArea": "Сярэдняя плошча",
+    "surface.particles.meanDiameter": "Сярэдні дыяметр",
+    "surface.particles.removed": "Адсеяна дробных",
+    "surface.particles.table": "Часціцы",
+    "surface.particles.area": "Плошча, мкм²",
+    "surface.particles.diameter": "Дыяметр, мкм",
+    "surface.particles.height": "Вышыня",
+    "surface.particles.edge": "Край",
+    "surface.quality.verdict": "Ацэнка",
+    "surface.quality.good": "Скан чысты",
+    "surface.quality.suspect": "Ёсць заўвагі",
+    "surface.quality.bad": "Скан з дэфектамі",
+    "surface.quality.spikes": "Спайкаў",
+    "surface.quality.rows": "Збойныя радкі",
+    "surface.quality.sigma": "Парог, σ",
+    "surface.quality.none": "Збойных радкоў няма",
+    "surface.quality.hint": "Спайкі і збойныя радкі псуюць Ra і межы. Праверце скан да вымярэнняў.",
     "card.light": "Святло",
     "light.azimuth": "Азімут",
     "light.elevation": "Вышыня",
@@ -639,6 +787,80 @@ var init_i18n = __esm(() => {
     "proc.undo": "Undo (Ctrl+Z)",
     "proc.undoHint": "Roll back the last processing step",
     "proc.hint": "Filters change the channel data. Ctrl+Z rolls back one step; “Restore original” re-reads the file.",
+    "proc.align": "Alignment",
+    "proc.align.plane": "Plane",
+    "proc.align.flatten": "Row by row (Flatten)",
+    "proc.order": "Polynomial order",
+    "proc.order.0": "0 — row offset",
+    "proc.order.1": "1 — slope",
+    "proc.order.2": "2 — bow",
+    "proc.order.3": "3 — bow and wave",
+    "proc.apply": "Apply alignment",
+    "proc.axis": "Filter axis",
+    "proc.sigma": "Kernel width",
+    "proc.gaussian": "Smooth along axis",
+    "proc.highpass": "Edges",
+    "proc.cleanLevel": "Outlier cutoff",
+    "proc.cleanApply": "Remove outliers",
+    "proc.flattenDone": "Flatten: order {order}",
+    "proc.gaussDone": "Gaussian {axis}, σ {sigma}",
+    "proc.highpassDone": "Highpass {axis}, σ {sigma}",
+    "proc.cleanDone": "Replaced points: {n}",
+    "rail.surface": "Surface",
+    "cmd.surface": "Surface analysis",
+    "cmd.particles": "Particles by threshold",
+    "surface.title": "Surface analysis",
+    "surface.subtitle": "Bearing curve, spectrum, particles and scan quality",
+    "surface.tab.bearing": "Bearing curve",
+    "surface.tab.psd": "Spectrum",
+    "surface.tab.particles": "Particles",
+    "surface.tab.quality": "Quality",
+    "surface.export": "Export CSV",
+    "surface.hint": "The calculation uses the current channel data.",
+    "surface.more": "Advanced",
+    "surface.run": "Calculate",
+    "surface.running": "Calculating…",
+    "surface.done": "Done",
+    "surface.failed": "Calculation failed",
+    "surface.empty": "Open a .spm file",
+    "surface.noData": "No data to calculate",
+    "surface.channel": "Channel",
+    "surface.bearing.curve": "Bearing area curve",
+    "surface.bearing.levels": "Levels",
+    "surface.bearing.percent": "Area share, %",
+    "surface.bearing.depth": "Depth",
+    "surface.bearing.height": "Height",
+    "surface.psd.title": "Power spectral density",
+    "surface.psd.slope": "Slope, log–log",
+    "surface.psd.rms": "RMS",
+    "surface.psd.freq": "Frequency",
+    "surface.particles.threshold": "Height threshold, %",
+    "surface.particles.direction": "Direction",
+    "surface.particles.above": "Above threshold",
+    "surface.particles.below": "Below threshold",
+    "surface.particles.neighborhood": "Morphology window",
+    "surface.particles.off": "Pixels off",
+    "surface.particles.boundary": "Count particles on the edge",
+    "surface.particles.filter": "Small particle cutoff, σ",
+    "surface.particles.count": "Particles",
+    "surface.particles.coverage": "Coverage",
+    "surface.particles.meanArea": "Mean area",
+    "surface.particles.meanDiameter": "Mean diameter",
+    "surface.particles.removed": "Small particles removed",
+    "surface.particles.table": "Particles",
+    "surface.particles.area": "Area, µm²",
+    "surface.particles.diameter": "Diameter, µm",
+    "surface.particles.height": "Height",
+    "surface.particles.edge": "Edge",
+    "surface.quality.verdict": "Verdict",
+    "surface.quality.good": "Scan is clean",
+    "surface.quality.suspect": "Some issues",
+    "surface.quality.bad": "Scan has defects",
+    "surface.quality.spikes": "Spikes",
+    "surface.quality.rows": "Bad rows",
+    "surface.quality.sigma": "Threshold, σ",
+    "surface.quality.none": "No bad rows",
+    "surface.quality.hint": "Spikes and bad rows spoil Ra and edges. Check the scan before measurements.",
     "card.light": "Light",
     "light.azimuth": "Azimuth",
     "light.elevation": "Elevation",
@@ -5898,6 +6120,542 @@ class AnalysisPanel {
   }
 }
 
+// frontend/js/surface-analysis.js
+init_i18n();
+function node3(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className)
+    element.className = className;
+  if (text !== undefined && text !== null)
+    element.textContent = text;
+  return element;
+}
+function fixed(value, digits = 2) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number.toFixed(digits) : "—";
+}
+
+class SurfaceAnalysisPanel {
+  constructor({
+    dialog,
+    closeBtn,
+    tabsEl,
+    controlsEl,
+    bodyEl,
+    statusEl,
+    spinner,
+    exportBtn,
+    request,
+    getContext,
+    toast,
+    onChange
+  }) {
+    this.dialog = dialog;
+    this.closeBtn = closeBtn;
+    this.tabsEl = tabsEl;
+    this.controlsEl = controlsEl;
+    this.bodyEl = bodyEl;
+    this.statusEl = statusEl;
+    this.spinner = spinner;
+    this.exportBtn = exportBtn;
+    this.request = request;
+    this.getContext = getContext;
+    this.toast = toast || (() => {});
+    this.onChange = onChange || (() => {});
+    this.tab = "bearing";
+    this.result = null;
+    this.busy = false;
+    this.sessionId = null;
+    this.channel = null;
+    this.params = {
+      threshold: 55,
+      direction: "above",
+      neighborhood: 3,
+      pixelsOff: 1,
+      boundary: true,
+      filterSigma: 3,
+      qualitySigma: 3
+    };
+    this.closeBtn?.addEventListener("click", () => this.close());
+    this.dialog?.addEventListener("click", (event) => {
+      if (event.target === this.dialog)
+        this.close();
+    });
+    this.tabsEl?.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-stab]");
+      if (button)
+        this.setTab(button.dataset.stab);
+    });
+    this.exportBtn?.addEventListener("click", () => this.exportCsv());
+  }
+  get isOpen() {
+    return Boolean(this.dialog && !this.dialog.hidden);
+  }
+  open(tab = "bearing") {
+    if (!this.dialog)
+      return;
+    this.dialog.hidden = false;
+    this.onChange(true);
+    this.setTab(tab);
+  }
+  close() {
+    if (this.dialog)
+      this.dialog.hidden = true;
+    this.onChange(false);
+  }
+  setTab(tab) {
+    this.tab = ["bearing", "psd", "particles", "quality"].includes(tab) ? tab : "bearing";
+    this.tabsEl?.querySelectorAll("button[data-stab]").forEach((button) => {
+      button.classList.toggle("active", button.dataset.stab === this.tab);
+    });
+    this.result = null;
+    this._syncExport();
+    this._renderControls();
+    const context = this.getContext?.() || {};
+    if (!context.sessionId) {
+      this._message(t("surface.empty"));
+      return;
+    }
+    if (this.tab === "bearing" || this.tab === "psd")
+      this.run();
+    else
+      this._message(t("surface.hint"));
+  }
+  _renderControls() {
+    if (!this.controlsEl)
+      return;
+    this.controlsEl.replaceChildren();
+    const context = this.getContext?.() || {};
+    const label = context.labels?.[context.channel] || context.channel || "—";
+    const head = node3("div", "analysis-meta");
+    head.append(node3("span", "badge", `${t("surface.channel")}: ${label}`));
+    this.controlsEl.append(head);
+    if (this.tab === "particles") {
+      const row = node3("div", "analysis-channel-row");
+      row.append(this._field(t("surface.particles.threshold"), this._range("threshold", 0, 100, 1, this.params.threshold, (value) => `${value} %`)), this._select("direction", t("surface.particles.direction"), [
+        ["above", t("surface.particles.above")],
+        ["below", t("surface.particles.below")]
+      ], this.params.direction));
+      this.controlsEl.append(row);
+      const more = document.createElement("details");
+      more.className = "group surface-more";
+      more.append(node3("summary", "group-title", t("surface.more")));
+      const moreBody = node3("div", "group-body");
+      const row2 = node3("div", "analysis-channel-row");
+      row2.append(this._select("neighborhood", t("surface.particles.neighborhood"), [
+        ["3", "3 × 3"],
+        ["5", "5 × 5"],
+        ["7", "7 × 7"]
+      ], String(this.params.neighborhood)), this._field(t("surface.particles.off"), this._range("pixelsOff", 1, 9, 1, this.params.pixelsOff, (value) => String(value))));
+      const row3 = node3("div", "analysis-channel-row");
+      row3.append(this._field(t("surface.particles.filter"), this._range("filterSigma", 0, 5, 0.5, this.params.filterSigma, (value) => `${value} σ`)), this._field(t("surface.particles.boundary"), this._check("boundary", this.params.boundary)));
+      moreBody.append(row2, row3);
+      more.append(moreBody);
+      this.controlsEl.append(more);
+      const run = node3("button", "btn primary", t("surface.run"));
+      run.type = "button";
+      run.addEventListener("click", () => this.run());
+      this.controlsEl.append(run);
+    } else if (this.tab === "quality") {
+      const row = node3("div", "analysis-channel-row");
+      row.append(this._field(t("surface.quality.sigma"), this._range("qualitySigma", 1, 6, 0.5, this.params.qualitySigma, (value) => `${value} σ`)));
+      const run = node3("button", "btn primary", t("surface.run"));
+      run.type = "button";
+      run.addEventListener("click", () => this.run());
+      row.append(run);
+      this.controlsEl.append(row);
+    }
+  }
+  _field(label, control) {
+    const wrapper = node3("label", "field");
+    wrapper.append(node3("span", null, label), control);
+    return wrapper;
+  }
+  _range(key, min, max, step, value, format) {
+    const wrapper = node3("div", "slider-inline");
+    const input = document.createElement("input");
+    input.type = "range";
+    input.min = String(min);
+    input.max = String(max);
+    input.step = String(step);
+    input.value = String(value);
+    const output = node3("output", null, format(value));
+    input.addEventListener("input", () => {
+      this.params[key] = Number(input.value);
+      output.textContent = format(input.value);
+    });
+    wrapper.append(input, output);
+    return wrapper;
+  }
+  _select(key, label, options, value) {
+    const select = document.createElement("select");
+    for (const [optionValue, optionLabel] of options) {
+      select.append(new Option(optionLabel, optionValue));
+    }
+    select.value = value;
+    select.addEventListener("change", () => {
+      this.params[key] = key === "neighborhood" ? Number(select.value) : select.value;
+    });
+    return this._field(label, select);
+  }
+  _check(key, checked) {
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = Boolean(checked);
+    input.addEventListener("change", () => {
+      this.params[key] = input.checked;
+    });
+    return input;
+  }
+  _message(text) {
+    if (!this.bodyEl)
+      return;
+    this.bodyEl.replaceChildren(node3("p", "analysis-empty", text));
+  }
+  _syncExport() {
+    if (this.exportBtn)
+      this.exportBtn.disabled = !this.result;
+  }
+  _endpoint() {
+    if (this.tab === "bearing")
+      return "/api/bearing";
+    if (this.tab === "psd")
+      return "/api/psd";
+    if (this.tab === "particles")
+      return "/api/particles";
+    return "/api/quality";
+  }
+  _payload(context) {
+    const payload = { session_id: context.sessionId, channel: context.channel };
+    if (this.tab === "particles") {
+      payload.threshold_percent = this.params.threshold;
+      payload.direction = this.params.direction;
+      payload.neighborhood = this.params.neighborhood;
+      payload.pixels_off = this.params.pixelsOff;
+      payload.include_boundary = this.params.boundary;
+      payload.filter_sigma = this.params.filterSigma;
+    } else if (this.tab === "quality") {
+      payload.sigma = this.params.qualitySigma;
+    }
+    return payload;
+  }
+  async run() {
+    if (this.busy)
+      return;
+    const context = this.getContext?.() || {};
+    if (!context.sessionId) {
+      this._message(t("surface.empty"));
+      return;
+    }
+    this.busy = true;
+    if (this.spinner)
+      this.spinner.hidden = false;
+    if (this.statusEl)
+      this.statusEl.textContent = t("surface.running");
+    try {
+      const result = await this.request(this._endpoint(), {
+        method: "POST",
+        body: this._payload(context)
+      });
+      this.result = result;
+      this.sessionId = context.sessionId;
+      this.channel = context.channel;
+      this.render();
+      if (this.statusEl)
+        this.statusEl.textContent = t("surface.done");
+    } catch (error) {
+      this.result = null;
+      this._message(error.message || t("surface.failed"));
+      if (this.statusEl)
+        this.statusEl.textContent = "";
+      this.toast(error.message || t("surface.failed"), "error");
+    } finally {
+      this.busy = false;
+      if (this.spinner)
+        this.spinner.hidden = true;
+      this._syncExport();
+    }
+  }
+  render() {
+    if (!this.bodyEl)
+      return;
+    const result = this.result;
+    if (!result) {
+      this._message(t("surface.noData"));
+      return;
+    }
+    this.bodyEl.replaceChildren();
+    if (this.tab === "bearing")
+      this._renderBearing(result);
+    else if (this.tab === "psd")
+      this._renderPsd(result);
+    else if (this.tab === "particles")
+      this._renderParticles(result);
+    else
+      this._renderQuality(result);
+  }
+  _summary(title, badges) {
+    const head = node3("div", "analysis-summary");
+    head.append(node3("strong", null, title));
+    const meta = node3("div", "analysis-meta");
+    for (const text of badges)
+      meta.append(node3("span", "badge", text));
+    head.append(meta);
+    this.bodyEl.append(head);
+  }
+  _params(rows) {
+    const grid = node3("div", "analysis-params");
+    for (const [label, value] of rows) {
+      const row = node3("div", "analysis-param");
+      row.append(node3("span", "analysis-key", label), node3("span", "analysis-value", value));
+      grid.append(row);
+    }
+    this.bodyEl.append(grid);
+  }
+  _renderBearing(result) {
+    const stats = result.stats || {};
+    const unit = result.unit || "";
+    this._summary(t("surface.bearing.curve"), [
+      `Ra ${fixed(stats.Ra, 3)} ${unit}`,
+      `Rq ${fixed(stats.Rq, 3)} ${unit}`
+    ]);
+    this._params([
+      ["Ra", `${fixed(stats.Ra, 3)} ${unit}`],
+      ["Rq", `${fixed(stats.Rq, 3)} ${unit}`],
+      ["Rsk", fixed(stats.Rsk, 2)],
+      ["Rku", fixed(stats.Rku, 2)],
+      [`Z, ${unit}`, `${fixed(stats.min, 2)} … ${fixed(stats.max, 2)}`]
+    ]);
+    this._chart(result.curve || [], {
+      xLabel: t("surface.bearing.percent"),
+      yLabel: `${t("surface.bearing.height")}, ${unit}`
+    });
+    const table = node3("table", "params-table");
+    const head = node3("thead");
+    const headRow = node3("tr");
+    headRow.append(node3("th", null, t("surface.bearing.percent")), node3("th", null, `${t("surface.bearing.height")}, ${unit}`), node3("th", null, `${t("surface.bearing.depth")}, ${unit}`));
+    head.append(headRow);
+    const body = node3("tbody");
+    for (const level of result.levels || []) {
+      const row = node3("tr");
+      row.append(node3("td", null, `${fixed(level.percent, 0)} %`), node3("td", null, fixed(level.height, 2)), node3("td", null, fixed(level.depth, 2)));
+      body.append(row);
+    }
+    table.append(head, body);
+    this.bodyEl.append(table);
+  }
+  _renderPsd(result) {
+    const unit = result.unit || "";
+    this._summary(t("surface.psd.title"), [
+      `${t("surface.psd.slope")} ${fixed(result.slope, 2)}`,
+      `RMS ${fixed(result.rms, 3)}`
+    ]);
+    this._params([
+      [t("surface.psd.slope"), fixed(result.slope, 2)],
+      [t("surface.psd.rms"), fixed(result.rms, 3)],
+      [t("surface.psd.freq"), `${fixed(result.freqs?.[0], 3)} … ${fixed(result.nyquist, 3)} ${unit}`]
+    ]);
+    const points = (result.freqs || []).map((freq, index) => [freq, result.psd[index]]);
+    this._chart(points, {
+      xLabel: `${t("surface.psd.freq")}, ${unit}`,
+      yLabel: "PSD",
+      logX: true,
+      logY: true
+    });
+  }
+  _renderParticles(result) {
+    const summary = result.summary || {};
+    const unit = result.unit || "";
+    this._summary(`${t("surface.particles.count")}: ${summary.count ?? 0}`, [
+      `${t("surface.particles.coverage")} ${fixed((summary.coverage || 0) * 100, 1)} %`,
+      `${t("surface.particles.meanArea")} ${fixed(summary.mean_area_um2, 2)} мкм²`,
+      `${t("surface.particles.meanDiameter")} ${fixed(summary.mean_diameter_um, 2)} мкм`
+    ]);
+    this._params([
+      [t("surface.particles.threshold"), `${fixed(summary.threshold_percent, 0)} % · ${fixed(summary.threshold, 2)} ${unit}`],
+      [t("surface.particles.meanArea"), `${fixed(summary.mean_area_um2, 2)} мкм²`],
+      [t("surface.particles.meanDiameter"), `${fixed(summary.mean_diameter_um, 2)} мкм`],
+      [t("surface.particles.removed"), String(summary.removed_small ?? 0)]
+    ]);
+    const histogram = result.histogram || {};
+    if (histogram.bins?.length) {
+      this._bars(histogram.bins, histogram.counts, {
+        xLabel: `${t("surface.particles.area")}`,
+        yLabel: t("surface.particles.count")
+      });
+    }
+    const table = node3("table", "params-table");
+    const head = node3("thead");
+    const headRow = node3("tr");
+    headRow.append(node3("th", null, "#"), node3("th", null, t("surface.particles.area")), node3("th", null, t("surface.particles.diameter")), node3("th", null, `${t("surface.particles.height")}, ${unit}`), node3("th", null, t("surface.particles.edge")));
+    head.append(headRow);
+    const body = node3("tbody");
+    for (const item of (result.particles || []).slice(0, 20)) {
+      const row = node3("tr");
+      row.append(node3("td", null, String(item.index)), node3("td", null, fixed(item.area_um2, 2)), node3("td", null, fixed(item.diameter_um, 2)), node3("td", null, fixed(item.mean_height, 2)), node3("td", null, item.boundary ? "•" : ""));
+      body.append(row);
+    }
+    table.append(head, body);
+    this.bodyEl.append(table);
+  }
+  _renderQuality(result) {
+    const verdictKey = `surface.quality.${result.verdict || "suspect"}`;
+    this._summary(t("surface.quality.verdict"), [
+      t(verdictKey),
+      `${t("surface.quality.spikes")}: ${result.spikes ?? 0}`,
+      `${t("surface.quality.rows")}: ${(result.bad_rows || []).length}`
+    ]);
+    this._params([
+      [t("surface.quality.spikes"), `${result.spikes ?? 0} (${fixed((result.spike_share || 0) * 100, 2)} %)`],
+      [t("surface.quality.rows"), (result.bad_rows || []).join(", ") || t("surface.quality.none")]
+    ]);
+    this.bodyEl.append(node3("p", "hint", t("surface.quality.hint")));
+  }
+  _chart(points, { xLabel = "", yLabel = "", logX = false, logY = false, invertX = false } = {}) {
+    const canvas = document.createElement("canvas");
+    canvas.className = "surface-chart";
+    canvas.width = 720;
+    canvas.height = 260;
+    this.bodyEl.append(canvas);
+    const context = canvas.getContext("2d");
+    const width = canvas.width;
+    const height = canvas.height;
+    const pad = { left: 58, right: 14, top: 14, bottom: 34 };
+    const clean = points.filter((point) => Number.isFinite(point[0]) && Number.isFinite(point[1]) && point[1] > 0);
+    if (!clean.length)
+      return;
+    const tx = (value) => logX ? Math.log10(Math.max(value, 0.000000000001)) : value;
+    const ty = (value) => logY ? Math.log10(Math.max(value, 0.000000000001)) : value;
+    const xs = clean.map((point) => tx(point[0]));
+    const ys = clean.map((point) => ty(point[1]));
+    let xMin = Math.min(...xs);
+    let xMax = Math.max(...xs);
+    let yMin = Math.min(...ys);
+    let yMax = Math.max(...ys);
+    if (xMax - xMin < 0.000000001)
+      xMax = xMin + 1;
+    if (yMax - yMin < 0.000000001)
+      yMax = yMin + 1;
+    const px = (value) => {
+      const ratio = (tx(value) - xMin) / (xMax - xMin);
+      const flipped = invertX ? 1 - ratio : ratio;
+      return pad.left + flipped * (width - pad.left - pad.right);
+    };
+    const py = (value) => height - pad.bottom - (ty(value) - yMin) / (yMax - yMin) * (height - pad.top - pad.bottom);
+    const styles = getComputedStyle(document.body);
+    const ink = styles.getPropertyValue("--muted").trim() || "#8a8f86";
+    const grid = styles.getPropertyValue("--line-2").trim() || ink;
+    const accent = styles.getPropertyValue("--moss").trim() || "#7fae7a";
+    context.clearRect(0, 0, width, height);
+    context.strokeStyle = grid;
+    context.lineWidth = 1;
+    for (let step = 0;step <= 4; step += 1) {
+      const y = pad.top + (height - pad.top - pad.bottom) * step / 4;
+      context.beginPath();
+      context.moveTo(pad.left, y);
+      context.lineTo(width - pad.right, y);
+      context.stroke();
+    }
+    context.strokeStyle = accent;
+    context.lineWidth = 2;
+    context.beginPath();
+    clean.forEach((point, index) => {
+      const x = px(point[0]);
+      const y = py(point[1]);
+      if (index === 0)
+        context.moveTo(x, y);
+      else
+        context.lineTo(x, y);
+    });
+    context.stroke();
+    context.fillStyle = ink;
+    context.font = "12px 'IBM Plex Mono', monospace";
+    context.textAlign = "center";
+    context.fillText(xLabel, width / 2, height - 8);
+    context.save();
+    context.translate(14, height / 2);
+    context.rotate(-Math.PI / 2);
+    context.fillText(yLabel, 0, 0);
+    context.restore();
+  }
+  _bars(bins, counts, { xLabel = "", yLabel = "" } = {}) {
+    const canvas = document.createElement("canvas");
+    canvas.className = "surface-chart";
+    canvas.width = 720;
+    canvas.height = 200;
+    this.bodyEl.append(canvas);
+    const context = canvas.getContext("2d");
+    const width = canvas.width;
+    const height = canvas.height;
+    const pad = { left: 48, right: 12, top: 12, bottom: 30 };
+    const max = Math.max(1, ...counts);
+    const styles = getComputedStyle(document.body);
+    const accent = styles.getPropertyValue("--moss").trim() || "#7fae7a";
+    const ink = styles.getPropertyValue("--muted").trim() || "#8a8f86";
+    const grid = styles.getPropertyValue("--line-2").trim() || ink;
+    context.clearRect(0, 0, width, height);
+    context.strokeStyle = grid;
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(pad.left, height - pad.bottom + 0.5);
+    context.lineTo(width - pad.right, height - pad.bottom + 0.5);
+    context.stroke();
+    context.fillStyle = accent;
+    const barWidth = (width - pad.left - pad.right) / Math.max(1, counts.length);
+    counts.forEach((count, index) => {
+      const barHeight = count / max * (height - pad.top - pad.bottom);
+      context.fillRect(pad.left + index * barWidth + 1, height - pad.bottom - barHeight, Math.max(1, barWidth - 2), barHeight);
+    });
+    context.fillStyle = ink;
+    context.font = "12px 'IBM Plex Mono', monospace";
+    context.textAlign = "center";
+    context.fillText(xLabel, width / 2, height - 8);
+    context.save();
+    context.translate(12, height / 2);
+    context.rotate(-Math.PI / 2);
+    context.fillText(yLabel, 0, 0);
+    context.restore();
+  }
+  exportCsv() {
+    if (!this.result)
+      return;
+    let rows = [];
+    if (this.tab === "bearing") {
+      rows = [["Доля площади, %", "Высота", "Глубина"]];
+      for (const level of this.result.levels || []) {
+        rows.push([level.percent, level.height, level.depth]);
+      }
+      rows.push([]);
+      rows.push(["Доля площади, %", "Высота"]);
+      for (const point of this.result.curve || [])
+        rows.push(point);
+    } else if (this.tab === "psd") {
+      rows = [["Частота", "PSD"]];
+      (this.result.freqs || []).forEach((freq, index) => {
+        rows.push([freq, this.result.psd[index]]);
+      });
+    } else if (this.tab === "particles") {
+      rows = [["#", "Площадь, мкм²", "Диаметр, мкм", "Средняя высота", "Максимум", "Край"]];
+      for (const item of this.result.particles || []) {
+        rows.push([item.index, item.area_um2, item.diameter_um, item.mean_height, item.max_height, item.boundary ? 1 : 0]);
+      }
+    } else {
+      rows = [["Спайки", this.result.spikes], ["Сбойные строки", (this.result.bad_rows || []).join(" ")]];
+    }
+    const csv = rows.map((row) => row.map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")).join(`
+`);
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `surface_${this.tab}_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+}
+
 // frontend/js/app.js
 init_i18n();
 
@@ -6759,7 +7517,7 @@ function helpFor(lang) {
 // frontend/js/account.js
 init_i18n();
 var TOKEN_KEY = "starview-token";
-function node3(tag, className, text) {
+function node4(tag, className, text) {
   const element = document.createElement(tag);
   if (className)
     element.className = className;
@@ -6768,7 +7526,7 @@ function node3(tag, className, text) {
   return element;
 }
 function iconButton(className, name) {
-  const button = node3("button", className);
+  const button = node4("button", className);
   button.innerHTML = icon(name);
   return button;
 }
@@ -7086,35 +7844,35 @@ class Account {
       this._renderMarks();
   }
   _renderAuth() {
-    const wrap = node3("div", "auth-wrap");
-    const intro = node3("div", "auth-intro");
-    intro.append(node3("h3", null, t("account.guest.title")), node3("p", "hint", t("account.guest.body")), node3("p", "hint subtle", t("account.local")));
-    const form = node3("form", "auth-form");
+    const wrap = node4("div", "auth-wrap");
+    const intro = node4("div", "auth-intro");
+    intro.append(node4("h3", null, t("account.guest.title")), node4("p", "hint", t("account.guest.body")), node4("p", "hint subtle", t("account.local")));
+    const form = node4("form", "auth-form");
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       this._submitAuth();
     });
     const field = (label, input) => {
-      const box = node3("label", "field");
-      box.append(node3("span", null, label), input);
+      const box = node4("label", "field");
+      box.append(node4("span", null, label), input);
       return box;
     };
     if (this.authMode === "register") {
-      this.authName = node3("input", null);
+      this.authName = node4("input", null);
       this.authName.autocomplete = "given-name";
       this.authName.required = true;
       this.authName.minLength = 2;
       form.append(field(t("account.name"), this.authName));
-      this.authSurname = node3("input", null);
+      this.authSurname = node4("input", null);
       this.authSurname.autocomplete = "family-name";
       form.append(field(t("account.surname"), this.authSurname));
     }
-    this.authEmail = node3("input", null);
+    this.authEmail = node4("input", null);
     this.authEmail.type = "email";
     this.authEmail.autocomplete = "email";
     this.authEmail.required = true;
     form.append(field(t("account.email"), this.authEmail));
-    this.authPassword = node3("input", null);
+    this.authPassword = node4("input", null);
     this.authPassword.type = "password";
     this.authPassword.autocomplete = this.authMode === "register" ? "new-password" : "current-password";
     this.authPassword.required = true;
@@ -7122,16 +7880,16 @@ class Account {
     form.append(field(t("account.password"), this.authPassword));
     this.authTotp = null;
     if (this.authMode !== "register") {
-      this.authTotp = node3("input", null);
+      this.authTotp = node4("input", null);
       this.authTotp.inputMode = "numeric";
       this.authTotp.autocomplete = "one-time-code";
       this.authTotp.placeholder = "123456";
       form.append(field(t("account.2fa.code"), this.authTotp));
     }
-    const submit = node3("button", "btn primary wide", t(this.authMode === "register" ? "account.register" : "account.login"));
+    const submit = node4("button", "btn primary wide", t(this.authMode === "register" ? "account.register" : "account.login"));
     submit.type = "submit";
     form.append(submit);
-    const toggle = node3("button", "btn ghost wide", t(this.authMode === "register" ? "account.haveAccount" : "account.noAccount"));
+    const toggle = node4("button", "btn ghost wide", t(this.authMode === "register" ? "account.haveAccount" : "account.noAccount"));
     toggle.type = "button";
     toggle.addEventListener("click", () => {
       this.authMode = this.authMode === "register" ? "login" : "register";
@@ -7184,9 +7942,9 @@ class Account {
     }
   }
   _renderProfile() {
-    const wrap = node3("div", "profile-pane");
-    const user = node3("div", "profile-user");
-    const avatar = node3("span", "avatar large");
+    const wrap = node4("div", "profile-pane");
+    const user = node4("div", "profile-user");
+    const avatar = node4("span", "avatar large");
     avatar.dataset.role = this.user.role;
     if (this.user.avatar) {
       const img = document.createElement("img");
@@ -7196,13 +7954,13 @@ class Account {
     } else {
       avatar.textContent = initials(this.user.name);
     }
-    const info = node3("div", "profile-info");
-    info.append(node3("strong", null, fullName(this.user)), node3("span", "muted", this.user.email), node3("span", "badge", t(`account.role.${this.user.role}`)));
+    const info = node4("div", "profile-info");
+    info.append(node4("strong", null, fullName(this.user)), node4("span", "muted", this.user.email), node4("span", "badge", t(`account.role.${this.user.role}`)));
     user.append(avatar, info);
-    const avatarActions = node3("div", "avatar-actions");
-    const uploadBtn = node3("button", "btn small", t("account.avatar.upload"));
+    const avatarActions = node4("div", "avatar-actions");
+    const uploadBtn = node4("button", "btn small", t("account.avatar.upload"));
     uploadBtn.type = "button";
-    const fileInput = node3("input", null);
+    const fileInput = node4("input", null);
     fileInput.type = "file";
     fileInput.accept = "image/*";
     fileInput.hidden = true;
@@ -7229,7 +7987,7 @@ class Account {
     });
     avatarActions.append(uploadBtn, fileInput);
     if (this.user.avatar) {
-      const removeBtn = node3("button", "btn small ghost", t("account.avatar.remove"));
+      const removeBtn = node4("button", "btn small ghost", t("account.avatar.remove"));
       removeBtn.type = "button";
       removeBtn.addEventListener("click", async () => {
         try {
@@ -7245,28 +8003,28 @@ class Account {
       });
       avatarActions.append(removeBtn);
     }
-    const stats = node3("div", "stat-grid");
+    const stats = node4("div", "stat-grid");
     for (const [label, value] of [
       [t("account.stats.files"), this.counts.library],
       [t("account.stats.favorites"), this.counts.favorites],
       [t("account.stats.classes"), this.counts.classes]
     ]) {
-      const card = node3("div", "stat");
-      card.append(node3("span", "stat-value", String(value ?? 0)), node3("span", "stat-label", label));
+      const card = node4("div", "stat");
+      card.append(node4("span", "stat-value", String(value ?? 0)), node4("span", "stat-label", label));
       stats.append(card);
     }
-    const form = node3("form", "profile-form");
-    const nameInput = node3("input", null);
+    const form = node4("form", "profile-form");
+    const nameInput = node4("input", null);
     nameInput.value = this.user.name;
     nameInput.maxLength = 60;
-    const nameField = node3("label", "field");
-    nameField.append(node3("span", null, t("account.name")), nameInput);
-    const surnameInput = node3("input", null);
+    const nameField = node4("label", "field");
+    nameField.append(node4("span", null, t("account.name")), nameInput);
+    const surnameInput = node4("input", null);
     surnameInput.value = this.user.surname || "";
     surnameInput.maxLength = 60;
-    const surnameField = node3("label", "field");
-    surnameField.append(node3("span", null, t("account.surname")), surnameInput);
-    const roleSelect = node3("select", null);
+    const surnameField = node4("label", "field");
+    surnameField.append(node4("span", null, t("account.surname")), surnameInput);
+    const roleSelect = node4("select", null);
     const roles = ["student", "assistant", "teacher", "observer"];
     if (this.user.is_admin)
       roles.push("admin");
@@ -7274,33 +8032,33 @@ class Account {
       roleSelect.append(new Option(t(`account.role.${r}`), r));
     }
     roleSelect.value = this.user.role;
-    const roleField = node3("label", "field");
-    roleField.append(node3("span", null, t("account.role")), roleSelect);
-    const bioInput = node3("textarea", null);
+    const roleField = node4("label", "field");
+    roleField.append(node4("span", null, t("account.role")), roleSelect);
+    const bioInput = node4("textarea", null);
     bioInput.value = this.user.bio || "";
     bioInput.maxLength = 500;
     bioInput.rows = 3;
-    const bioField = node3("label", "field");
-    bioField.append(node3("span", null, t("account.bio")), bioInput);
-    const groupInput = node3("input", null);
+    const bioField = node4("label", "field");
+    bioField.append(node4("span", null, t("account.bio")), bioInput);
+    const groupInput = node4("input", null);
     groupInput.value = this.user.group_name || "";
     groupInput.maxLength = 80;
-    const groupField = node3("label", "field");
-    groupField.append(node3("span", null, t("account.group")), groupInput);
-    const colorInput = node3("input", null);
+    const groupField = node4("label", "field");
+    groupField.append(node4("span", null, t("account.group")), groupInput);
+    const colorInput = node4("input", null);
     colorInput.value = this.user.avatar_color || "";
     colorInput.maxLength = 20;
     colorInput.placeholder = "#58a6ff";
-    const colorField = node3("label", "field");
-    colorField.append(node3("span", null, t("account.avatarColor")), colorInput);
-    const localeSelect = node3("select", null);
+    const colorField = node4("label", "field");
+    colorField.append(node4("span", null, t("account.avatarColor")), colorInput);
+    const localeSelect = node4("select", null);
     for (const l of ["ru", "be", "en"]) {
       localeSelect.append(new Option(l.toUpperCase(), l));
     }
     localeSelect.value = this.user.locale || "ru";
-    const localeField = node3("label", "field");
-    localeField.append(node3("span", null, t("account.locale")), localeSelect);
-    const save = node3("button", "btn primary", t("action.save"));
+    const localeField = node4("label", "field");
+    localeField.append(node4("span", null, t("account.locale")), localeSelect);
+    const save = node4("button", "btn primary", t("action.save"));
     save.type = "submit";
     form.append(nameField, surnameField, roleField, bioField, groupField, colorField, localeField, save);
     form.addEventListener("submit", async (event) => {
@@ -7327,7 +8085,7 @@ class Account {
         this.callbacks.toast?.(error.message, "error");
       }
     });
-    const logout = node3("button", "btn ghost wide", t("account.logout"));
+    const logout = node4("button", "btn ghost wide", t("account.logout"));
     logout.type = "button";
     logout.addEventListener("click", async () => {
       try {
@@ -7338,28 +8096,28 @@ class Account {
       this.tab = "profile";
       this.render();
     });
-    const tfa = node3("div", "profile-form");
-    const tfaTitle = node3("h4", null, t("account.2fa.title"));
-    const tfaStatus = node3("p", "muted", this.user.totp_enabled ? t("account.2fa.enabled") : t("account.2fa.disabled"));
+    const tfa = node4("div", "profile-form");
+    const tfaTitle = node4("h4", null, t("account.2fa.title"));
+    const tfaStatus = node4("p", "muted", this.user.totp_enabled ? t("account.2fa.enabled") : t("account.2fa.disabled"));
     tfa.append(tfaTitle, tfaStatus);
     if (!this.user.totp_enabled) {
-      const enableBtn = node3("button", "btn", t("account.2fa.enable"));
+      const enableBtn = node4("button", "btn", t("account.2fa.enable"));
       enableBtn.type = "button";
       enableBtn.addEventListener("click", async () => {
         try {
           const res = await this.api("/api/auth/2fa/setup", { method: "POST" });
-          const box = node3("div", "profile-form");
-          const qr = node3("img");
+          const box = node4("div", "profile-form");
+          const qr = node4("img");
           qr.src = "https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=" + encodeURIComponent(res.otpauth);
           qr.alt = "QR";
           qr.addEventListener("error", () => {
             qr.remove();
-            box.append(node3("p", "muted", t("account.2fa.qrHint")));
+            box.append(node4("p", "muted", t("account.2fa.qrHint")));
           });
-          const secret = node3("code", null, res.secret);
-          const codeInput = node3("input", null);
+          const secret = node4("code", null, res.secret);
+          const codeInput = node4("input", null);
           codeInput.placeholder = "123456";
-          const verifyBtn = node3("button", "btn", t("account.2fa.verify"));
+          const verifyBtn = node4("button", "btn", t("account.2fa.verify"));
           verifyBtn.type = "button";
           verifyBtn.addEventListener("click", async () => {
             try {
@@ -7374,7 +8132,7 @@ class Account {
               this.callbacks.toast?.(e.message, "error");
             }
           });
-          box.append(qr, node3("p", "muted", t("account.2fa.secret") + ": "), secret, codeInput, verifyBtn);
+          box.append(qr, node4("p", "muted", t("account.2fa.secret") + ": "), secret, codeInput, verifyBtn);
           tfa.append(box);
         } catch (e) {
           this.callbacks.toast?.(e.message, "error");
@@ -7382,10 +8140,10 @@ class Account {
       });
       tfa.append(enableBtn);
     } else {
-      const passInput = node3("input", null);
+      const passInput = node4("input", null);
       passInput.type = "password";
       passInput.placeholder = t("account.password");
-      const disableBtn = node3("button", "btn ghost", t("account.2fa.disable"));
+      const disableBtn = node4("button", "btn ghost", t("account.2fa.disable"));
       disableBtn.type = "button";
       disableBtn.addEventListener("click", async () => {
         try {
@@ -7399,7 +8157,7 @@ class Account {
           this.callbacks.toast?.(e.message, "error");
         }
       });
-      const regenBtn = node3("button", "btn ghost", t("account.2fa.regen"));
+      const regenBtn = node4("button", "btn ghost", t("account.2fa.regen"));
       regenBtn.type = "button";
       regenBtn.addEventListener("click", async () => {
         const pwd = window.prompt(t("account.password")) || "";
@@ -7415,25 +8173,25 @@ class Account {
       tfa.append(passInput, disableBtn, regenBtn);
     }
     if (this._recoveryCodes.length) {
-      const rc = node3("div", "profile-form");
-      rc.append(node3("h4", null, t("account.2fa.recovery")));
-      const list = node3("ul", "member-list");
+      const rc = node4("div", "profile-form");
+      rc.append(node4("h4", null, t("account.2fa.recovery")));
+      const list = node4("ul", "member-list");
       for (const c of this._recoveryCodes)
-        list.append(node3("li", null, c));
-      const hide = node3("button", "btn ghost small", t("account.2fa.hideCodes"));
+        list.append(node4("li", null, c));
+      const hide = node4("button", "btn ghost small", t("account.2fa.hideCodes"));
       hide.type = "button";
       hide.addEventListener("click", () => {
         this._recoveryCodes = [];
         this.render();
       });
-      rc.append(list, node3("p", "muted", t("account.2fa.recoveryHint")), hide);
+      rc.append(list, node4("p", "muted", t("account.2fa.recoveryHint")), hide);
       tfa.append(rc);
     }
-    const sess = node3("div", "profile-form");
-    sess.append(node3("h4", null, t("account.sessions.title")));
-    const sessList = node3("ul", "member-list");
+    const sess = node4("div", "profile-form");
+    sess.append(node4("h4", null, t("account.sessions.title")));
+    const sessList = node4("ul", "member-list");
     sess.append(sessList);
-    const revokeOthers = node3("button", "btn ghost small", t("account.sessions.revokeOthers"));
+    const revokeOthers = node4("button", "btn ghost small", t("account.sessions.revokeOthers"));
     revokeOthers.type = "button";
     revokeOthers.addEventListener("click", async () => {
       try {
@@ -7450,13 +8208,13 @@ class Account {
         const res = await this.api("/api/auth/sessions");
         sessList.replaceChildren();
         for (const s of res.sessions || []) {
-          const item = node3("li", "member");
+          const item = node4("li", "member");
           const ua = (s.user_agent || "").slice(0, 60);
-          const who = node3("span", "member-name", ua || t("account.sessions.unknown"));
+          const who = node4("span", "member-name", ua || t("account.sessions.unknown"));
           const ip = s.ip ? ` · ${s.ip}` : "";
           const seen = s.last_seen_at ? ` · ${t("account.sessions.seen")}: ${s.last_seen_at}` : "";
           const current = s.is_current ? ` · ${t("account.sessions.current")}` : "";
-          const when = node3("span", "muted small", ` · ${s.created_at}${current}${ip}${seen}`);
+          const when = node4("span", "muted small", ` · ${s.created_at}${current}${ip}${seen}`);
           item.append(who, when);
           if (!s.is_current) {
             const rev = iconButton("btn small icon danger", "close");
@@ -7474,20 +8232,20 @@ class Account {
           sessList.append(item);
         }
         if (!(res.sessions || []).length)
-          sessList.append(node3("li", "empty-note", t("account.sessions.empty")));
+          sessList.append(node4("li", "empty-note", t("account.sessions.empty")));
       } catch (e) {
-        sessList.replaceChildren(node3("li", "empty-note", e.message));
+        sessList.replaceChildren(node4("li", "empty-note", e.message));
       }
     })();
-    const pw = node3("div", "profile-form");
-    pw.append(node3("h4", null, t("account.password.change")));
-    const oldPw = node3("input", "input");
+    const pw = node4("div", "profile-form");
+    pw.append(node4("h4", null, t("account.password.change")));
+    const oldPw = node4("input", "input");
     oldPw.type = "password";
     oldPw.placeholder = t("account.password.old");
-    const newPw = node3("input", "input");
+    const newPw = node4("input", "input");
     newPw.type = "password";
     newPw.placeholder = t("account.password.new");
-    const changeBtn = node3("button", "btn", t("account.password.btn"));
+    const changeBtn = node4("button", "btn", t("account.password.btn"));
     changeBtn.type = "button";
     changeBtn.addEventListener("click", async () => {
       try {
@@ -7500,9 +8258,9 @@ class Account {
       }
     });
     pw.append(oldPw, newPw, changeBtn);
-    const danger = node3("div", "profile-form");
-    danger.append(node3("h4", null, t("account.delete.title")));
-    const deleteBtn = node3("button", "btn danger", t("account.delete.btn"));
+    const danger = node4("div", "profile-form");
+    danger.append(node4("h4", null, t("account.delete.title")));
+    const deleteBtn = node4("button", "btn danger", t("account.delete.btn"));
     deleteBtn.type = "button";
     deleteBtn.addEventListener("click", async () => {
       const ok = window.confirm(t("account.delete.confirm"));
@@ -7520,7 +8278,7 @@ class Account {
         this.callbacks.toast?.(e.message, "error");
       }
     });
-    danger.append(deleteBtn, node3("p", "muted small", t("account.delete.hint")));
+    danger.append(deleteBtn, node4("p", "muted small", t("account.delete.hint")));
     wrap.append(user, avatarActions, stats, form, tfa, sess, pw, logout, danger);
     this.el.body.append(wrap);
   }
@@ -7529,20 +8287,20 @@ class Account {
       this._loadLibrary();
       return;
     }
-    const wrap = node3("div", "library-pane");
-    wrap.append(node3("p", "hint", t("account.publishedHint")));
+    const wrap = node4("div", "library-pane");
+    wrap.append(node4("p", "hint", t("account.publishedHint")));
     if (this.folders.length) {
-      const block = node3("section", "cabinet-folders-block");
-      block.append(node3("h4", null, `${t("library.foldersMenu")} · ${this.folders.length}`));
-      const list = node3("div", "cabinet-folders");
+      const block = node4("section", "cabinet-folders-block");
+      block.append(node4("h4", null, `${t("library.foldersMenu")} · ${this.folders.length}`));
+      const list = node4("div", "cabinet-folders");
       for (const folder of this.folders)
         list.append(this._folderCard(folder));
       block.append(list);
       wrap.append(block);
     }
-    const grid = node3("div", "library-grid");
+    const grid = node4("div", "library-grid");
     if (!this.library.length) {
-      grid.append(node3("p", "empty-note", t("account.empty.published")));
+      grid.append(node4("p", "empty-note", t("account.empty.published")));
     }
     for (const item of this.library)
       grid.append(this._libraryCard(item));
@@ -7550,26 +8308,26 @@ class Account {
     this.el.body.append(wrap);
   }
   _libraryCard(item) {
-    const card = node3("article", "library-card");
-    const thumb = node3("canvas", "library-thumb");
+    const card = node4("article", "library-card");
+    const thumb = node4("canvas", "library-thumb");
     thumb.width = 168;
     thumb.height = 112;
     this._paintThumb(thumb, item.thumb);
-    const body = node3("div", "library-card-body");
-    const title = node3("strong", "library-title", item.filename);
+    const body = node4("div", "library-card-body");
+    const title = node4("strong", "library-title", item.filename);
     title.title = item.filename;
-    const meta = node3("div", "library-meta");
-    meta.append(node3("span", null, `${item.rows}×${item.cols}`), node3("span", null, sizeText2(item.size_bytes)), node3("span", null, item.unit || ""));
+    const meta = node4("div", "library-meta");
+    meta.append(node4("span", null, `${item.rows}×${item.cols}`), node4("span", null, sizeText2(item.size_bytes)), node4("span", null, item.unit || ""));
     if (item.is_public) {
-      const badge = node3("span", "badge", t("account.public"));
+      const badge = node4("span", "badge", t("account.public"));
       meta.append(badge);
     }
     if (item.owner_name && item.owner_id !== this.user?.id) {
-      meta.append(node3("span", "muted", item.owner_name));
+      meta.append(node4("span", "muted", item.owner_name));
     }
     body.append(title, meta);
-    const actions = node3("div", "card-actions");
-    const open = node3("button", "btn small primary", t("account.open"));
+    const actions = node4("div", "card-actions");
+    const open = node4("button", "btn small primary", t("account.open"));
     open.type = "button";
     open.addEventListener("click", () => this.callbacks.onOpenLibrary?.(item));
     actions.append(open);
@@ -7609,16 +8367,16 @@ class Account {
     return card;
   }
   _folderCard(folder) {
-    const card = node3("article", "library-card folder-card static");
-    const thumb = node3("div", "library-thumb folder-thumb");
+    const card = node4("article", "library-card folder-card static");
+    const thumb = node4("div", "library-thumb folder-thumb");
     thumb.innerHTML = folderGlyph();
-    const body = node3("div", "library-card-body");
-    const title = node3("strong", "library-title", folder.path);
+    const body = node4("div", "library-card-body");
+    const title = node4("strong", "library-title", folder.path);
     title.title = folder.path;
-    const meta = node3("div", "library-meta");
-    meta.append(node3("span", null, t("library.folderFiles", { n: folder.files || 0 })));
-    meta.append(folder.is_public ? node3("span", "badge", t("account.public")) : node3("span", "muted", t("account.folderPrivate")));
-    const actions = node3("div", "card-actions");
+    const meta = node4("div", "library-meta");
+    meta.append(node4("span", null, t("library.folderFiles", { n: folder.files || 0 })));
+    meta.append(folder.is_public ? node4("span", "badge", t("account.public")) : node4("span", "muted", t("account.folderPrivate")));
+    const actions = node4("div", "card-actions");
     const pub = iconButton("btn small icon", folder.is_public ? "eye" : "eyeOff");
     pub.type = "button";
     pub.title = t(folder.is_public ? "account.makePrivate" : "account.makePublic");
@@ -7719,18 +8477,18 @@ class Account {
       this._renderClassDetail();
       return;
     }
-    const wrap = node3("div", "classes-pane");
+    const wrap = node4("div", "classes-pane");
     if (["teacher", "assistant", "admin"].includes(this.user.role)) {
-      const form = node3("form", "class-form");
-      const name = node3("input", null);
+      const form = node4("form", "class-form");
+      const name = node4("input", null);
       name.placeholder = t("class.name");
       name.required = true;
       name.minLength = 2;
-      const subject = node3("input", null);
+      const subject = node4("input", null);
       subject.placeholder = t("class.subject");
-      const kind = node3("select", null);
+      const kind = node4("select", null);
       kind.append(new Option(t("class.kind.educational"), "educational"), new Option(t("class.kind.research"), "research"));
-      const submit = node3("button", "btn primary", t("class.createBtn"));
+      const submit = node4("button", "btn primary", t("class.createBtn"));
       submit.type = "submit";
       form.append(name, subject, kind, submit);
       form.addEventListener("submit", async (event) => {
@@ -7751,12 +8509,12 @@ class Account {
       });
       wrap.append(form);
     }
-    const joinForm = node3("form", "class-form join");
-    const code = node3("input", "code-input");
+    const joinForm = node4("form", "class-form join");
+    const code = node4("input", "code-input");
     code.placeholder = t("class.code");
     code.maxLength = 12;
     code.autocomplete = "off";
-    const join = node3("button", "btn", t("class.joinBtn"));
+    const join = node4("button", "btn", t("class.joinBtn"));
     join.type = "submit";
     joinForm.append(code, join);
     joinForm.addEventListener("submit", async (event) => {
@@ -7775,9 +8533,9 @@ class Account {
       }
     });
     wrap.append(joinForm);
-    const list = node3("div", "class-list");
+    const list = node4("div", "class-list");
     if (!this.classes.length) {
-      list.append(node3("p", "empty-note", t("account.empty.classes")));
+      list.append(node4("p", "empty-note", t("account.empty.classes")));
     }
     for (const item of this.classes)
       list.append(this._classCard(item));
@@ -7785,11 +8543,11 @@ class Account {
     this.el.body.append(wrap);
   }
   _classCard(item) {
-    const card = node3("article", "class-card");
-    const head = node3("div", "class-head");
-    const title = node3("div", "class-title");
-    title.append(node3("strong", null, item.name), node3("span", "muted", item.subject || t("class.myClasses")));
-    const code = node3("button", "code-chip", item.code);
+    const card = node4("article", "class-card");
+    const head = node4("div", "class-head");
+    const title = node4("div", "class-title");
+    title.append(node4("strong", null, item.name), node4("span", "muted", item.subject || t("class.myClasses")));
+    const code = node4("button", "code-chip", item.code);
     code.type = "button";
     code.title = t("account.copyCode");
     code.addEventListener("click", () => {
@@ -7797,10 +8555,10 @@ class Account {
     });
     head.append(title, code);
     card.append(head);
-    const meta = node3("div", "class-meta");
-    meta.append(node3("span", null, `${t("class.members")}: ${item.members}`), node3("span", null, `${t("class.files")}: ${item.files}`), node3("span", "badge", item.is_owner ? t("class.owner") : this.user.name), node3("span", "badge", t(`class.kind.${item.kind || "educational"}`)));
+    const meta = node4("div", "class-meta");
+    meta.append(node4("span", null, `${t("class.members")}: ${item.members}`), node4("span", null, `${t("class.files")}: ${item.files}`), node4("span", "badge", item.is_owner ? t("class.owner") : this.user.name), node4("span", "badge", t(`class.kind.${item.kind || "educational"}`)));
     card.append(meta);
-    const open = node3("button", "btn small", t("class.details"));
+    const open = node4("button", "btn small", t("class.details"));
     open.type = "button";
     open.addEventListener("click", () => this._openClass(item.id));
     card.append(open);
@@ -7819,8 +8577,8 @@ class Account {
     const detail = this.classDetail;
     if (!detail)
       return;
-    const wrap = node3("div", "class-detail");
-    const back = node3("button", "btn ghost small", `← ${t("class.back")}`);
+    const wrap = node4("div", "class-detail");
+    const back = node4("button", "btn ghost small", `← ${t("class.back")}`);
     back.type = "button";
     back.addEventListener("click", () => {
       this.classId = null;
@@ -7828,10 +8586,10 @@ class Account {
       this.render();
     });
     wrap.append(back);
-    const head = node3("div", "class-detail-head");
-    const title = node3("div");
-    title.append(node3("h3", null, detail.name), node3("p", "muted", detail.subject || ""), node3("span", "badge", t(`class.kind.${detail.kind || "educational"}`)));
-    const code = node3("button", "code-chip big", detail.code);
+    const head = node4("div", "class-detail-head");
+    const title = node4("div");
+    title.append(node4("h3", null, detail.name), node4("p", "muted", detail.subject || ""), node4("span", "badge", t(`class.kind.${detail.kind || "educational"}`)));
+    const code = node4("button", "code-chip big", detail.code);
     code.type = "button";
     code.title = t("account.copyCode");
     code.addEventListener("click", () => {
@@ -7839,22 +8597,22 @@ class Account {
     });
     head.append(title, code);
     wrap.append(head);
-    const filesBlock = node3("section", "class-section");
-    filesBlock.append(node3("h4", null, `${t("class.files")} · ${detail.files_detail.length}`));
-    const grid = node3("div", "library-grid compact");
+    const filesBlock = node4("section", "class-section");
+    filesBlock.append(node4("h4", null, `${t("class.files")} · ${detail.files_detail.length}`));
+    const grid = node4("div", "library-grid compact");
     if (!detail.files_detail.length)
-      grid.append(node3("p", "empty-note", t("class.emptyFiles")));
+      grid.append(node4("p", "empty-note", t("class.emptyFiles")));
     for (const file of detail.files_detail)
       grid.append(this._libraryCard(file));
     filesBlock.append(grid);
     wrap.append(filesBlock);
     if (detail.is_owner) {
-      const addForm = node3("form", "class-form");
-      const select = node3("select", null);
+      const addForm = node4("form", "class-form");
+      const select = node4("select", null);
       select.append(new Option(t("class.pickFile"), ""));
       for (const file of this._ownedLibrary)
         select.append(new Option(file.filename, String(file.id)));
-      const add = node3("button", "btn", t("class.addFile"));
+      const add = node4("button", "btn", t("class.addFile"));
       add.type = "submit";
       addForm.append(select, add);
       addForm.addEventListener("submit", async (event) => {
@@ -7874,15 +8632,15 @@ class Account {
       });
       wrap.append(addForm);
     }
-    const members = node3("section", "class-section");
-    members.append(node3("h4", null, `${t("class.members")} · ${detail.members_detail.length}`));
-    const list = node3("ul", "member-list");
+    const members = node4("section", "class-section");
+    members.append(node4("h4", null, `${t("class.members")} · ${detail.members_detail.length}`));
+    const list = node4("ul", "member-list");
     for (const member of detail.members_detail) {
-      const row = node3("li", "member");
-      const avatar = node3("span", "avatar small", initials(member.name));
+      const row = node4("li", "member");
+      const avatar = node4("span", "avatar small", initials(member.name));
       avatar.dataset.role = member.role;
-      const who = node3("span", "member-name", member.name);
-      const role = node3("span", "badge", t(`account.role.${member.role}`));
+      const who = node4("span", "member-name", member.name);
+      const role = node4("span", "badge", t(`account.role.${member.role}`));
       row.append(avatar, who, role);
       if (detail.is_owner && member.id !== this.user.id) {
         const remove = iconButton("btn small icon danger", "trash");
@@ -7905,9 +8663,9 @@ class Account {
     members.append(list);
     wrap.append(members);
     if (detail.is_owner) {
-      const logSection = node3("section", "class-section");
-      logSection.append(node3("h4", null, t("class.log")));
-      const logList = node3("ul", "member-list");
+      const logSection = node4("section", "class-section");
+      logSection.append(node4("h4", null, t("class.log")));
+      const logList = node4("ul", "member-list");
       logSection.append(logList);
       wrap.append(logSection);
       (async () => {
@@ -7915,27 +8673,27 @@ class Account {
           const entries = await this.api(`/api/audit?target_type=class&target_id=${detail.id}&limit=30`);
           logList.replaceChildren();
           if (!entries.length) {
-            logList.append(node3("li", "empty-note", t("class.logEmpty")));
+            logList.append(node4("li", "empty-note", t("class.logEmpty")));
             return;
           }
           for (const e of entries) {
-            const item = node3("li", "member");
-            const who = node3("span", "member-name", e.actor_name || "");
-            const action = node3("span", "muted", ` ${auditText(e.action)}`);
-            const when = node3("span", "muted small", ` · ${e.created_at}`);
+            const item = node4("li", "member");
+            const who = node4("span", "member-name", e.actor_name || "");
+            const action = node4("span", "muted", ` ${auditText(e.action)}`);
+            const when = node4("span", "muted small", ` · ${e.created_at}`);
             item.append(who, action, when);
             logList.append(item);
           }
         } catch (error) {
-          logList.replaceChildren(node3("li", "empty-note", error.message));
+          logList.replaceChildren(node4("li", "empty-note", error.message));
         }
       })();
     }
     if (detail.is_owner) {
-      const settings = node3("section", "class-section");
-      settings.append(node3("h4", null, t("class.settings")));
-      const settingsRow = node3("div", "pane-toolbar");
-      const archiveBtn = node3("button", "btn small", detail.status === "archived" ? t("class.unarchive") : t("class.archive"));
+      const settings = node4("section", "class-section");
+      settings.append(node4("h4", null, t("class.settings")));
+      const settingsRow = node4("div", "pane-toolbar");
+      const archiveBtn = node4("button", "btn small", detail.status === "archived" ? t("class.unarchive") : t("class.archive"));
       archiveBtn.type = "button";
       archiveBtn.addEventListener("click", async () => {
         try {
@@ -7949,7 +8707,7 @@ class Account {
           this.callbacks.toast?.(error.message, "error");
         }
       });
-      const regenBtn = node3("button", "btn small", t("class.regenerateCode"));
+      const regenBtn = node4("button", "btn small", t("class.regenerateCode"));
       regenBtn.type = "button";
       regenBtn.addEventListener("click", async () => {
         try {
@@ -7963,12 +8721,12 @@ class Account {
       settingsRow.append(archiveBtn, regenBtn);
       settings.append(settingsRow);
       wrap.append(settings);
-      const staffSection = node3("section", "class-section");
-      staffSection.append(node3("h4", null, `${t("class.staff")} · ${(detail.staff || []).length}`));
-      const staffList = node3("ul", "member-list");
+      const staffSection = node4("section", "class-section");
+      staffSection.append(node4("h4", null, `${t("class.staff")} · ${(detail.staff || []).length}`));
+      const staffList = node4("ul", "member-list");
       for (const s of detail.staff || []) {
-        const row = node3("li", "member");
-        row.append(node3("span", "member-name", s.name), node3("span", "badge", s.role));
+        const row = node4("li", "member");
+        row.append(node4("span", "member-name", s.name), node4("span", "badge", s.role));
         const remove = iconButton("btn small icon danger", "trash");
         remove.type = "button";
         remove.addEventListener("click", async () => {
@@ -7983,17 +8741,17 @@ class Account {
         staffList.append(row);
       }
       staffSection.append(staffList);
-      const addStaffForm = node3("form", "class-form");
-      const staffSelect = node3("select", null);
+      const addStaffForm = node4("form", "class-form");
+      const staffSelect = node4("select", null);
       staffSelect.append(new Option(t("class.pickFile"), ""));
       for (const m of detail.members_detail) {
         if (m.id === this.user.id)
           continue;
         staffSelect.append(new Option(m.name, String(m.id)));
       }
-      const staffRole = node3("select", null);
+      const staffRole = node4("select", null);
       staffRole.append(new Option("co_teacher", "co_teacher"), new Option("assistant", "assistant"), new Option("observer", "observer"));
-      const addStaffBtn = node3("button", "btn small", t("class.addStaff"));
+      const addStaffBtn = node4("button", "btn small", t("class.addStaff"));
       addStaffBtn.type = "submit";
       addStaffForm.append(staffSelect, staffRole, addStaffBtn);
       addStaffForm.addEventListener("submit", async (event) => {
@@ -8012,12 +8770,12 @@ class Account {
       });
       staffSection.append(addStaffForm);
       wrap.append(staffSection);
-      const groupsSection = node3("section", "class-section");
-      groupsSection.append(node3("h4", null, `${t("class.groups")} · ${(detail.groups || []).length}`));
-      const groupsList = node3("ul", "member-list");
+      const groupsSection = node4("section", "class-section");
+      groupsSection.append(node4("h4", null, `${t("class.groups")} · ${(detail.groups || []).length}`));
+      const groupsList = node4("ul", "member-list");
       for (const g of detail.groups || []) {
-        const row = node3("li", "member");
-        row.append(node3("span", "member-name", g.name), node3("span", "muted", `${g.members}`));
+        const row = node4("li", "member");
+        row.append(node4("span", "member-name", g.name), node4("span", "muted", `${g.members}`));
         const del = iconButton("btn small icon danger", "trash");
         del.type = "button";
         del.addEventListener("click", async () => {
@@ -8033,10 +8791,10 @@ class Account {
         groupsList.append(row);
       }
       groupsSection.append(groupsList);
-      const addGroupForm = node3("form", "class-form");
-      const groupName = node3("input", null);
+      const addGroupForm = node4("form", "class-form");
+      const groupName = node4("input", null);
       groupName.placeholder = t("class.createGroup");
-      const addGroupBtn = node3("button", "btn small", t("class.createGroup"));
+      const addGroupBtn = node4("button", "btn small", t("class.createGroup"));
       addGroupBtn.type = "submit";
       addGroupForm.append(groupName, addGroupBtn);
       addGroupForm.addEventListener("submit", async (event) => {
@@ -8057,20 +8815,20 @@ class Account {
       });
       groupsSection.append(addGroupForm);
       wrap.append(groupsSection);
-      const links = node3("div", "pane-toolbar");
-      const assignLink = node3("button", "btn small", t("class.assignments"));
+      const links = node4("div", "pane-toolbar");
+      const assignLink = node4("button", "btn small", t("class.assignments"));
       assignLink.type = "button";
       assignLink.addEventListener("click", () => {
         this._assignClassId = detail.id;
         this.setTab("assignments");
       });
-      const annLink = node3("button", "btn small", t("class.announcements"));
+      const annLink = node4("button", "btn small", t("class.announcements"));
       annLink.type = "button";
       annLink.addEventListener("click", () => {
         this._annClassId = detail.id;
         this.setTab("announcements");
       });
-      const progressLink = node3("button", "btn small", t("class.progress"));
+      const progressLink = node4("button", "btn small", t("class.progress"));
       progressLink.type = "button";
       progressLink.addEventListener("click", () => {
         this._progressClassId = detail.id;
@@ -8078,7 +8836,7 @@ class Account {
       });
       links.append(assignLink, annLink, progressLink);
       wrap.append(links);
-      const remove = node3("button", "btn danger wide", t("class.delete"));
+      const remove = node4("button", "btn danger wide", t("class.delete"));
       remove.type = "button";
       remove.addEventListener("click", async () => {
         if (!window.confirm(t("class.deleteConfirm", { name: detail.name })))
@@ -8106,31 +8864,31 @@ class Account {
     }
   }
   _renderMarks() {
-    const wrap = node3("div", "marks-pane");
+    const wrap = node4("div", "marks-pane");
     const file = this.currentFile;
     if (!file || !file.libraryId) {
-      wrap.append(node3("p", "empty-note", t("marks.openFile")));
+      wrap.append(node4("p", "empty-note", t("marks.openFile")));
       this.el.body.append(wrap);
       return;
     }
-    const head = node3("div", "marks-head");
-    head.append(node3("strong", null, file.filename || t("account.currentFile")), node3("span", "muted", t("marks.by", { name: this.user.name })));
-    const add = node3("button", "btn primary", this.user.role === "teacher" ? t("marks.add") : t("marks.teacherOnly"));
+    const head = node4("div", "marks-head");
+    head.append(node4("strong", null, file.filename || t("account.currentFile")), node4("span", "muted", t("marks.by", { name: this.user.name })));
+    const add = node4("button", "btn primary", this.user.role === "teacher" ? t("marks.add") : t("marks.teacherOnly"));
     add.type = "button";
     add.disabled = this.user.role !== "teacher";
     add.addEventListener("click", () => this.callbacks.onRequestAnnotate?.());
     head.append(add);
     wrap.append(head);
-    const list = node3("div", "marks-list");
+    const list = node4("div", "marks-list");
     const annotations = file.annotations || [];
     if (!annotations.length)
-      list.append(node3("p", "empty-note", t("account.empty.marks")));
+      list.append(node4("p", "empty-note", t("account.empty.marks")));
     annotations.forEach((mark, index) => {
-      const card = node3("article", "mark");
-      const indexBadge = node3("span", "mark-index", String(index + 1));
-      const body = node3("div", "mark-body");
+      const card = node4("article", "mark");
+      const indexBadge = node4("span", "mark-index", String(index + 1));
+      const body = node4("div", "mark-body");
       const area = Number(mark.width) > 0 && Number(mark.height) > 0;
-      body.append(node3("strong", null, mark.title), node3("span", "mark-coord", area ? t("marks.area", {
+      body.append(node4("strong", null, mark.title), node4("span", "mark-coord", area ? t("marks.area", {
         w: formatValue(mark.width),
         h: formatValue(mark.height),
         col: formatValue(mark.col),
@@ -8138,7 +8896,7 @@ class Account {
       }) : t("marks.point", {
         col: formatValue(mark.col),
         row: formatValue(mark.row)
-      })), ...mark.body ? [node3("p", null, mark.body)] : [], node3("span", "muted", t("marks.by", { name: mark.author_name })));
+      })), ...mark.body ? [node4("p", null, mark.body)] : [], node4("span", "muted", t("marks.by", { name: mark.author_name })));
       card.append(indexBadge, body);
       if (mark.author_id === this.user.id || file.ownerId === this.user.id) {
         const remove = iconButton("btn small icon danger", "trash");
@@ -8157,13 +8915,13 @@ class Account {
       list.append(card);
     });
     wrap.append(list);
-    wrap.append(node3("p", "hint", t("marks.hint")));
+    wrap.append(node4("p", "hint", t("marks.hint")));
     this.el.body.append(wrap);
   }
   async _renderNotifications() {
-    const wrap = node3("div", "notifications-pane");
-    const toolbar = node3("div", "pane-toolbar");
-    const readAll = node3("button", "btn small", t("notification.readAll"));
+    const wrap = node4("div", "notifications-pane");
+    const toolbar = node4("div", "pane-toolbar");
+    const readAll = node4("button", "btn small", t("notification.readAll"));
     readAll.type = "button";
     readAll.addEventListener("click", async () => {
       try {
@@ -8182,15 +8940,15 @@ class Account {
       this.callbacks.toast?.(error.message, "error");
     }
     if (!items.length) {
-      wrap.append(node3("p", "empty-note", t("notification.empty")));
+      wrap.append(node4("p", "empty-note", t("notification.empty")));
       this.el.body.append(wrap);
       return;
     }
-    const list = node3("div", "marks-list");
+    const list = node4("div", "marks-list");
     for (const n of items) {
-      const card = node3("article", `mark${n.read ? "" : " unread"}`);
-      const body = node3("div", "mark-body");
-      body.append(node3("strong", null, n.title), ...n.body ? [node3("p", null, n.body)] : [], node3("span", "muted", n.created_at));
+      const card = node4("article", `mark${n.read ? "" : " unread"}`);
+      const body = node4("div", "mark-body");
+      body.append(node4("strong", null, n.title), ...n.body ? [node4("p", null, n.body)] : [], node4("span", "muted", n.created_at));
       card.append(body);
       if (!n.read) {
         const btn = iconButton("btn small icon", "check");
@@ -8212,13 +8970,13 @@ class Account {
     this.el.body.append(wrap);
   }
   async _renderProgress() {
-    const wrap = node3("div", "progress-pane");
+    const wrap = node4("div", "progress-pane");
     if (!this.classes.length) {
-      wrap.append(node3("p", "empty-note", t("account.empty.classes")));
+      wrap.append(node4("p", "empty-note", t("account.empty.classes")));
       this.el.body.append(wrap);
       return;
     }
-    const select = node3("select", null);
+    const select = node4("select", null);
     for (const c of this.classes) {
       select.append(new Option(c.name, String(c.id)));
     }
@@ -8230,16 +8988,16 @@ class Account {
       this._progressClassId = Number(select.value);
       this.render();
     });
-    const toolbar = node3("div", "pane-toolbar");
+    const toolbar = node4("div", "pane-toolbar");
     toolbar.append(select);
-    const scenario = node3("button", "btn small", t("task.load"));
+    const scenario = node4("button", "btn small", t("task.load"));
     scenario.type = "button";
     scenario.title = t("task.intro");
     scenario.addEventListener("click", () => this.callbacks.onTaskScenario?.());
     toolbar.append(scenario);
     const cls = this.classes.find((c) => c.id === this._progressClassId);
     if (canManageClass(cls)) {
-      const exportBtn = node3("button", "btn small", t("class.exportCsv"));
+      const exportBtn = node4("button", "btn small", t("class.exportCsv"));
       exportBtn.type = "button";
       exportBtn.addEventListener("click", async () => {
         try {
@@ -8273,22 +9031,22 @@ class Account {
         this.callbacks.toast?.(error.message, "error");
       }
       if (data) {
-        const table = node3("table", "progress-table");
-        const thead = node3("thead");
-        const headRow = node3("tr");
-        headRow.append(node3("th", null, t("account.name")));
+        const table = node4("table", "progress-table");
+        const thead = node4("thead");
+        const headRow = node4("tr");
+        headRow.append(node4("th", null, t("account.name")));
         for (const a of data.assignments) {
-          headRow.append(node3("th", null, a.title));
+          headRow.append(node4("th", null, a.title));
         }
         thead.append(headRow);
         table.append(thead);
-        const tbody = node3("tbody");
+        const tbody = node4("tbody");
         for (const s of data.students) {
-          const row = node3("tr");
-          row.append(node3("td", null, s.student_name));
+          const row = node4("tr");
+          row.append(node4("td", null, s.student_name));
           for (const a of data.assignments) {
             const task = s.tasks[a.id] || {};
-            const cell = node3("td", null, statusText(task.status || "not_started"));
+            const cell = node4("td", null, statusText(task.status || "not_started"));
             if (task.grade != null)
               cell.textContent += ` (${task.grade})`;
             row.append(cell);
@@ -8305,13 +9063,13 @@ class Account {
       } catch (error) {
         this.callbacks.toast?.(error.message, "error");
       }
-      const list = node3("div", "marks-list");
+      const list = node4("div", "marks-list");
       if (!data.length)
-        list.append(node3("p", "empty-note", t("account.empty.marks")));
+        list.append(node4("p", "empty-note", t("account.empty.marks")));
       for (const item of data) {
-        const card = node3("article", "mark");
-        const body = node3("div", "mark-body");
-        body.append(node3("strong", null, item.title), node3("span", null, `${t("progress.status")}: ${statusText(item.status)}${item.overdue ? " (" + t("assignment.overdue") + ")" : ""}`), ...item.grade != null ? [node3("span", null, `${t("progress.grade")}: ${item.grade}`)] : [], ...item.deadline ? [node3("span", "muted", item.deadline)] : []);
+        const card = node4("article", "mark");
+        const body = node4("div", "mark-body");
+        body.append(node4("strong", null, item.title), node4("span", null, `${t("progress.status")}: ${statusText(item.status)}${item.overdue ? " (" + t("assignment.overdue") + ")" : ""}`), ...item.grade != null ? [node4("span", null, `${t("progress.grade")}: ${item.grade}`)] : [], ...item.deadline ? [node4("span", "muted", item.deadline)] : []);
         card.append(body);
         list.append(card);
       }
@@ -8320,33 +9078,33 @@ class Account {
     this.el.body.append(wrap);
   }
   async _renderAudit() {
-    const wrap = node3("div", "audit-pane");
-    wrap.append(node3("h3", null, t("account.tab.audit")));
+    const wrap = node4("div", "audit-pane");
+    wrap.append(node4("h3", null, t("account.tab.audit")));
     let entries = [];
     try {
       entries = await this.api("/api/audit?limit=200");
     } catch (err) {
-      wrap.append(node3("p", "empty-note", err?.message || "error"));
+      wrap.append(node4("p", "empty-note", err?.message || "error"));
       this.el.body.append(wrap);
       return;
     }
     if (!Array.isArray(entries) || !entries.length) {
-      wrap.append(node3("p", "empty-note", t("account.empty.audit") || "Логов пока нет"));
+      wrap.append(node4("p", "empty-note", t("account.empty.audit") || "Логов пока нет"));
       this.el.body.append(wrap);
       return;
     }
-    const list = node3("div", "audit-list");
+    const list = node4("div", "audit-list");
     entries.forEach((e) => {
-      const card = node3("article", "audit-entry");
-      const head = node3("div", "audit-head");
-      head.append(node3("strong", null, e.actor_name || (e.actor_id != null ? `#${e.actor_id}` : "—")), node3("span", "muted", ` ${auditText(e.action)}`));
-      const meta = node3("div", "audit-meta muted");
-      meta.append(node3("span", null, `${e.target_type || ""}${e.target_id != null ? " #" + e.target_id : ""}`), node3("span", null, ` · ${e.created_at || ""}`));
+      const card = node4("article", "audit-entry");
+      const head = node4("div", "audit-head");
+      head.append(node4("strong", null, e.actor_name || (e.actor_id != null ? `#${e.actor_id}` : "—")), node4("span", "muted", ` ${auditText(e.action)}`));
+      const meta = node4("div", "audit-meta muted");
+      meta.append(node4("span", null, `${e.target_type || ""}${e.target_id != null ? " #" + e.target_id : ""}`), node4("span", null, ` · ${e.created_at || ""}`));
       card.append(head, meta);
       if (e.details && e.details !== "{}") {
         try {
           const d = JSON.parse(e.details);
-          const pre = node3("pre", "audit-details", JSON.stringify(d, null, 2));
+          const pre = node4("pre", "audit-details", JSON.stringify(d, null, 2));
           card.append(pre);
         } catch (err) {}
       }
@@ -8356,13 +9114,13 @@ class Account {
     this.el.body.append(wrap);
   }
   async _renderAssignments() {
-    const wrap = node3("div", "assignments-pane");
+    const wrap = node4("div", "assignments-pane");
     if (!this.classes.length) {
-      wrap.append(node3("p", "empty-note", t("account.empty.classes")));
+      wrap.append(node4("p", "empty-note", t("account.empty.classes")));
       this.el.body.append(wrap);
       return;
     }
-    const select = node3("select", null);
+    const select = node4("select", null);
     for (const c of this.classes)
       select.append(new Option(c.name, String(c.id)));
     if (this._assignClassId)
@@ -8373,12 +9131,12 @@ class Account {
       this._assignClassId = Number(select.value);
       this.render();
     });
-    const toolbar = node3("div", "pane-toolbar");
+    const toolbar = node4("div", "pane-toolbar");
     toolbar.append(select);
     const cls = this.classes.find((c) => c.id === this._assignClassId);
     const manager = canManageClass(cls);
     if (manager) {
-      const createBtn = node3("button", "btn primary small", t("assignment.create"));
+      const createBtn = node4("button", "btn primary small", t("assignment.create"));
       createBtn.type = "button";
       createBtn.addEventListener("click", () => this._createAssignmentDialog());
       toolbar.append(createBtn);
@@ -8390,20 +9148,20 @@ class Account {
     } catch (error) {
       this.callbacks.toast?.(error.message, "error");
     }
-    const list = node3("div", "marks-list");
+    const list = node4("div", "marks-list");
     if (!items.length)
-      list.append(node3("p", "empty-note", t("account.empty.marks")));
+      list.append(node4("p", "empty-note", t("account.empty.marks")));
     for (const a of items) {
-      const card = node3("article", "mark");
-      const body = node3("div", "mark-body");
-      body.append(node3("strong", null, a.title), ...a.description ? [node3("p", null, a.description)] : [], node3("span", "muted", `${statusText(a.status)}${a.deadline ? " · " + a.deadline : ""}`));
+      const card = node4("article", "mark");
+      const body = node4("div", "mark-body");
+      body.append(node4("strong", null, a.title), ...a.description ? [node4("p", null, a.description)] : [], node4("span", "muted", `${statusText(a.status)}${a.deadline ? " · " + a.deadline : ""}`));
       card.append(body);
-      const open = node3("button", "btn small", t("account.open"));
+      const open = node4("button", "btn small", t("account.open"));
       open.type = "button";
       open.addEventListener("click", () => this._openAssignment(a.id));
       card.append(open);
       if (manager) {
-        const pub = node3("button", "btn small", a.status === "draft" ? t("assignment.publish") : t("assignment.close"));
+        const pub = node4("button", "btn small", a.status === "draft" ? t("assignment.publish") : t("assignment.close"));
         pub.type = "button";
         pub.addEventListener("click", async () => {
           try {
@@ -8431,18 +9189,18 @@ class Account {
       this.callbacks.toast?.(error.message, "error");
       return;
     }
-    const wrap = node3("div", "assignment-detail");
-    const back = node3("button", "btn ghost small", `← ${t("class.back")}`);
+    const wrap = node4("div", "assignment-detail");
+    const back = node4("button", "btn ghost small", `← ${t("class.back")}`);
     back.type = "button";
     back.addEventListener("click", () => this.render());
     wrap.append(back);
-    wrap.append(node3("h3", null, a.title));
+    wrap.append(node4("h3", null, a.title));
     if (a.description)
-      wrap.append(node3("p", null, a.description));
+      wrap.append(node4("p", null, a.description));
     if (a.instructions)
-      wrap.append(node3("p", "hint", a.instructions));
+      wrap.append(node4("p", "hint", a.instructions));
     if (a.materials?.length) {
-      const mats = node3("div", "library-grid compact");
+      const mats = node4("div", "library-grid compact");
       for (const m of a.materials)
         mats.append(this._libraryCard(m));
       wrap.append(mats);
@@ -8450,7 +9208,7 @@ class Account {
     const cls = this.classes.find((c) => c.id === a.class_id);
     const manager = canManageClass(cls);
     if (!manager) {
-      const submitBtn = node3("button", "btn primary", t("assignment.submit"));
+      const submitBtn = node4("button", "btn primary", t("assignment.submit"));
       submitBtn.type = "button";
       submitBtn.addEventListener("click", async () => {
         try {
@@ -8467,13 +9225,13 @@ class Account {
       wrap.append(submitBtn);
     }
     if (manager && a.submissions?.length) {
-      const list = node3("div", "marks-list");
+      const list = node4("div", "marks-list");
       for (const s of a.submissions) {
-        const card = node3("article", "mark");
-        const body = node3("div", "mark-body");
-        body.append(node3("strong", null, s.student_name), node3("span", null, `${statusText(s.status)}${s.grade != null ? " · " + s.grade : ""}`), ...s.feedback ? [node3("p", null, s.feedback)] : []);
+        const card = node4("article", "mark");
+        const body = node4("div", "mark-body");
+        body.append(node4("strong", null, s.student_name), node4("span", null, `${statusText(s.status)}${s.grade != null ? " · " + s.grade : ""}`), ...s.feedback ? [node4("p", null, s.feedback)] : []);
         card.append(body);
-        const gradeBtn = node3("button", "btn small", t("assignment.grade"));
+        const gradeBtn = node4("button", "btn small", t("assignment.grade"));
         gradeBtn.type = "button";
         gradeBtn.addEventListener("click", async () => {
           const grade = window.prompt(t("progress.grade"), s.grade ?? "");
@@ -8513,13 +9271,13 @@ class Account {
     }).catch((e) => this.callbacks.toast?.(e.message, "error"));
   }
   async _renderAnnouncements() {
-    const wrap = node3("div", "announcements-pane");
+    const wrap = node4("div", "announcements-pane");
     if (!this.classes.length) {
-      wrap.append(node3("p", "empty-note", t("account.empty.classes")));
+      wrap.append(node4("p", "empty-note", t("account.empty.classes")));
       this.el.body.append(wrap);
       return;
     }
-    const select = node3("select", null);
+    const select = node4("select", null);
     for (const c of this.classes)
       select.append(new Option(c.name, String(c.id)));
     if (this._annClassId)
@@ -8530,12 +9288,12 @@ class Account {
       this._annClassId = Number(select.value);
       this.render();
     });
-    const toolbar = node3("div", "pane-toolbar");
+    const toolbar = node4("div", "pane-toolbar");
     toolbar.append(select);
     const cls = this.classes.find((c) => c.id === this._annClassId);
     const manager = canManageClass(cls);
     if (manager) {
-      const createBtn = node3("button", "btn primary small", t("announcement.create"));
+      const createBtn = node4("button", "btn primary small", t("announcement.create"));
       createBtn.type = "button";
       createBtn.addEventListener("click", async () => {
         const title = window.prompt(t("announcement.title"), "");
@@ -8561,13 +9319,13 @@ class Account {
     } catch (error) {
       this.callbacks.toast?.(error.message, "error");
     }
-    const list = node3("div", "marks-list");
+    const list = node4("div", "marks-list");
     if (!items.length)
-      list.append(node3("p", "empty-note", t("account.empty.marks")));
+      list.append(node4("p", "empty-note", t("account.empty.marks")));
     for (const a of items) {
-      const card = node3("article", "mark");
-      const body = node3("div", "mark-body");
-      body.append(node3("strong", null, a.title), ...a.body ? [node3("p", null, a.body)] : [], node3("span", "muted", `${a.author_name} · ${a.created_at}`));
+      const card = node4("article", "mark");
+      const body = node4("div", "mark-body");
+      body.append(node4("strong", null, a.title), ...a.body ? [node4("p", null, a.body)] : [], node4("span", "muted", `${a.author_name} · ${a.created_at}`));
       card.append(body);
       if (manager) {
         const del = iconButton("btn small icon danger", "trash");
@@ -8784,7 +9542,17 @@ var el = {
   btnFly: $("btn-fly"),
   btnAxes: $("btn-axes"),
   btnScreenshot: $("btn-screenshot"),
-  procPlane: $("proc-plane"),
+  procAlignMode: $("proc-align-mode"),
+  procAlignApply: $("proc-align-apply"),
+  procOrder: $("proc-order"),
+  procAxis: $("proc-axis"),
+  procSigma: $("proc-sigma"),
+  procSigmaVal: $("proc-sigma-val"),
+  procGaussian: $("proc-gaussian"),
+  procHighpass: $("proc-highpass"),
+  procClean: $("proc-clean"),
+  procCleanVal: $("proc-clean-val"),
+  procCleanApply: $("proc-clean-apply"),
   procMedian: $("proc-median"),
   procSmooth: $("proc-smooth"),
   procReset: $("proc-reset"),
@@ -8926,7 +9694,16 @@ Object.assign(el, {
   markActions: $("mark-actions"),
   markEdit: $("mark-edit"),
   markDelete: $("mark-delete"),
-  procUndo: $("proc-undo")
+  procUndo: $("proc-undo"),
+  surfaceBtn: $("surface-btn"),
+  surfaceDialog: $("surface-dialog"),
+  surfaceClose: $("surface-close"),
+  surfaceTabs: $("surface-tabs"),
+  surfaceControls: $("surface-controls"),
+  surfaceBody: $("surface-body"),
+  surfaceStatus: $("surface-status"),
+  surfaceSpinner: $("surface-spinner"),
+  surfaceExport: $("surface-export")
 });
 var DEFAULT_PREFS = {
   theme: "dark",
@@ -9004,12 +9781,17 @@ var map = null;
 var gallery = null;
 var libraryDialog = null;
 var analysisPanel = null;
+var surfacePanel = null;
 var profilePanel = null;
 var account = null;
 var toastTimer = null;
 var offlineBannerKey = null;
 function setStatus(key, vars = null, kind = "idle") {
   state.status = { key, vars, kind };
+  renderStatus();
+}
+function setStatusRaw(text, kind = "idle") {
+  state.status = { raw: text, kind };
   renderStatus();
 }
 function renderStatus() {
@@ -9770,12 +10552,16 @@ async function measureDistance(pair) {
 }
 var PROCESSING_LABELS = {
   plane: "proc.plane",
+  flatten: "proc.align.flatten",
   median: "proc.median",
   smooth: "proc.smooth",
+  gaussian: "proc.gaussian",
+  highpass: "proc.highpass",
+  clean: "proc.cleanApply",
   reset: "proc.reset",
   undo: "proc.undo"
 };
-async function applyProcessing(action) {
+async function applyProcessing(action, extra = {}) {
   if (!state.sessionId) {
     showToast(t("status.noFile"), "error");
     return;
@@ -9786,7 +10572,8 @@ async function applyProcessing(action) {
       session_id: state.sessionId,
       channel: state.geometryChannel,
       action,
-      size: 3
+      size: 3,
+      ...extra
     });
     const data = result.data;
     const heights = decodeFloat32(data.data_b64, data.rows, data.cols);
@@ -9805,6 +10592,15 @@ async function applyProcessing(action) {
     updateFileThumb();
     if (action === "plane") {
       setStatus("status.planeDone", { a: result.info.a?.toFixed(4) ?? "0", b: result.info.b?.toFixed(4) ?? "0" }, "ok");
+    } else if (action === "flatten") {
+      setStatusRaw(t("proc.flattenDone", { order: result.info.order ?? 1 }), "ok");
+    } else if (action === "gaussian" || action === "highpass") {
+      setStatusRaw(t(action === "gaussian" ? "proc.gaussDone" : "proc.highpassDone", {
+        axis: extra.axis === "y" ? "Y" : "X",
+        sigma: Number(result.info.sigma ?? extra.sigma ?? 0).toFixed(1)
+      }), "ok");
+    } else if (action === "clean") {
+      setStatusRaw(t("proc.cleanDone", { n: Math.round(result.info.replaced ?? 0) }), "ok");
     } else if (action === "reset") {
       setStatus("status.original", null, "ok");
     } else if (action === "undo") {
@@ -10039,7 +10835,7 @@ function applyTheme(theme) {
   if (!el.colorDialog.hidden)
     drawHistogram();
 }
-function node4(tag, className, text) {
+function node5(tag, className, text) {
   const element = document.createElement(tag);
   if (className)
     element.className = className;
@@ -10074,25 +10870,25 @@ function renderTask() {
   el.taskContent.replaceChildren();
   if (!taskScenario)
     return;
-  const title = node4("h3", null, taskScenario.title || t("task.title"));
+  const title = node5("h3", null, taskScenario.title || t("task.title"));
   el.taskContent.append(title);
   if (taskScenario.description)
-    el.taskContent.append(node4("p", "muted", taskScenario.description));
+    el.taskContent.append(node5("p", "muted", taskScenario.description));
   const steps = Array.isArray(taskScenario.steps) ? taskScenario.steps : [];
   const step = steps[taskStep];
   if (!step) {
-    el.taskContent.append(node4("p", null, t("task.done")));
+    el.taskContent.append(node5("p", null, t("task.done")));
     return;
   }
-  el.taskContent.append(node4("p", null, `${taskStep + 1}/${steps.length}: ${step.instruction || ""}`));
-  const check = node4("button", "btn", t("task.check"));
+  el.taskContent.append(node5("p", null, `${taskStep + 1}/${steps.length}: ${step.instruction || ""}`));
+  const check = node5("button", "btn", t("task.check"));
   check.type = "button";
   check.addEventListener("click", () => checkTaskStep(step));
   el.taskContent.append(check);
-  const result = node4("p", "muted", "");
+  const result = node5("p", "muted", "");
   result.id = "task-result";
   el.taskContent.append(result);
-  const next = node4("button", "btn ghost", t("task.next"));
+  const next = node5("button", "btn ghost", t("task.next"));
   next.type = "button";
   next.addEventListener("click", () => {
     if (taskStep < steps.length - 1) {
@@ -10226,6 +11022,8 @@ function commandItems() {
     { label: t("cmd.annotate"), hint: "N", run: startAnnotation },
     { label: t("cmd.resetCut"), run: resetCut },
     { label: t("cmd.plane"), run: () => applyProcessing("plane") },
+    { label: t("cmd.surface"), hint: "Ctrl+Shift+S", run: () => surfacePanel?.open("bearing") },
+    { label: t("cmd.particles"), run: () => surfacePanel?.open("particles") },
     { label: t("cmd.median"), run: () => applyProcessing("median") },
     { label: t("cmd.smooth"), run: () => applyProcessing("smooth") },
     { label: t("cmd.original"), run: () => applyProcessing("reset") },
@@ -10567,11 +11365,31 @@ function bindEvents() {
     syncToolButtons();
     setHint(state.mode === "roughness" ? hintKeyForMode() : "hint.toolsIdle");
   });
-  el.procPlane.addEventListener("click", () => applyProcessing("plane"));
+  el.procAlignApply?.addEventListener("click", () => {
+    const mode = el.procAlignMode?.value === "flatten" ? "flatten" : "plane";
+    applyProcessing(mode, { order: Number(el.procOrder?.value || 1) });
+  });
   el.procMedian.addEventListener("click", () => applyProcessing("median"));
   el.procSmooth.addEventListener("click", () => applyProcessing("smooth"));
   el.procReset.addEventListener("click", () => applyProcessing("reset"));
   el.procUndo.addEventListener("click", () => applyProcessing("undo"));
+  el.procSigma?.addEventListener("input", () => {
+    if (el.procSigmaVal)
+      el.procSigmaVal.textContent = `${Number(el.procSigma.value).toFixed(1)} px`;
+  });
+  el.procClean?.addEventListener("input", () => {
+    if (el.procCleanVal)
+      el.procCleanVal.textContent = `${Number(el.procClean.value).toFixed(1)} σ`;
+  });
+  el.procGaussian?.addEventListener("click", () => applyProcessing("gaussian", {
+    axis: el.procAxis?.value === "y" ? "y" : "x",
+    sigma: Number(el.procSigma?.value || 1.5)
+  }));
+  el.procHighpass?.addEventListener("click", () => applyProcessing("highpass", {
+    axis: el.procAxis?.value === "y" ? "y" : "x",
+    sigma: Number(el.procSigma?.value || 1.5)
+  }));
+  el.procCleanApply?.addEventListener("click", () => applyProcessing("clean", { level: Number(el.procClean?.value || 3) }));
   const lightInputs = [
     [el.lightAzimuth, "azimuth"],
     [el.lightElevation, "elevation"],
@@ -10843,6 +11661,11 @@ function bindEvents() {
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && (key === "a" || code === "KeyA")) {
       event.preventDefault();
       analysisPanel?.toggle();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.shiftKey && (key === "s" || code === "KeyS")) {
+      event.preventDefault();
+      surfacePanel?.open("bearing");
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey)
@@ -11305,6 +12128,26 @@ async function boot() {
     onSelect: (index) => map.setSelectedCell(index),
     toast: showToast
   });
+  surfacePanel = new SurfaceAnalysisPanel({
+    dialog: el.surfaceDialog,
+    closeBtn: el.surfaceClose,
+    tabsEl: el.surfaceTabs,
+    controlsEl: el.surfaceControls,
+    bodyEl: el.surfaceBody,
+    statusEl: el.surfaceStatus,
+    spinner: el.surfaceSpinner,
+    exportBtn: el.surfaceExport,
+    request: (path, options) => account.api(path, options),
+    getContext: () => ({
+      sessionId: state.sessionId,
+      channel: state.geometryChannel,
+      labels: state.labels
+    }),
+    toast: showToast,
+    onChange: (open) => el.surfaceBtn?.classList.toggle("active", open)
+  });
+  el.surfaceBtn?.addEventListener("click", () => surfacePanel.open("bearing"));
+  bindMovableDialog($("surface-dialog"));
   map.onCellPick = (index) => analysisPanel.selectCell(index);
   el.btnAnalysis?.addEventListener("click", () => analysisPanel.toggle());
   el.cellsBtn?.addEventListener("click", () => {

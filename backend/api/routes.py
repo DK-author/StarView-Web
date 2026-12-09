@@ -10,14 +10,21 @@ from starlette.concurrency import run_in_threadpool
 from backend.afm.cells import analyze_cells
 from backend.afm.channels import channel_unit
 from backend.afm.processing import (
+    bearing,
+    clean_spikes,
     distance,
+    flatten_rows,
+    gaussian_line,
     iso_parameters,
     line_smooth,
     median_filter,
+    particles,
     plane_level,
     polygon_mask,
     profile,
+    psd,
     region_stats,
+    scan_quality,
     smooth_2d,
 )
 from backend.afm.reader import SpmError
@@ -28,17 +35,25 @@ from backend.afm.service import (
     preview_document,
 )
 from backend.api.schemas import (
+    BearingRequest,
+    BearingResponse,
     CellAnalysisRequest,
     CellAnalysisResponse,
     ChannelDataResponse,
     DistanceRequest,
     DistanceResponse,
     HealthResponse,
+    ParticleRequest,
+    ParticleResponse,
     PreviewResponse,
     ProcessingRequest,
     ProcessingResponse,
     ProfileRequest,
     ProfileResponse,
+    PsdRequest,
+    PsdResponse,
+    QualityRequest,
+    QualityResponse,
     RoughnessRequest,
     RoughnessResponse,
     UploadResponse,
@@ -248,6 +263,18 @@ async def processing(request: ProcessingRequest):
         if action == "plane":
             result, coefficients = plane_level(channel.array)
             info = coefficients
+        elif action == "flatten":
+            result = flatten_rows(channel.array, request.order)
+            info = {"order": float(request.order)}
+        elif action == "gaussian":
+            result = gaussian_line(channel.array, request.sigma, request.axis)
+            info = {"sigma": float(request.sigma)}
+        elif action == "highpass":
+            result = gaussian_line(channel.array, request.sigma, request.axis, highpass=True)
+            info = {"sigma": float(request.sigma)}
+        elif action == "clean":
+            result, replaced = clean_spikes(channel.array, request.level)
+            info = {"replaced": float(replaced), "level": float(request.level)}
         elif action == "median":
             # Размер окна медианы всегда нечётный: сообщаем фактический, иначе
             # при size=4 в отчёте одно число, а фильтр применяется с другим.
@@ -318,6 +345,83 @@ async def measure_distance(request: DistanceRequest):
     )
     payload["unit"] = channel_unit(channel.name) or "nm"
     return DistanceResponse(**payload)
+
+
+@router.post("/bearing", response_model=BearingResponse)
+async def bearing_analysis(request: BearingRequest):
+    """Кривая опорной площади и глубины уровней (Bearing Analysis)."""
+    try:
+        document = store.get(request.session_id)
+        channel = document.get(request.channel)
+    except SpmError as exc:
+        raise _http_error(exc, status=404) from exc
+
+    payload = await run_in_threadpool(bearing, channel.array)
+    if not payload:
+        raise HTTPException(status_code=422, detail="В канале нет данных для расчёта")
+    payload["unit"] = channel_unit(channel.name) or "nm"
+    payload["scale_nm_per_pixel"] = float(channel.scale or 0)
+    return BearingResponse(**payload)
+
+
+@router.post("/psd", response_model=PsdResponse)
+async def psd_analysis(request: PsdRequest):
+    """Спектральная плотность мощности с усреднением по кольцам."""
+    try:
+        document = store.get(request.session_id)
+        channel = document.get(request.channel)
+    except SpmError as exc:
+        raise _http_error(exc, status=404) from exc
+
+    payload = await run_in_threadpool(psd, channel.array, channel.scale)
+    if not payload:
+        raise HTTPException(status_code=422, detail="В канале нет данных для спектра")
+    payload["scale_nm_per_pixel"] = float(channel.scale or 0)
+    return PsdResponse(**payload)
+
+
+@router.post("/particles", response_model=ParticleResponse)
+async def particle_analysis(request: ParticleRequest):
+    """Particle Analysis: порог, связные области, морфология, метрики."""
+    try:
+        document = store.get(request.session_id)
+        channel = document.get(request.channel)
+    except SpmError as exc:
+        raise _http_error(exc, status=404) from exc
+
+    payload = await run_in_threadpool(
+        particles,
+        channel.array,
+        channel.scale,
+        request.threshold_percent,
+        request.direction,
+        request.neighborhood,
+        request.pixels_off,
+        request.include_boundary,
+        request.filter_sigma,
+        request.max_particles,
+    )
+    if not payload:
+        raise HTTPException(status_code=422, detail="Порог не дал ни одной частицы")
+    payload["unit"] = channel_unit(channel.name) or "nm"
+    payload["scale_nm_per_pixel"] = float(channel.scale or 0)
+    return ParticleResponse(**payload)
+
+
+@router.post("/quality", response_model=QualityResponse)
+async def quality_analysis(request: QualityRequest):
+    """Проверка скана: спайки и сбойные строки (упрощённый Tip Qualification)."""
+    try:
+        document = store.get(request.session_id)
+        channel = document.get(request.channel)
+    except SpmError as exc:
+        raise _http_error(exc, status=404) from exc
+
+    payload = await run_in_threadpool(scan_quality, channel.array, request.sigma)
+    if not payload:
+        raise HTTPException(status_code=422, detail="В канале нет данных для проверки")
+    payload["unit"] = channel_unit(channel.name) or "nm"
+    return QualityResponse(**payload)
 
 
 @router.post("/cells/analyze", response_model=CellAnalysisResponse)

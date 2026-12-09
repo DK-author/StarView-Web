@@ -201,6 +201,14 @@ svg { display: block; }
   overflow: hidden;
   white-space: nowrap;
 }
+
+.crumb-file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+  letter-spacing: 0.02em;
+}
 .crumb::before {
   content: "";
   width: 5px;
@@ -211,6 +219,7 @@ svg { display: block; }
 .crumb-file {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--ink-2);
   letter-spacing: 0.02em;
 }
@@ -1403,12 +1412,16 @@ input[type="checkbox"]:focus-visible { outline: 2px solid var(--moss); outline-o
   backdrop-filter: blur(2px);
 }
 .dialog[hidden] { display: none; }
-.dialog:not([hidden]) .dialog-box { animation: sheet-in 0.16s var(--ease); }
+.dialog:not([hidden]) .dialog-box {
+  box-sizing: border-box;
+  animation: sheet-in 0.16s var(--ease);
+}
 @keyframes sheet-in {
   from { opacity: 0; transform: translateY(4px); }
 }
 
 .dialog-box {
+  box-sizing: border-box;
   width: min(460px, calc(100vw - 32px));
   padding: 20px;
   border: 1px solid var(--ink);
@@ -1435,6 +1448,7 @@ input[type="checkbox"]:focus-visible { outline: 2px solid var(--moss); outline-o
 }
 .dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
   margin-top: 18px;
@@ -1469,6 +1483,33 @@ input[type="checkbox"]:focus-visible { outline: 2px solid var(--moss); outline-o
 }
 .mark-text.is-empty { color: var(--muted); font-style: italic; }
 #help-dialog { padding: 0; background: var(--paper); backdrop-filter: none; }
+#docs-dialog { padding: 0; background: var(--paper); backdrop-filter: none; }
+.docs-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper-2);
+}
+.docs-tabs button {
+  flex: none;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.docs-tabs button:hover { color: var(--ink); background: var(--paper-3); }
+.docs-tabs button.active { color: var(--ink); background: var(--paper-3); border-bottom-color: var(--moss); }
 .help-box {
   width: 100%;
   height: 100%;
@@ -1744,6 +1785,7 @@ input[type="checkbox"]:focus-visible { outline: 2px solid var(--moss); outline-o
 
 .dialog-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -2217,7 +2259,35 @@ input[type="checkbox"]:focus-visible { outline: 2px solid var(--moss); outline-o
   background: repeating-linear-gradient(45deg, var(--paper-2), var(--paper-2) 6px, var(--paper-3) 6px, var(--paper-3) 12px);
 }
 .library-card-body { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px 10px; flex: 1; }
-.library-title { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-card-body { min-width: 0; }
+
+.library-title {
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 380px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#library-dialog .library-title {
+  max-width: 100%;
+  flex: 1 1 auto;
+}
+
+.library-card-body { min-width: 0; }
+
+.library-title-name { width: fit-content; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+#library-dialog .library-card-title {
+  width: 100%;
+  max-width: none;
+}
+
+#library-dialog .library-title-name {
+  max-width: 100%;
+}
 .library-meta {
   display: flex;
   flex-wrap: wrap;
@@ -2552,8 +2622,9 @@ input[type="checkbox"]:focus-visible { outline: 2px solid var(--moss); outline-o
   .empty-steps li { font-size: 11.5px; }
   .metric { min-width: 52px; padding: 0 6px; }
   .stage { margin: 6px; }
-  .dialog-box { padding: 16px; }
+    .dialog-box { padding: 16px; }
   .dialog-title { font-size: 19px; }
+  .dialog-actions .btn { flex: 1 1 auto; }
   .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); padding: 10px; }
   .group-title { padding-left: 12px; padding-right: 12px; }
   .group-body { padding-left: 12px; padding-right: 12px; }
@@ -2675,26 +2746,32 @@ input[type="checkbox"]:focus-visible { outline: 2px solid var(--moss); outline-o
 
 /* ---------------------------- ИИ-анализ клеток ---------------------------- */
 
-#analysis-dialog { justify-items: end; align-items: stretch; padding: 16px; }
+#analysis-dialog { position: absolute; inset: 0; margin: auto; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; max-width: 92vw; max-height: 92vh; overflow: hidden; touch-action: none; }
 .analysis-box {
-  width: min(430px, calc(100vw - 24px));
-  height: 100%;
-  max-height: none;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px 16px 10px;
+  width: min(680px, 88vw);
+  max-width: 920px;
+  height: 86vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  gap: 16px;
+  padding: 16px;
+  box-sizing: border-box;
 }
 .analysis-box .dialog-head {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto;
   gap: 10px;
+  align-items: flex-start;
 }
-.analysis-box .dialog-head-text { flex: 1 1 auto; min-width: 0; }
-.analysis-box .dialog-head-actions { flex: none; width: auto; flex-wrap: nowrap; }
+.analysis-box .dialog-head-text { grid: 1 / 1 / 2 / 2; min-width: 0; }
+.analysis-box .dialog-head-actions { grid: 1 / 2 / 2 / 2; align-self: start; }
 .analysis-controls { display: flex; flex-direction: column; gap: 8px; }
+.analysis-resizer { cursor: default; }
+@media (min-width: 900px) {
+  .analysis-resizer { cursor: move; cursor: grab; }
+  .analysis-resizer:active { cursor: grabbing; }
+}
 .analysis-controls .field span {
   font-family: var(--font-mono);
   font-size: 9.5px;
@@ -2779,4 +2856,127 @@ input[type="checkbox"]:focus-visible { outline: 2px solid var(--moss); outline-o
 @media (max-width: 720px) {
   #analysis-dialog { justify-items: center; padding: 8px; }
   .analysis-box { width: 100%; }
+}
+
+/* ------------------------ Анализ поверхности (NanoScope) ------------------------
+   Окно собрано из тех же деталей, что и главная: бумага, волосяные линии,
+   прямые углы, моно-капс подписи и моссовая черта активной вкладки. */
+
+#surface-dialog {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  max-width: 92vw;
+  max-height: 92vh;
+  overflow: hidden;
+  touch-action: none;
+}
+#surface-dialog .analysis-box {
+  width: min(980px, 92vw);
+  height: auto;
+  max-height: 92vh;
+  display: grid;
+  grid-template-rows: auto auto auto auto auto;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+#surface-dialog .dialog-head { border-bottom: 1px solid var(--line); }
+#surface-dialog .dialog-title { font-size: 22px; }
+
+.surface-tabs {
+  display: flex;
+  flex-direction: row;
+  gap: 0;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper-2);
+  overflow-x: auto;
+}
+.surface-tabs button {
+  position: relative;
+  flex: none;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.12s var(--ease), background 0.12s var(--ease);
+}
+.surface-tabs button:hover { color: var(--ink); background: var(--paper-3); }
+.surface-tabs button.active {
+  color: var(--ink);
+  background: var(--paper-3);
+  border-bottom-color: var(--moss);
+}
+
+#surface-controls {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper-2);
+}
+#surface-controls:empty { display: none; }
+#surface-controls .field { margin-bottom: 0; }
+#surface-controls .field > span {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+#surface-controls .analysis-channel-row { flex-wrap: wrap; }
+#surface-controls .analysis-meta { margin: 0; }
+#surface-controls > .btn { align-self: flex-start; }
+
+#surface-body {
+  padding: 16px 18px 18px;
+  max-height: min(56vh, 540px);
+  overflow: auto;
+}
+#surface-dialog .dialog-foot { justify-content: flex-start; gap: 12px; }
+#surface-status { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.04em; color: var(--muted); }
+#surface-export { margin-left: auto; }
+#surface-body .analysis-params { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+#surface-body .analysis-summary strong {
+  font-family: var(--font-display);
+  font-size: 18px;
+}
+
+.surface-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line-2);
+  background: var(--paper-3);
+}
+.slider-inline { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.slider-inline input[type="range"] { flex: 1; min-width: 0; }
+.slider-inline output {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  min-width: 48px;
+  text-align: right;
+}
+.surface-more { border: 1px solid var(--line); padding: 4px 10px 8px; background: var(--paper-3); }
+.surface-more .group-title { cursor: pointer; }
+.surface-more .group-body { padding-top: 6px; display: flex; flex-direction: column; gap: 8px; }
+
+@media (max-width: 720px) {
+  #surface-dialog { max-width: 100%; max-height: 100%; }
+  #surface-dialog .analysis-box { width: 100%; height: 100%; max-height: 100%; }
+  #surface-tabs { padding: 0 6px; }
+  .surface-tabs button { padding: 0 10px; }
+  #surface-controls { padding: 10px 12px; }
+  #surface-body { padding: 12px; }
 }
