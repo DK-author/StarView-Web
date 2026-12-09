@@ -485,7 +485,7 @@
 
   <div class="dialog" id="gallery-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="gallery-title">
     <div class="dialog-box gallery-box movable">
-      <header class="dialog-head">
+      <header class="dialog-head gallery-resizer">
         <div class="dialog-head-text">
           <h2 class="dialog-title" id="gallery-title" data-i18n="gallery.title">Папка</h2>
           <p class="dialog-sub" id="gallery-count">—</p>
@@ -555,7 +555,7 @@
 
   <div class="dialog" id="library-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="library-title">
     <div class="dialog-box gallery-box movable">
-      <header class="dialog-head">
+      <header class="dialog-head library-resizer">
         <div class="dialog-head-text">
           <h2 class="dialog-title" id="library-title" data-i18n="library.title">Библиотека</h2>
           <p class="dialog-sub" id="library-count" data-i18n="library.subtitle">Файлы на сервере: открыть и опубликовать</p>
@@ -788,7 +788,7 @@
     </div>
   </div>
 
-  <div class="overlay movable-dialog" id="loading-overlay" hidden role="status" aria-live="polite" aria-atomic="true" data-ds="loading">
+  <div class="overlay" id="loading-overlay" hidden role="status" aria-live="polite" aria-atomic="true" data-ds="loading">
     <div class="spinner" aria-hidden="true"></div>
     <div class="overlay-text" data-i18n="loading.upload">Загрузка…</div>
     <div class="overlay-hint" data-i18n="loading.read">Чтение каналов на сервере</div>

@@ -10208,21 +10208,6 @@ function applyAspect(value) {
   if (surface)
     surface.setAspect(prefs.aspect);
 }
-function applyPrefs() {
-  applyTheme(prefs.theme);
-  applyLayout();
-  applyLight();
-  applyAxes(prefs.axes);
-  applyGrid(prefs.grid);
-  applyDetail(prefs.detail);
-  el.viewZScale.value = String(prefs.zScale);
-  el.viewZScaleVal.textContent = `${prefs.zScale.toFixed(1)}×`;
-  el.viewAspect.value = String(prefs.aspect);
-  el.viewAspectVal.textContent = `${prefs.aspect.toFixed(2)}×`;
-  setCmap(prefs.cmap);
-  applyLanguage(prefs.lang);
-  setView(prefs.view);
-}
 var commandList = [];
 var commandIndex = 0;
 function commandItems() {
@@ -11345,7 +11330,8 @@ async function boot() {
   bindMovableDialog($("account-dialog"));
   bindMovableDialog($("task-dialog"));
   bindMovableDialog($("command-palette"));
-  applyPrefs();
+  bindMovableDialog($("loading-overlay"));
+  bindMovableDialog($("offline-banner"));
   applyStatic();
   renderPalettes();
   renderChannels();

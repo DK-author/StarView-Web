@@ -1,0 +1,32 @@
+{
+  "name": "StarView Studio — практикум по СЗМ",
+  "short_name": "StarView",
+  "description": "Браузерный практикум по сканирующей зондовой микроскопии: загрузка Bruker .spm, 3D/2D-визуализация, каналы, профили и параметры шероховатости.",
+  "lang": "ru",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#efeade",
+  "theme_color": "#35573a",
+  "icons": [
+    {
+      "src": "/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

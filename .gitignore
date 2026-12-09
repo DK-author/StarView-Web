@@ -4,3 +4,10 @@ data/
 
 # Windows shortcuts (личные ярлыки пользователя)
 *.lnk
+
+# Локальные служебные папки (не для репозитория)
+Bruker(для изучения)/
+.venv-cellpose/
+tmp/
+qa-visual/
+screenshots/

@@ -2857,8 +2857,7 @@ async function boot() {
   bindMovableDialog($("task-dialog"));
   bindMovableDialog($("command-palette"));
   bindMovableDialog($("loading-overlay"));
-
-  applyPrefs();
+  bindMovableDialog($("offline-banner"));
   applyStatic();
   renderPalettes();
   renderChannels();
