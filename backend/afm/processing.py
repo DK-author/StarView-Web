@@ -747,3 +747,91 @@ def scan_quality(array: np.ndarray, sigma: float = 3.0) -> dict:
         "points": points,
         "verdict": verdict,
     }
+
+
+def depth_width(
+    array: np.ndarray,
+    bins: int = 160,
+    cutoff: float = 1.0,
+    peak_fraction: float = 0.5,
+) -> dict:
+    """Depth и Width: два пика на гистограмме высот.
+
+    Порядок как в Bruker: сгладить гистограмму гауссовым ядром, найти
+    локальные пики и взять два самых сильных. Centroid пика — средняя
+    высота по его доле. Depth — расстояние между центроидами, Width —
+    расстояние между внешними точками пиков на уровне peak_fraction
+    от высоты пика.
+    """
+    data = array[np.isfinite(array) & (array != 0)].astype(np.float64)
+    if data.size < 64:
+        return {}
+
+    lo = float(np.min(data))
+    hi = float(np.max(data))
+    if hi <= lo:
+        return {}
+
+    counts, edges = np.histogram(data, bins=int(bins), range=(lo, hi))
+    centers = (edges[:-1] + edges[1:]) / 2.0
+    kernel = gaussian_kernel(cutoff)
+    smoothed = np.convolve(counts.astype(np.float64), kernel, mode="same")
+
+    candidates: list[dict] = []
+    for index in range(1, len(smoothed) - 1):
+        value = float(smoothed[index])
+        if value <= 0:
+            continue
+        if value < smoothed[index - 1] or value < smoothed[index + 1]:
+            continue
+
+        level = value * float(peak_fraction)
+        left = index
+        while left > 0 and smoothed[left - 1] > level:
+            left -= 1
+        right = index
+        while right < len(smoothed) - 1 and smoothed[right + 1] > level:
+            right += 1
+
+        span = slice(left, right + 1)
+        weights = smoothed[span]
+        total = float(weights.sum())
+        if total <= 0:
+            continue
+        centroid = float(np.sum(centers[span] * weights) / total)
+        candidates.append(
+            {
+                "height": centroid,
+                "count": int(counts[index]),
+                "left": float(centers[left]),
+                "right": float(centers[right]),
+            }
+        )
+
+    candidates.sort(key=lambda peak: peak["count"], reverse=True)
+    chosen: list[dict] = []
+    for peak in candidates:
+        if all(abs(peak["height"] - other["height"]) > (hi - lo) * 0.02 for other in chosen):
+            chosen.append(peak)
+        if len(chosen) == 2:
+            break
+
+    depth = None
+    width = None
+    if len(chosen) == 2:
+        depth = abs(chosen[0]["height"] - chosen[1]["height"])
+        low_peak, high_peak = sorted(chosen, key=lambda peak: peak["height"])
+        width = max(0.0, high_peak["right"] - low_peak["left"])
+
+    return {
+        "bins": [float(center) for center in centers],
+        "counts": [int(count) for count in counts],
+        "smoothed": [float(value) for value in smoothed],
+        "peaks": chosen,
+        "depth": depth,
+        "width": width,
+        "span": hi - lo,
+        "peak_fraction": float(peak_fraction),
+        "cutoff": float(cutoff),
+        "pixels": int(data.size),
+    }

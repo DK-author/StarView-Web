@@ -1430,6 +1430,10 @@ input[type="checkbox"]:focus-visible { outline: 2px solid var(--moss); outline-o
   color: var(--ink);
   box-shadow: 9px 9px 0 rgba(20, 21, 15, 0.22);
 }
+/* Окно с шапкой на всю ширину: шапка прижата к рамке, тело — с полями. */
+.sheet-box { padding: 0; }
+.sheet-box .dialog-body { padding: 18px 20px 20px; }
+.sheet-box .dialog-actions:last-child { margin-bottom: 0; }
 .dialog-title {
   margin-bottom: 14px;
   font-family: var(--font-display);

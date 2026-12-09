@@ -223,6 +223,18 @@ export const EN = {
           ],
         },
         {
+          id: "process.surface",
+          title: "Surface analysis",
+          body: [
+            "The Surface analysis window opens from the Surface button on the left rail or with Ctrl+Shift+S. It has five tabs: bearing curve, depth and width, spectrum, particles and quality. The server computes all numbers from the current channel.",
+            "The bearing curve shows which share of the area lies above a plane z, and the depth at the 10–90 % levels. It shows how much of the surface is film and how much is pores.",
+            "Depth and width takes the height histogram, smooths it and finds the two strongest peaks. Depth is the distance between peak centres; width is taken at the outer edges of the chosen peak fraction. Two humps usually mean two levels: film and substrate.",
+            "Spectrum shows the power spectral density with the log–log slope and RMS. A straight line in log–log means roughness without distinct frequencies; a hump points to row noise or interference.",
+            "Particles follows Bruker Particle Analysis: a threshold in percent of the range, a direction above or below it, count-based morphology, removal of small objects, and a table with area, diameter and height. Quality finds spikes and bad rows before measurements.",
+            "The threshold and settings sit in one place, the control row under the tabs. Export CSV is in the window footer. The tabs only read channel data, so they need no Ctrl+Z step.",
+          ],
+        },
+        {
           id: "process.standards",
           title: "ISO 4287 and 25178",
           body: [

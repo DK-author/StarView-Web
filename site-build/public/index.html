@@ -608,6 +608,7 @@
       </header>
       <nav class="surface-tabs" id="surface-tabs">
         <button data-stab="bearing" class="active" data-i18n="surface.tab.bearing">Опорная кривая</button>
+        <button data-stab="depth" data-i18n="surface.tab.depth">Глубина и ширина</button>
         <button data-stab="psd" data-i18n="surface.tab.psd">Спектр</button>
         <button data-stab="particles" data-i18n="surface.tab.particles">Частицы</button>
         <button data-stab="quality" data-i18n="surface.tab.quality">Качество</button>
@@ -688,8 +689,15 @@
   </div>
 
   <div class="dialog" id="color-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="color-title">
-    <div class="dialog-box movable">
-      <div class="dialog-title" id="color-title" data-i18n="color.title">Настройка цвета</div>
+    <div class="dialog-box sheet-box movable">
+      <header class="dialog-head">
+        <div class="dialog-head-text">
+          <h2 class="dialog-title" id="color-title" data-i18n="color.title">Настройка цвета</h2>
+          <p class="dialog-sub" data-i18n="color.subtitle">Диапазон высот, контраст и гамма</p>
+        </div>
+        <button class="btn icon" id="color-head-close" data-i18n-aria="action.close" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg></button>
+      </header>
+      <div class="dialog-body">
       <canvas id="histogram" width="380" height="110"></canvas>
       <label class="slider-row"><span data-i18n="color.min">Минимум</span> <input type="range" id="color-min" min="0" max="1000" value="0"></label>
       <label class="slider-row"><span data-i18n="color.max">Максимум</span> <input type="range" id="color-max" min="0" max="1000" value="1000"></label>
@@ -700,12 +708,20 @@
         <button class="btn" id="color-reset"><span data-i18n="action.reset">Сбросить</span></button>
         <button class="btn primary" id="color-close"><span data-i18n="action.close">Закрыть</span></button>
       </div>
+      </div>
     </div>
   </div>
 
   <div class="dialog" id="settings-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
-    <div class="dialog-box movable">
-      <div class="dialog-title" id="settings-title" data-i18n="settings.title">Настройки</div>
+    <div class="dialog-box sheet-box movable">
+      <header class="dialog-head">
+        <div class="dialog-head-text">
+          <h2 class="dialog-title" id="settings-title" data-i18n="settings.title">Настройки</h2>
+          <p class="dialog-sub" data-i18n="settings.subtitle">Язык, тема, адрес сервера и раскладка</p>
+        </div>
+        <button class="btn icon" id="settings-head-close" data-i18n-aria="action.close" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg></button>
+      </header>
+      <div class="dialog-body">
       <label class="field row">
         <span data-i18n="settings.language">Язык</span>
         <select id="language-select">
@@ -734,6 +750,7 @@
       <p class="hint" data-i18n="settings.hint">Оси, сетка и детализация живут в инспекторе, во вкладке «Вид» — настройка не дублируется.</p>
       <div class="dialog-actions">
         <button class="btn primary" id="settings-close"><span data-i18n="action.close">Закрыть</span></button>
+      </div>
       </div>
     </div>
   </div>
@@ -840,9 +857,15 @@
   </div>
 
   <div class="dialog" id="annotation-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="annotation-title">
-    <div class="dialog-box narrow-box">
-      <div class="dialog-title" id="annotation-title" data-i18n="marks.new">Новая пометка</div>
-      <p class="dialog-sub" id="annotation-point">—</p>
+    <div class="dialog-box narrow-box sheet-box">
+      <header class="dialog-head">
+        <div class="dialog-head-text">
+          <h2 class="dialog-title" id="annotation-title" data-i18n="marks.new">Новая пометка</h2>
+          <p class="dialog-sub" id="annotation-point">—</p>
+        </div>
+        <button class="btn icon" id="annotation-head-close" data-i18n-aria="action.cancel" aria-label="Отмена"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg></button>
+      </header>
+      <div class="dialog-body">
       <label class="field">
         <span data-i18n="marks.field.title">Короткий заголовок</span>
         <input id="annotation-title-input" maxlength="160" autocomplete="off" data-i18n-placeholder="marks.titlePlaceholder" placeholder="Например: пора в плёнке">
@@ -854,6 +877,7 @@
       <div class="dialog-actions">
         <button class="btn" id="annotation-cancel"><span data-i18n="action.cancel">Отмена</span></button>
         <button class="btn primary" id="annotation-save"><span data-i18n="action.save">Сохранить</span></button>
+      </div>
       </div>
     </div>
   </div>

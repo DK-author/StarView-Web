@@ -2318,6 +2318,14 @@ function bindEvents() {
   el.settingsClose.addEventListener("click", () => {
     el.settingsDialog.hidden = true;
   });
+  // Крестики в шапках окон повторяют действие нижней кнопки «Закрыть».
+  for (const [headId, action] of [
+    ["color-head-close", el.colorClose],
+    ["settings-head-close", el.settingsClose],
+    ["annotation-head-close", el.annotationCancel],
+  ]) {
+    $(headId)?.addEventListener("click", () => action?.click());
+  }
   if (el.offlineBannerClose) {
     el.offlineBannerClose.addEventListener("click", hideOfflineBanner);
   }

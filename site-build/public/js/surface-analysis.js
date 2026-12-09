@@ -1,8 +1,9 @@
 /*
  * Анализ поверхности в духе Bruker NanoScope Analysis.
  *
- * Четыре вкладки одного окна:
+ * Пять вкладок одного окна:
  *   Опорная кривая — Bearing: доля площади выше плоскости z и глубины уровней;
+ *   Глубина и ширина — два пика гистограммы высот (Depth / Width);
  *   Спектр — PSD: |FFT|² с усреднением по кольцам;
  *   Частицы — порог по высоте, связные области, count-based морфология;
  *   Качество — спайки и сбойные строки (упрощённый Tip Qualification).
@@ -66,6 +67,8 @@ export class SurfaceAnalysisPanel {
       boundary: true,
       filterSigma: 3,
       qualitySigma: 3,
+      depthCutoff: 1,
+      depthFraction: 50,
     };
 
     this.closeBtn?.addEventListener("click", () => this.close());
@@ -96,7 +99,7 @@ export class SurfaceAnalysisPanel {
   }
 
   setTab(tab) {
-    this.tab = ["bearing", "psd", "particles", "quality"].includes(tab) ? tab : "bearing";
+    this.tab = ["bearing", "depth", "psd", "particles", "quality"].includes(tab) ? tab : "bearing";
     this.tabsEl?.querySelectorAll("button[data-stab]").forEach((button) => {
       button.classList.toggle("active", button.dataset.stab === this.tab);
     });
@@ -108,7 +111,7 @@ export class SurfaceAnalysisPanel {
       this._message(t("surface.empty"));
       return;
     }
-    if (this.tab === "bearing" || this.tab === "psd") this.run();
+    if (this.tab === "bearing" || this.tab === "depth" || this.tab === "psd") this.run();
     else this._message(t("surface.hint"));
   }
 
@@ -159,6 +162,17 @@ export class SurfaceAnalysisPanel {
       run.type = "button";
       run.addEventListener("click", () => this.run());
       this.controlsEl.append(run);
+    } else if (this.tab === "depth") {
+      const row = node("div", "analysis-channel-row");
+      row.append(
+        this._field(t("surface.depth.cutoff"), this._range("depthCutoff", 0.5, 10, 0.5, this.params.depthCutoff, (value) => `${value} σ`)),
+        this._field(t("surface.depth.fraction"), this._range("depthFraction", 10, 90, 5, this.params.depthFraction, (value) => `${value} %`)),
+      );
+      const run = node("button", "btn primary", t("surface.run"));
+      run.type = "button";
+      run.addEventListener("click", () => this.run());
+      row.append(run);
+      this.controlsEl.append(row);
     } else if (this.tab === "quality") {
       const row = node("div", "analysis-channel-row");
       row.append(
@@ -228,6 +242,7 @@ export class SurfaceAnalysisPanel {
 
   _endpoint() {
     if (this.tab === "bearing") return "/api/bearing";
+    if (this.tab === "depth") return "/api/depth";
     if (this.tab === "psd") return "/api/psd";
     if (this.tab === "particles") return "/api/particles";
     return "/api/quality";
@@ -242,6 +257,9 @@ export class SurfaceAnalysisPanel {
       payload.pixels_off = this.params.pixelsOff;
       payload.include_boundary = this.params.boundary;
       payload.filter_sigma = this.params.filterSigma;
+    } else if (this.tab === "depth") {
+      payload.cutoff = this.params.depthCutoff;
+      payload.peak_fraction = this.params.depthFraction / 100;
     } else if (this.tab === "quality") {
       payload.sigma = this.params.qualitySigma;
     }
@@ -289,6 +307,7 @@ export class SurfaceAnalysisPanel {
     }
     this.bodyEl.replaceChildren();
     if (this.tab === "bearing") this._renderBearing(result);
+    else if (this.tab === "depth") this._renderDepth(result);
     else if (this.tab === "psd") this._renderPsd(result);
     else if (this.tab === "particles") this._renderParticles(result);
     else this._renderQuality(result);
@@ -353,6 +372,60 @@ export class SurfaceAnalysisPanel {
     }
     table.append(head, body);
     this.bodyEl.append(table);
+  }
+
+  _renderDepth(result) {
+    const unit = result.unit || "";
+    const peaks = result.peaks || [];
+    const found = peaks.length === 2 && Number.isFinite(result.depth);
+    this._summary(
+      found ? `${t("surface.depth.depth")}: ${fixed(result.depth, 2)} ${unit}` : t("surface.depth.none"),
+      found
+        ? [
+            `${t("surface.depth.width")} ${fixed(result.width, 2)} ${unit}`,
+            `${t("surface.depth.span")} ${fixed(result.span, 2)} ${unit}`,
+          ]
+        : [`${t("surface.depth.span")} ${fixed(result.span, 2)} ${unit}`],
+    );
+    this._params([
+      [t("surface.depth.depth"), found ? `${fixed(result.depth, 2)} ${unit}` : "—"],
+      [t("surface.depth.width"), found ? `${fixed(result.width, 2)} ${unit}` : "—"],
+      [t("surface.bearing.height"), `${fixed(result.bins?.[0], 2)} … ${fixed(result.bins?.[result.bins.length - 1], 2)} ${unit}`],
+      [t("surface.depth.cutoff"), `${fixed(result.cutoff, 1)} σ`],
+      [t("surface.depth.fraction"), `${fixed((result.peak_fraction || 0) * 100, 0)} %`],
+    ]);
+
+    if (result.bins?.length) {
+      this._bars(result.bins, result.counts || [], {
+        xLabel: `${t("surface.bearing.height")}, ${unit}`,
+        yLabel: t("surface.depth.count"),
+      });
+    }
+
+    if (found) {
+      const table = node("table", "params-table");
+      const head = node("thead");
+      const headRow = node("tr");
+      headRow.append(
+        node("th", null, t("surface.depth.peak")),
+        node("th", null, `${t("surface.bearing.height")}, ${unit}`),
+        node("th", null, t("surface.depth.count")),
+      );
+      head.append(headRow);
+      const body = node("tbody");
+      peaks.forEach((peak, index) => {
+        const row = node("tr");
+        row.append(
+          node("td", null, String(index + 1)),
+          node("td", null, fixed(peak.height, 2)),
+          node("td", null, String(peak.count ?? "")),
+        );
+        body.append(row);
+      });
+      table.append(head, body);
+      this.bodyEl.append(table);
+    }
+    this.bodyEl.append(node("p", "hint", t("surface.depth.hint")));
   }
 
   _renderPsd(result) {
@@ -574,6 +647,15 @@ export class SurfaceAnalysisPanel {
       (this.result.freqs || []).forEach((freq, index) => {
         rows.push([freq, this.result.psd[index]]);
       });
+    } else if (this.tab === "depth") {
+      rows = [["Высота", "Точек"]];
+      (this.result.bins || []).forEach((center, index) => {
+        rows.push([center, this.result.counts?.[index] ?? 0]);
+      });
+      rows.push([]);
+      rows.push(["Глубина", this.result.depth ?? ""]);
+      rows.push(["Ширина", this.result.width ?? ""]);
+      for (const peak of this.result.peaks || []) rows.push(["Пик", peak.height, peak.count]);
     } else if (this.tab === "particles") {
       rows = [["#", "Площадь, мкм²", "Диаметр, мкм", "Средняя высота", "Максимум", "Край"]];
       for (const item of this.result.particles || []) {

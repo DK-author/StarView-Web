@@ -12,6 +12,7 @@ from backend.afm.channels import channel_unit
 from backend.afm.processing import (
     bearing,
     clean_spikes,
+    depth_width,
     distance,
     flatten_rows,
     gaussian_line,
@@ -38,6 +39,8 @@ from backend.api.schemas import (
     BearingRequest,
     BearingResponse,
     CellAnalysisRequest,
+    DepthRequest,
+    DepthResponse,
     CellAnalysisResponse,
     ChannelDataResponse,
     DistanceRequest,
@@ -422,6 +425,28 @@ async def quality_analysis(request: QualityRequest):
         raise HTTPException(status_code=422, detail="В канале нет данных для проверки")
     payload["unit"] = channel_unit(channel.name) or "nm"
     return QualityResponse(**payload)
+
+
+@router.post("/depth", response_model=DepthResponse)
+async def depth_analysis(request: DepthRequest):
+    """Depth и Width: два пика гистограммы высот."""
+    try:
+        document = store.get(request.session_id)
+        channel = document.get(request.channel)
+    except SpmError as exc:
+        raise _http_error(exc, status=404) from exc
+
+    payload = await run_in_threadpool(
+        depth_width,
+        channel.array,
+        request.bins,
+        request.cutoff,
+        request.peak_fraction,
+    )
+    if not payload:
+        raise HTTPException(status_code=422, detail="В канале нет данных для гистограммы")
+    payload["unit"] = channel_unit(channel.name) or "nm"
+    return DepthResponse(**payload)
 
 
 @router.post("/cells/analyze", response_model=CellAnalysisResponse)

@@ -222,6 +222,30 @@ class QualityResponse(BaseModel):
     unit: str = ""
 
 
+class DepthRequest(BaseModel):
+    """Depth и Width: два пика на гистограмме высот."""
+
+    session_id: str
+    channel: str | None = None
+    bins: int = Field(default=160, ge=64, le=400)
+    cutoff: float = Field(default=1.0, ge=0.5, le=20.0)
+    peak_fraction: float = Field(default=0.5, ge=0.1, le=1.0)
+
+
+class DepthResponse(BaseModel):
+    bins: list[float]
+    counts: list[int]
+    smoothed: list[float]
+    peaks: list[dict]
+    depth: float | None = None
+    width: float | None = None
+    span: float
+    peak_fraction: float
+    cutoff: float
+    pixels: int
+    unit: str = ""
+
+
 class CellAnalysisRequest(BaseModel):
     """Разбор клеток: канал высоты плюс второй канал (адгезия / ошибка силы)."""
 

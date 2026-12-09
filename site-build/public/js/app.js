@@ -135,6 +135,7 @@ var init_i18n = __esm(() => {
     "surface.title": "Анализ поверхности",
     "surface.subtitle": "Опорная кривая, спектр, частицы и качество скана",
     "surface.tab.bearing": "Опорная кривая",
+    "surface.tab.depth": "Глубина и ширина",
     "surface.tab.psd": "Спектр",
     "surface.tab.particles": "Частицы",
     "surface.tab.quality": "Качество",
@@ -184,6 +185,15 @@ var init_i18n = __esm(() => {
     "surface.quality.sigma": "Порог, σ",
     "surface.quality.none": "Сбойных строк нет",
     "surface.quality.hint": "Спайки и сбойные строки портят Ra и границы. Проверьте скан до измерений.",
+    "surface.depth.cutoff": "Сглаживание гистограммы, σ бинов",
+    "surface.depth.fraction": "Доля пика для центроида",
+    "surface.depth.depth": "Глубина между пиками",
+    "surface.depth.width": "Ширина по уровню",
+    "surface.depth.span": "Диапазон высот",
+    "surface.depth.peak": "Пик",
+    "surface.depth.count": "Точек",
+    "surface.depth.hint": "Два горба — это, например, плёнка и подложка. Глубина — расстояние между центрами пиков, ширина — по внешним краям на выбранной доле.",
+    "surface.depth.none": "Двух пиков нет. Уменьшите сглаживание или смените долю пика.",
     "card.light": "Свет",
     "light.azimuth": "Азимут",
     "light.elevation": "Высота",
@@ -240,6 +250,7 @@ var init_i18n = __esm(() => {
     "command.enter": "Enter — выполнить",
     "command.esc": "Esc — закрыть",
     "color.title": "Настройка цвета",
+    "color.subtitle": "Диапазон высот, контраст и гамма",
     "color.min": "Минимум",
     "color.max": "Максимум",
     "color.contrast": "Контраст",
@@ -248,6 +259,7 @@ var init_i18n = __esm(() => {
     "action.reset": "Сбросить",
     "action.close": "Закрыть",
     "settings.title": "Настройки",
+    "settings.subtitle": "Язык, тема, адрес сервера и раскладка",
     "settings.language": "Язык",
     "settings.theme": "Тема",
     "settings.theme.dark": "Тёмная",
@@ -472,6 +484,7 @@ var init_i18n = __esm(() => {
     "surface.title": "Аналіз паверхні",
     "surface.subtitle": "Апорная крывая, спектр, часціцы і якасць скана",
     "surface.tab.bearing": "Апорная крывая",
+    "surface.tab.depth": "Глыбіня і шырыня",
     "surface.tab.psd": "Спектр",
     "surface.tab.particles": "Часціцы",
     "surface.tab.quality": "Якасць",
@@ -521,6 +534,15 @@ var init_i18n = __esm(() => {
     "surface.quality.sigma": "Парог, σ",
     "surface.quality.none": "Збойных радкоў няма",
     "surface.quality.hint": "Спайкі і збойныя радкі псуюць Ra і межы. Праверце скан да вымярэнняў.",
+    "surface.depth.cutoff": "Згладжванне гістаграмы, σ бінаў",
+    "surface.depth.fraction": "Доля піка для цэнтроіда",
+    "surface.depth.depth": "Глыбіня паміж пікамі",
+    "surface.depth.width": "Шырыня па ўзроўні",
+    "surface.depth.span": "Дыяпазон вышынь",
+    "surface.depth.peak": "Пік",
+    "surface.depth.count": "Пунктаў",
+    "surface.depth.hint": "Два гарбы — гэта, напрыклад, плёнка і падкладка. Глыбіня — адлегласць паміж цэнтрамі пікаў, шырыня — па вонкавых краях на абранай долі.",
+    "surface.depth.none": "Двух пікаў няма. Памяншыце згладжванне або змяніце долю піка.",
     "card.light": "Святло",
     "light.azimuth": "Азімут",
     "light.elevation": "Вышыня",
@@ -577,6 +599,7 @@ var init_i18n = __esm(() => {
     "command.enter": "Enter — выканаць",
     "command.esc": "Esc — зачыніць",
     "color.title": "Налада колеру",
+    "color.subtitle": "Дыяпазон вышынь, кантраст і гама",
     "color.min": "Мінімум",
     "color.max": "Максімум",
     "color.contrast": "Кантраст",
@@ -585,6 +608,7 @@ var init_i18n = __esm(() => {
     "action.reset": "Скінуць",
     "action.close": "Закрыць",
     "settings.title": "Налады",
+    "settings.subtitle": "Мова, тэма, адрас сервера і раскладка",
     "settings.language": "Мова",
     "settings.theme": "Тэма",
     "settings.theme.dark": "Цёмная",
@@ -812,6 +836,7 @@ var init_i18n = __esm(() => {
     "surface.title": "Surface analysis",
     "surface.subtitle": "Bearing curve, spectrum, particles and scan quality",
     "surface.tab.bearing": "Bearing curve",
+    "surface.tab.depth": "Depth and width",
     "surface.tab.psd": "Spectrum",
     "surface.tab.particles": "Particles",
     "surface.tab.quality": "Quality",
@@ -861,6 +886,15 @@ var init_i18n = __esm(() => {
     "surface.quality.sigma": "Threshold, σ",
     "surface.quality.none": "No bad rows",
     "surface.quality.hint": "Spikes and bad rows spoil Ra and edges. Check the scan before measurements.",
+    "surface.depth.cutoff": "Histogram smoothing, σ bins",
+    "surface.depth.fraction": "Peak fraction for centroid",
+    "surface.depth.depth": "Depth between peaks",
+    "surface.depth.width": "Width at level",
+    "surface.depth.span": "Height range",
+    "surface.depth.peak": "Peak",
+    "surface.depth.count": "Points",
+    "surface.depth.hint": "Two humps are, for example, film and substrate. Depth is the distance between peak centres; width is taken at the outer edges of the chosen fraction.",
+    "surface.depth.none": "No two peaks found. Lower the smoothing or change the peak fraction.",
     "card.light": "Light",
     "light.azimuth": "Azimuth",
     "light.elevation": "Elevation",
@@ -917,6 +951,7 @@ var init_i18n = __esm(() => {
     "command.enter": "Enter — run",
     "command.esc": "Esc — close",
     "color.title": "Color settings",
+    "color.subtitle": "Height range, contrast and gamma",
     "color.min": "Minimum",
     "color.max": "Maximum",
     "color.contrast": "Contrast",
@@ -925,6 +960,7 @@ var init_i18n = __esm(() => {
     "action.reset": "Reset",
     "action.close": "Close",
     "settings.title": "Settings",
+    "settings.subtitle": "Language, theme, server address and layout",
     "settings.language": "Language",
     "settings.theme": "Theme",
     "settings.theme.dark": "Dark",
@@ -6174,7 +6210,9 @@ class SurfaceAnalysisPanel {
       pixelsOff: 1,
       boundary: true,
       filterSigma: 3,
-      qualitySigma: 3
+      qualitySigma: 3,
+      depthCutoff: 1,
+      depthFraction: 50
     };
     this.closeBtn?.addEventListener("click", () => this.close());
     this.dialog?.addEventListener("click", (event) => {
@@ -6204,7 +6242,7 @@ class SurfaceAnalysisPanel {
     this.onChange(false);
   }
   setTab(tab) {
-    this.tab = ["bearing", "psd", "particles", "quality"].includes(tab) ? tab : "bearing";
+    this.tab = ["bearing", "depth", "psd", "particles", "quality"].includes(tab) ? tab : "bearing";
     this.tabsEl?.querySelectorAll("button[data-stab]").forEach((button) => {
       button.classList.toggle("active", button.dataset.stab === this.tab);
     });
@@ -6216,7 +6254,7 @@ class SurfaceAnalysisPanel {
       this._message(t("surface.empty"));
       return;
     }
-    if (this.tab === "bearing" || this.tab === "psd")
+    if (this.tab === "bearing" || this.tab === "depth" || this.tab === "psd")
       this.run();
     else
       this._message(t("surface.hint"));
@@ -6256,6 +6294,14 @@ class SurfaceAnalysisPanel {
       run.type = "button";
       run.addEventListener("click", () => this.run());
       this.controlsEl.append(run);
+    } else if (this.tab === "depth") {
+      const row = node3("div", "analysis-channel-row");
+      row.append(this._field(t("surface.depth.cutoff"), this._range("depthCutoff", 0.5, 10, 0.5, this.params.depthCutoff, (value) => `${value} σ`)), this._field(t("surface.depth.fraction"), this._range("depthFraction", 10, 90, 5, this.params.depthFraction, (value) => `${value} %`)));
+      const run = node3("button", "btn primary", t("surface.run"));
+      run.type = "button";
+      run.addEventListener("click", () => this.run());
+      row.append(run);
+      this.controlsEl.append(row);
     } else if (this.tab === "quality") {
       const row = node3("div", "analysis-channel-row");
       row.append(this._field(t("surface.quality.sigma"), this._range("qualitySigma", 1, 6, 0.5, this.params.qualitySigma, (value) => `${value} σ`)));
@@ -6319,6 +6365,8 @@ class SurfaceAnalysisPanel {
   _endpoint() {
     if (this.tab === "bearing")
       return "/api/bearing";
+    if (this.tab === "depth")
+      return "/api/depth";
     if (this.tab === "psd")
       return "/api/psd";
     if (this.tab === "particles")
@@ -6334,6 +6382,9 @@ class SurfaceAnalysisPanel {
       payload.pixels_off = this.params.pixelsOff;
       payload.include_boundary = this.params.boundary;
       payload.filter_sigma = this.params.filterSigma;
+    } else if (this.tab === "depth") {
+      payload.cutoff = this.params.depthCutoff;
+      payload.peak_fraction = this.params.depthFraction / 100;
     } else if (this.tab === "quality") {
       payload.sigma = this.params.qualitySigma;
     }
@@ -6387,6 +6438,8 @@ class SurfaceAnalysisPanel {
     this.bodyEl.replaceChildren();
     if (this.tab === "bearing")
       this._renderBearing(result);
+    else if (this.tab === "depth")
+      this._renderDepth(result);
     else if (this.tab === "psd")
       this._renderPsd(result);
     else if (this.tab === "particles")
@@ -6443,6 +6496,44 @@ class SurfaceAnalysisPanel {
     }
     table.append(head, body);
     this.bodyEl.append(table);
+  }
+  _renderDepth(result) {
+    const unit = result.unit || "";
+    const peaks = result.peaks || [];
+    const found = peaks.length === 2 && Number.isFinite(result.depth);
+    this._summary(found ? `${t("surface.depth.depth")}: ${fixed(result.depth, 2)} ${unit}` : t("surface.depth.none"), found ? [
+      `${t("surface.depth.width")} ${fixed(result.width, 2)} ${unit}`,
+      `${t("surface.depth.span")} ${fixed(result.span, 2)} ${unit}`
+    ] : [`${t("surface.depth.span")} ${fixed(result.span, 2)} ${unit}`]);
+    this._params([
+      [t("surface.depth.depth"), found ? `${fixed(result.depth, 2)} ${unit}` : "—"],
+      [t("surface.depth.width"), found ? `${fixed(result.width, 2)} ${unit}` : "—"],
+      [t("surface.bearing.height"), `${fixed(result.bins?.[0], 2)} … ${fixed(result.bins?.[result.bins.length - 1], 2)} ${unit}`],
+      [t("surface.depth.cutoff"), `${fixed(result.cutoff, 1)} σ`],
+      [t("surface.depth.fraction"), `${fixed((result.peak_fraction || 0) * 100, 0)} %`]
+    ]);
+    if (result.bins?.length) {
+      this._bars(result.bins, result.counts || [], {
+        xLabel: `${t("surface.bearing.height")}, ${unit}`,
+        yLabel: t("surface.depth.count")
+      });
+    }
+    if (found) {
+      const table = node3("table", "params-table");
+      const head = node3("thead");
+      const headRow = node3("tr");
+      headRow.append(node3("th", null, t("surface.depth.peak")), node3("th", null, `${t("surface.bearing.height")}, ${unit}`), node3("th", null, t("surface.depth.count")));
+      head.append(headRow);
+      const body = node3("tbody");
+      peaks.forEach((peak, index) => {
+        const row = node3("tr");
+        row.append(node3("td", null, String(index + 1)), node3("td", null, fixed(peak.height, 2)), node3("td", null, String(peak.count ?? "")));
+        body.append(row);
+      });
+      table.append(head, body);
+      this.bodyEl.append(table);
+    }
+    this.bodyEl.append(node3("p", "hint", t("surface.depth.hint")));
   }
   _renderPsd(result) {
     const unit = result.unit || "";
@@ -6634,6 +6725,16 @@ class SurfaceAnalysisPanel {
       (this.result.freqs || []).forEach((freq, index) => {
         rows.push([freq, this.result.psd[index]]);
       });
+    } else if (this.tab === "depth") {
+      rows = [["Высота", "Точек"]];
+      (this.result.bins || []).forEach((center, index) => {
+        rows.push([center, this.result.counts?.[index] ?? 0]);
+      });
+      rows.push([]);
+      rows.push(["Глубина", this.result.depth ?? ""]);
+      rows.push(["Ширина", this.result.width ?? ""]);
+      for (const peak of this.result.peaks || [])
+        rows.push(["Пик", peak.height, peak.count]);
     } else if (this.tab === "particles") {
       rows = [["#", "Площадь, мкм²", "Диаметр, мкм", "Средняя высота", "Максимум", "Край"]];
       for (const item of this.result.particles || []) {
@@ -6881,6 +6982,18 @@ var RU2 = {
             "Не злоупотребляйте фильтрами: сильное сглаживание «пластилинит» рельеф, стирает мелкие зёрна и занижает шероховатость. Если результат нужен для отчёта, применяйте минимально необходимую обработку.",
             "Каждая операция меняет данные канала в текущей сессии; файл на диске не затрагивается. «Вернуть оригинал» перечитывает его и сбрасывает все фильтры сразу.",
             "Сравнивайте Ra только при одинаковой цепочке фильтров: иначе разница будет описывать обработку, а не образец. Это же правило действует для разных каналов одного файла."
+          ]
+        },
+        {
+          id: "process.surface",
+          title: "Анализ поверхности",
+          body: [
+            "Окно «Анализ поверхности» открывается кнопкой «Поверхность» в левом рейле или сочетанием Ctrl+Shift+S. Внутри пять вкладок: опорная кривая, глубина и ширина, спектр, частицы и качество. Все числа считает сервер по текущему каналу.",
+            "«Опорная кривая» (Bearing) показывает, какая доля площади лежит выше плоскости z, и глубину на уровнях 10–90 %. По ней видно, какую часть поверхности занимает плёнка, а какую — поры.",
+            "«Глубина и ширина» берёт гистограмму высот, сглаживает её и находит два самых сильных пика. Глубина — расстояние между центрами пиков, ширина — по внешним краям на выбранной доле пика. Два горба обычно означают два уровня: плёнку и подложку.",
+            "«Спектр» — спектральная плотность мощности: наклон log–log и RMS. Ровная линия в двойном логарифме говорит о шероховатости без выраженных частот, горб — о строчном шуме или наводке.",
+            "«Частицы» повторяют Particle Analysis Bruker: порог в процентах диапазона, направление выше или ниже порога, count-based морфология, отсев мелких объектов и таблица с площадью, диаметром и высотой. «Качество» ищет спайки и сбойные строки до измерений.",
+            "Порог и настройки стоят в одном месте — в строке управления под вкладками. Результат выгружается в CSV кнопкой в подвале окна. Вкладки только читают данные канала, поэтому Ctrl+Z для них не нужен."
           ]
         },
         {
@@ -7167,6 +7280,18 @@ var BE2 = {
           ]
         },
         {
+          id: "process.surface",
+          title: "Аналіз паверхні",
+          body: [
+            "Акно «Аналіз паверхні» адчыняецца кнопкай «Паверхня» ў левым рэйле або спалучэннем Ctrl+Shift+S. Унутры пяць закладак: апорная крывая, глыбіня і шырыня, спектр, часціцы і якасць. Усе лікі лічыць сервер па бягучым канале.",
+            "«Апорная крывая» (Bearing) паказвае, якая доля плошчы ляжыць вышэй плоскасці z, і глыбіню на ўзроўнях 10–90 %. Па ёй відаць, якую частку паверхні займае плёнка, а якую — поры.",
+            "«Глыбіня і шырыня» бярэ гістаграму вышынь, згладжвае яе і знаходзіць два самыя моцныя пікі. Глыбіня — адлегласць паміж цэнтрамі пікаў, шырыня — па вонкавых краях на абранай долі піка. Два гарбы звычайна азначаюць два ўзроўні: плёнку і падкладку.",
+            "«Спектр» — спектральная шчыльнасць магутнасці: нахіл log–log і RMS. Роўная лінія ў двайным лагарыфме кажа пра шурпатасць без выражаных частот, горб — пра радковы шум або наводку.",
+            "«Часціцы» паўтараюць Particle Analysis Bruker: парог у працэнтах дыяпазону, кірунак вышэй або ніжэй парога, count-based марфалогія, адсеў дробных аб'ектаў і табліца з плошчай, дыяметрам і вышынёй. «Якасць» шукае спайкі і збойныя радкі да вымярэнняў.",
+            "Парог і налады стаяць у адным месцы — у радку кіравання пад закладкамі. Вынік выгружаецца ў CSV кнопкай у падвале акна. Закладкі толькі чытаюць даныя канала, таму Ctrl+Z для іх не патрэбны."
+          ]
+        },
+        {
           id: "process.standards",
           title: "ISO 4287 і 25178",
           body: [
@@ -7447,6 +7572,18 @@ var EN2 = {
             "Do not overdo filters: heavy smoothing turns the relief into plasticine, erases fine grains and understates roughness. For a report, apply the minimum processing needed.",
             "Each operation changes channel data in the current session; the file on disk is not affected. “Restore original” re-reads it and drops every filter at once.",
             "Compare Ra only with the same filter chain, otherwise the difference describes processing rather than the sample. The same rule applies to different channels of one file."
+          ]
+        },
+        {
+          id: "process.surface",
+          title: "Surface analysis",
+          body: [
+            "The Surface analysis window opens from the Surface button on the left rail or with Ctrl+Shift+S. It has five tabs: bearing curve, depth and width, spectrum, particles and quality. The server computes all numbers from the current channel.",
+            "The bearing curve shows which share of the area lies above a plane z, and the depth at the 10–90 % levels. It shows how much of the surface is film and how much is pores.",
+            "Depth and width takes the height histogram, smooths it and finds the two strongest peaks. Depth is the distance between peak centres; width is taken at the outer edges of the chosen peak fraction. Two humps usually mean two levels: film and substrate.",
+            "Spectrum shows the power spectral density with the log–log slope and RMS. A straight line in log–log means roughness without distinct frequencies; a hump points to row noise or interference.",
+            "Particles follows Bruker Particle Analysis: a threshold in percent of the range, a direction above or below it, count-based morphology, removal of small objects, and a table with area, diameter and height. Quality finds spikes and bad rows before measurements.",
+            "The threshold and settings sit in one place, the control row under the tabs. Export CSV is in the window footer. The tabs only read channel data, so they need no Ctrl+Z step."
           ]
         },
         {
@@ -11535,6 +11672,13 @@ function bindEvents() {
   el.settingsClose.addEventListener("click", () => {
     el.settingsDialog.hidden = true;
   });
+  for (const [headId, action] of [
+    ["color-head-close", el.colorClose],
+    ["settings-head-close", el.settingsClose],
+    ["annotation-head-close", el.annotationCancel]
+  ]) {
+    $(headId)?.addEventListener("click", () => action?.click());
+  }
   if (el.offlineBannerClose) {
     el.offlineBannerClose.addEventListener("click", hideOfflineBanner);
   }
