@@ -1153,6 +1153,24 @@ var init_i18n = __esm(() => {
       "account.2fa.regenOk": "Резервные коды обновлены",
       "account.2fa.hideCodes": "Скрыть коды",
       "account.2fa.qrHint": "QR-код недоступен без интернета — введите секрет вручную.",
+      "account.tab.activity": "Активность",
+      "activity.tasks": "Мои задачи",
+      "activity.notifications": "Уведомления",
+      "activity.noTasks": "Нет активных заданий.",
+      "activity.noNotifications": "Нет уведомлений.",
+      "activity.deadline": "срок {date}",
+      "workspace.switch": "Сменить пространство",
+      "workspace.personal": "Личная песочница",
+      "workspace.labs": "Мои лаборатории",
+      "workspace.courses": "Учебные курсы",
+      "workspace.empty": "Нет доступных пространств.",
+      "workspace.role.owner": "Руководитель",
+      "workspace.role.co_teacher": "Преподаватель",
+      "workspace.role.assistant": "Ассистент",
+      "workspace.role.student": "Участник",
+      "workspace.role.guest": "Гость",
+      "cmd.workspaces": "Сменить пространство",
+      "cmd.activity": "Мои задачи и активность",
       "account.tab.profile": "Профиль",
       "account.tab.library": "Библиотека",
       "account.tab.classes": "Группы",
@@ -1379,7 +1397,7 @@ var init_i18n = __esm(() => {
       "progress.grade": "Оценка",
       "status.created": "Создано",
       "view.aspect": "Масштаб X·Y",
-      "account.tab.published": "Опубликованные файлы",
+      "account.tab.published": "Файлы",
       "account.publishedHint": "Здесь ваши опубликованные файлы и папки. Публикация — «глаз» у файла или папки; новые файлы в опубликованной папке видны всем.",
       "account.empty.published": "Вы ещё ничего не опубликовали. Откройте библиотеку и нажмите «глаз» у файла.",
       "marks.edit": "Изменить",
@@ -1431,6 +1449,10 @@ var init_i18n = __esm(() => {
       "analysis.param.fibers": "Волокна",
       "analysis.param.protrusions": "Выпячивания",
       "analysis.param.confidence": "Уверенность",
+      "analysis.param.core": "Ядро",
+      "analysis.param.spread": "Распластанность",
+      "report.title": "Полный отчёт ИИ",
+      "report.reference": "Статья по этой клетке",
       "rail.cells": "Клетки",
       "cmd.analysis": "ИИ-анализ клеток",
       "library.title": "Библиотека",
@@ -1529,6 +1551,24 @@ var init_i18n = __esm(() => {
       "account.2fa.regenOk": "Рэзервныя коды абноўлены",
       "account.2fa.hideCodes": "Схаваць коды",
       "account.2fa.qrHint": "QR-код недаступны без інтэрнэту — увядзіце сакрэт уручную.",
+      "account.tab.activity": "Актыўнасць",
+      "activity.tasks": "Мае заданні",
+      "activity.notifications": "Апавяшчэнні",
+      "activity.noTasks": "Няма актыўных заданняў.",
+      "activity.noNotifications": "Няма апавяшчэнняў.",
+      "activity.deadline": "тэрмін {date}",
+      "workspace.switch": "Змяніць прастору",
+      "workspace.personal": "Асабістая пяшчонка",
+      "workspace.labs": "Мае лабараторыі",
+      "workspace.courses": "Навучальныя курсы",
+      "workspace.empty": "Няма даступных прастор.",
+      "workspace.role.owner": "Кіраўнік",
+      "workspace.role.co_teacher": "Выкладчык",
+      "workspace.role.assistant": "Асістэнт",
+      "workspace.role.student": "Удзельнік",
+      "workspace.role.guest": "Госць",
+      "cmd.workspaces": "Змяніць прастору",
+      "cmd.activity": "Мае заданні і актыўнасць",
       "account.tab.profile": "Профіль",
       "account.tab.library": "Бібліятэка",
       "account.tab.classes": "Класы",
@@ -1755,7 +1795,7 @@ var init_i18n = __esm(() => {
       "progress.status": "Статус",
       "status.created": "Створана",
       "view.aspect": "Маштаб X·Y",
-      "account.tab.published": "Апублікаваныя файлы",
+      "account.tab.published": "Файлы",
       "account.publishedHint": "Тут вашыя апублікаваныя файлы і папкі. Публікацыя — «вока» каля файла або папкі; новыя файлы ў апублікаванай папцы бачныя ўсім.",
       "account.empty.published": "Вы яшчэ нічога не апублікавалі. Адкрыйце бібліятэку і націсніце «вока» каля файла.",
       "marks.edit": "Змяніць",
@@ -1796,6 +1836,10 @@ var init_i18n = __esm(() => {
       "analysis.param.fibers": "Валакна",
       "analysis.param.protrusions": "Выпячванні",
       "analysis.param.confidence": "Упэўненасць",
+      "analysis.param.core": "Ядро",
+      "analysis.param.spread": "Распластанасць",
+      "report.title": "Поўны справаздача ІІ",
+      "report.reference": "Артыкул пра гэтую клетку",
       "rail.cells": "Клеткі",
       "analysis.alive": "жывая",
       "analysis.dead": "мёртвая",
@@ -1905,6 +1949,24 @@ var init_i18n = __esm(() => {
       "account.2fa.regenOk": "Recovery codes regenerated",
       "account.2fa.hideCodes": "Hide codes",
       "account.2fa.qrHint": "A QR code needs internet — enter the secret manually.",
+      "account.tab.activity": "Activity",
+      "activity.tasks": "My tasks",
+      "activity.notifications": "Notifications",
+      "activity.noTasks": "No active tasks.",
+      "activity.noNotifications": "No notifications.",
+      "activity.deadline": "due {date}",
+      "workspace.switch": "Switch workspace",
+      "workspace.personal": "Personal sandbox",
+      "workspace.labs": "My labs",
+      "workspace.courses": "Courses",
+      "workspace.empty": "No workspaces available.",
+      "workspace.role.owner": "Owner",
+      "workspace.role.co_teacher": "Teacher",
+      "workspace.role.assistant": "Assistant",
+      "workspace.role.student": "Member",
+      "workspace.role.guest": "Guest",
+      "cmd.workspaces": "Switch workspace",
+      "cmd.activity": "My tasks and activity",
       "account.tab.profile": "Profile",
       "account.tab.library": "Library",
       "account.tab.classes": "Classes",
@@ -2131,7 +2193,7 @@ var init_i18n = __esm(() => {
       "progress.status": "Status",
       "status.created": "Created",
       "view.aspect": "X·Y scale",
-      "account.tab.published": "Published files",
+      "account.tab.published": "Files",
       "account.publishedHint": "Your published files and folders live here. Use the eye next to a file or folder to publish; new files in a published folder are visible to everyone.",
       "account.empty.published": "Nothing published yet. Open the library and press the eye next to a file.",
       "marks.edit": "Edit",
@@ -2172,6 +2234,10 @@ var init_i18n = __esm(() => {
       "analysis.param.fibers": "Fibres",
       "analysis.param.protrusions": "Protrusions",
       "analysis.param.confidence": "Confidence",
+      "analysis.param.core": "Core",
+      "analysis.param.spread": "Spreading",
+      "report.title": "Full AI report",
+      "report.reference": "Article on this cell",
       "rail.cells": "Cells",
       "analysis.alive": "alive",
       "analysis.dead": "dead",
@@ -2341,6 +2407,12 @@ class SurfaceView {
     this.annotations = [];
     this.annotationGroup = new THREE.Group;
     this.scene.add(this.annotationGroup);
+    this.markers = [];
+    this.selectedMarker = -1;
+    this.markerGroup = new THREE.Group;
+    this.scene.add(this.markerGroup);
+    this.onMarkerClick = null;
+    this.accentColors = null;
     this.onAnnotationClick = null;
     this._markClick = null;
     this._onMarkDown = (event) => {
@@ -2349,16 +2421,24 @@ class SurfaceView {
     this._onMarkUp = (event) => {
       const down = this._markClick;
       this._markClick = null;
-      if (!down || this.fly || !this.annotations.length)
+      if (!down || this.fly || !this.annotations.length && !this.markers.length)
         return;
       if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5)
         return;
       const hit = this._markAt(event);
-      if (hit)
+      if (hit) {
         this.onAnnotationClick?.(hit.object.userData.annotation);
+        return;
+      }
+      const marker = this._pick(event, this.markerGroup)[0];
+      if (marker?.object?.userData) {
+        this.selectedMarker = marker.object.userData.markerIndex;
+        this._rebuildMarkers();
+        this.onMarkerClick?.(marker.object.userData.marker, marker.object.userData.markerIndex);
+      }
     };
     this._onMarkMove = (event) => {
-      const hit = !this.fly && !event.buttons && this._markAt(event);
+      const hit = !this.fly && !event.buttons && (this._markAt(event) || this._pick(event, this.markerGroup).length > 0);
       this._setMarkCursor(Boolean(hit));
     };
     this._onMarkLeave = () => this._setMarkCursor(false);
@@ -2388,15 +2468,19 @@ class SurfaceView {
     if (this.axesMode !== "off" && this.mesh)
       this.drawAxes();
   }
-  _markAt(event) {
-    const rect2 = this.renderer.domElement.getBoundingClientRect();
-    if (!rect2.width || !rect2.height)
-      return null;
-    const pointer = new THREE.Vector2((event.clientX - rect2.left) / rect2.width * 2 - 1, -((event.clientY - rect2.top) / rect2.height) * 2 + 1);
+  _pick(event, group) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (!rect.width || !rect.height || !group)
+      return [];
+    const pointer = new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
     const raycaster = new THREE.Raycaster;
     raycaster.setFromCamera(pointer, this.camera);
-    const hits = raycaster.intersectObjects(this.annotationGroup.children, false);
+    const hits = raycaster.intersectObjects(group.children, false);
     hits.sort((a, b) => (b.object.renderOrder || 0) - (a.object.renderOrder || 0) || a.distance - b.distance);
+    return hits;
+  }
+  _markAt(event) {
+    const hits = this._pick(event, this.annotationGroup);
     return hits.find((entry) => entry.object?.userData?.annotation) || null;
   }
   _setMarkCursor(active) {
@@ -2470,8 +2554,8 @@ class SurfaceView {
     this.axesMode = ["off", "extent", "ticks"].includes(mode) ? mode : "extent";
     if (this.axesCanvas) {
       const ctx = this.axesCanvas.getContext("2d");
-      const rect2 = this.axesCanvas.getBoundingClientRect();
-      ctx.clearRect(0, 0, rect2.width, rect2.height);
+      const rect = this.axesCanvas.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
     }
     this.drawAxes();
   }
@@ -2592,6 +2676,7 @@ class SurfaceView {
     this.resetCut();
     this.drawAxes();
     this._rebuildAnnotations();
+    this._rebuildMarkers();
   }
   _applyHeights() {
     if (!this.mesh || !this.sampled)
@@ -3020,26 +3105,26 @@ class SurfaceView {
     const canvas = this.axesCanvas;
     if (!canvas)
       return;
-    const rect2 = canvas.getBoundingClientRect();
-    if (!rect2.width || !rect2.height)
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height)
       return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const width = Math.round(rect2.width * dpr);
-    const height = Math.round(rect2.height * dpr);
+    const width = Math.round(rect.width * dpr);
+    const height = Math.round(rect.height * dpr);
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
     }
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, rect2.width, rect2.height);
+    ctx.clearRect(0, 0, rect.width, rect.height);
     if (!this.mesh || this.axesMode === "off" || !canvas.offsetParent)
       return;
     const { halfW, halfH } = this._halfExtents();
     const topY = (this.max - this.min) * this.heightScale * this.zFactor;
     const project = (x, y, z) => {
       const vector = new THREE.Vector3(x, y, z).project(this.camera);
-      return { x: (vector.x * 0.5 + 0.5) * rect2.width, y: (-vector.y * 0.5 + 0.5) * rect2.height };
+      return { x: (vector.x * 0.5 + 0.5) * rect.width, y: (-vector.y * 0.5 + 0.5) * rect.height };
     };
     const lineColor = this.isDark ? "rgba(233, 228, 214, 0.72)" : "rgba(32, 48, 68, 0.75)";
     const accent = this.isDark ? "#c9974f" : "#0f9c85";
@@ -3048,7 +3133,7 @@ class SurfaceView {
     const xLenNm = (this.gridCols - 1) * (this.step || 1) * (this.nmPerPixel || 0);
     const yLenNm = (this.gridRows - 1) * (this.step || 1) * (this.nmPerPixel || 0);
     const center = project(0, 0, 0);
-    const visible = (x, y) => x > 26 && y > 26 && x < rect2.width - 26 && y < rect2.height - 96;
+    const visible = (x, y) => x > 26 && y > 26 && x < rect.width - 26 && y < rect.height - 96;
     const occupied = [];
     const drawAxis = (from, to, lengthNm, ticks, values, label, showTickLabels = true) => {
       const a = project(from[0], from[1], from[2]);
@@ -3073,9 +3158,9 @@ class SurfaceView {
         const boxH = 15;
         const boxX = align === "right" ? x - boxW : align === "center" ? x - boxW / 2 : x;
         const boxY = y - boxH / 2;
-        if (boxX < 4 || boxX + boxW > rect2.width - 4)
+        if (boxX < 4 || boxX + boxW > rect.width - 4)
           return;
-        if (boxY < 4 || boxY + boxH > rect2.height - 4)
+        if (boxY < 4 || boxY + boxH > rect.height - 4)
           return;
         const box = { x1: boxX - 2, y1: boxY - 2, x2: boxX + boxW + 2, y2: boxY + boxH + 2 };
         const clashes = occupied.some((other) => !(box.x2 < other.x1 || box.x1 > other.x2 || box.y2 < other.y1 || box.y1 > other.y2));
@@ -3150,7 +3235,7 @@ class SurfaceView {
       ctx.font = font;
       const boxW = ctx.measureText(text).width + 8;
       const boxX = zA.x + 9;
-      if (boxX + boxW > rect2.width - 8)
+      if (boxX + boxW > rect.width - 8)
         continue;
       ctx.fillStyle = this.isDark ? "rgba(11, 12, 9, 0.78)" : "rgba(255, 255, 255, 0.82)";
       roundRect2(ctx, boxX, y - 7.5, boxW, 15, 4);
@@ -3166,11 +3251,109 @@ class SurfaceView {
     this._rebuildAnnotations();
     this._setMarkCursor(false);
   }
+  setMarkers(list) {
+    this.markers = Array.isArray(list) ? list : [];
+    this.selectedMarker = -1;
+    this._rebuildMarkers();
+  }
+  setSelectedMarker(index) {
+    this.selectedMarker = Number.isInteger(index) ? index : -1;
+    this._rebuildMarkers();
+  }
+  setAccentColors(colors) {
+    const next = colors && colors.main ? colors : null;
+    const prev = this.accentColors;
+    this.accentColors = next;
+    if (prev && next && prev.main === next.main && prev.alt === next.alt)
+      return;
+    if (!prev && !next)
+      return;
+    this._rebuildMarkers();
+    this._rebuildAnnotations();
+  }
+  _heightAt(col, row) {
+    if (!this.rows || !this.cols)
+      return 0;
+    const c = Math.max(0, Math.min(this.cols - 1, col));
+    const r = Math.max(0, Math.min(this.rows - 1, row));
+    const c0 = Math.floor(c), r0 = Math.floor(r);
+    const c1 = Math.min(this.cols - 1, c0 + 1);
+    const r1 = Math.min(this.rows - 1, r0 + 1);
+    const fc = c - c0, fr = r - r0;
+    const src = this.colorValues || this.sampled;
+    const v00 = src ? src[r0 * this.cols + c0] ?? 0 : 0;
+    const v01 = src ? src[r0 * this.cols + c1] ?? 0 : 0;
+    const v10 = src ? src[r1 * this.cols + c0] ?? 0 : 0;
+    const v11 = src ? src[r1 * this.cols + c1] ?? 0 : 0;
+    return v00 * (1 - fr) * (1 - fc) + v01 * (1 - fr) * fc + v10 * fr * (1 - fc) + v11 * fr * fc;
+  }
+  _rebuildMarkers() {
+    while (this.markerGroup.children.length) {
+      const child = this.markerGroup.children.pop();
+      if (child.material) {
+        if (child.material.map)
+          child.material.map.dispose();
+        child.material.dispose();
+      }
+      if (child.geometry)
+        child.geometry.dispose();
+    }
+    if (!this.mesh || !this.markers.length || !this.rows || !this.cols)
+      return;
+    const planeScale = this.yScale;
+    const halfW = (this.cols - 1) * this.step / 2 * planeScale;
+    const halfH = (this.rows - 1) * this.step / 2 * planeScale;
+    const scale = this.heightScale * this.zFactor;
+    const span = Math.max(halfW * 2, halfH * 2, 0.000001);
+    const markerSize = Math.max(span * 0.05, 0.4);
+    const accents = this.accentColors || {};
+    const mainRing = accents.main || "#9fce94";
+    const altRing = accents.alt || "#e7bb70";
+    this.markers.forEach((mark, index) => {
+      if (!Number.isFinite(mark.col) || !Number.isFinite(mark.row))
+        return;
+      const col = Math.max(0, Math.min(this.cols - 1, mark.col));
+      const row = Math.max(0, Math.min(this.rows - 1, mark.row));
+      const h = this._heightAt(col, row);
+      const x = col * this.step * planeScale - halfW;
+      const z = row * this.step * planeScale - halfH;
+      const y = (h - this.min) * scale + markerSize * 0.7;
+      const canvas = document.createElement("canvas");
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext("2d");
+      const isSelected = index === this.selectedMarker;
+      ctx.beginPath();
+      ctx.arc(32, 32, 26, 0, Math.PI * 2);
+      ctx.fillStyle = isSelected ? "rgba(13, 17, 23, 0.92)" : "rgba(13, 17, 23, 0.78)";
+      ctx.fill();
+      ctx.lineWidth = isSelected ? 5 : 3;
+      const ring = (mark.key || mark.type) === "protrusion" ? altRing : mainRing;
+      ctx.strokeStyle = ring;
+      ctx.stroke();
+      ctx.fillStyle = isSelected ? ring : "#e8d5ae";
+      ctx.font = "600 12px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(index + 1), 32, 32.5);
+      const texture = new THREE.CanvasTexture(canvas);
+      const material = new THREE.SpriteMaterial({ map: texture, depthTest: false });
+      const sprite = new THREE.Sprite(material);
+      sprite.position.set(x, y, z);
+      sprite.scale.set(markerSize, markerSize, 1);
+      sprite.userData = { marker: mark, markerIndex: index };
+      sprite.renderOrder = 6;
+      this.markerGroup.add(sprite);
+    });
+  }
   _rebuildAnnotations() {
     while (this.annotationGroup.children.length) {
       const child = this.annotationGroup.children.pop();
-      if (child.material)
+      if (child.material) {
+        if (child.material.map)
+          child.material.map.dispose();
         child.material.dispose();
+      }
       if (child.geometry)
         child.geometry.dispose();
     }
@@ -3182,6 +3365,9 @@ class SurfaceView {
     const scale = this.heightScale * this.zFactor;
     const span = Math.max(halfW * 2, halfH * 2, 0.000001);
     const markerSize = Math.max(span * 0.045, 0.35);
+    const accents = this.accentColors || {};
+    const accentHex = accents.main || "#c08a3e";
+    const accentNumber = /^#[0-9a-f]{6}$/i.test(accentHex) ? parseInt(accentHex.slice(1), 16) : 11105839;
     this.annotations.forEach((mark, index) => {
       if (!Number.isFinite(mark.col) || !Number.isFinite(mark.row))
         return;
@@ -3205,7 +3391,7 @@ class SurfaceView {
         const planeH = areaHeight * this.step * planeScale;
         const geometry = new THREE.PlaneGeometry(planeW, planeH);
         const material = new THREE.MeshBasicMaterial({
-          color: 11105839,
+          color: accentNumber,
           transparent: true,
           opacity: 0.26,
           side: THREE.DoubleSide,
@@ -3220,7 +3406,7 @@ class SurfaceView {
         this.annotationGroup.add(plane);
         const edgeGeometry = new THREE.EdgesGeometry(geometry);
         const edgeMaterial = new THREE.LineBasicMaterial({
-          color: 11105839,
+          color: accentNumber,
           transparent: true,
           opacity: 0.9,
           depthTest: false
@@ -3241,7 +3427,7 @@ class SurfaceView {
       ctx.fillStyle = "rgba(13, 17, 23, 0.82)";
       ctx.fill();
       ctx.lineWidth = 3;
-      ctx.strokeStyle = "#c08a3e";
+      ctx.strokeStyle = accentHex;
       ctx.stroke();
       ctx.fillStyle = "#e8d5ae";
       ctx.font = "600 11px ui-monospace, monospace";
@@ -3606,6 +3792,37 @@ function gradientCss(paletteFn, steps = 12) {
   }
   return `linear-gradient(to top, ${stops.join(", ")})`;
 }
+function rgbToCss({ r, g, b }, alpha = null) {
+  const channel = (c) => Math.round(clamp01(c) * 255);
+  return alpha === null ? `#${[r, g, b].map((c) => channel(c).toString(16).padStart(2, "0")).join("")}` : `rgba(${channel(r)}, ${channel(g)}, ${channel(b)}, ${alpha})`;
+}
+function paletteAccents(name) {
+  const fn = palette(name);
+  const mid = fn(0.5);
+  const distance = (a, b) => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+  const candidates = [0, 0.07, 0.14, 0.86, 0.93, 1].map((t) => fn(t));
+  let main = candidates[0];
+  let best = -1;
+  for (const color of candidates) {
+    const score = distance(color, mid);
+    if (score > best) {
+      best = score;
+      main = color;
+    }
+  }
+  let alt = candidates[candidates.length - 1];
+  let bestAlt = -1;
+  for (const color of candidates) {
+    if (color === main)
+      continue;
+    const score = distance(color, main) + 0.5 * distance(color, mid);
+    if (score > bestAlt) {
+      bestAlt = score;
+      alt = color;
+    }
+  }
+  return { main: rgbToCss(main), alt: rgbToCss(alt) };
+}
 
 // frontend/js/map.js
 init_i18n();
@@ -3628,9 +3845,9 @@ class ProfilePanel {
     canvas.addEventListener("pointermove", (event) => {
       if (!this.data)
         return;
-      const rect2 = canvas.getBoundingClientRect();
-      const plot = this._plot(rect2);
-      const x = event.clientX - rect2.left;
+      const rect = canvas.getBoundingClientRect();
+      const plot = this._plot(rect);
+      const x = event.clientX - rect.left;
       const ratio = (x - plot.left) / Math.max(1, plot.width);
       const index = Math.round(Math.min(1, Math.max(0, ratio)) * (this.data.heights.length - 1));
       this.hover = index;
@@ -3683,9 +3900,9 @@ class ProfilePanel {
       `Rq ${formatValue(data.rq)} ${unit}`.trim()
     ].join(" · ");
   }
-  _plot(rect2) {
-    const width = Math.max(40, rect2.width);
-    const height = Math.max(30, rect2.height);
+  _plot(rect) {
+    const width = Math.max(40, rect.width);
+    const height = Math.max(30, rect.height);
     const left = 52;
     const right = 12;
     const top = 10;
@@ -3696,27 +3913,27 @@ class ProfilePanel {
     const canvas = this.canvas;
     if (!canvas)
       return;
-    const rect2 = canvas.getBoundingClientRect();
-    if (!rect2.width || !rect2.height)
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height)
       return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    if (canvas.width !== Math.round(rect2.width * dpr) || canvas.height !== Math.round(rect2.height * dpr)) {
-      canvas.width = Math.round(rect2.width * dpr);
-      canvas.height = Math.round(rect2.height * dpr);
+    if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
     }
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, rect2.width, rect2.height);
+    ctx.clearRect(0, 0, rect.width, rect.height);
     if (!this.data) {
       ctx.fillStyle = cssVar("--muted", "#7f8a9c");
       ctx.font = '12px "Inter", system-ui, sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(this.emptyText, rect2.width / 2, rect2.height / 2);
+      ctx.fillText(this.emptyText, rect.width / 2, rect.height / 2);
       return;
     }
     const data = this.data;
-    const plot = this._plot(rect2);
+    const plot = this._plot(rect);
     const values = data.heights;
     const scaled = data.scale_nm_per_pixel > 0;
     const distances = scaled ? data.distances_nm : pixelDistances(data);
@@ -3923,6 +4140,9 @@ class MapView {
     this.zoom = 1;
     this.annotations = [];
     this.markers = [];
+    this.selectedMarker = -1;
+    this.accentColors = null;
+    this.onMarkerClick = null;
     this.cells = [];
     this.selectedCell = -1;
     this.onCellPick = null;
@@ -3993,9 +4213,9 @@ class MapView {
   zoomAt(clientX, clientY, factor) {
     if (!this.wrap || !this.values)
       return;
-    const rect2 = this.canvas.getBoundingClientRect();
-    const relX = (clientX - rect2.left) / Math.max(1, rect2.width);
-    const relY = (clientY - rect2.top) / Math.max(1, rect2.height);
+    const rect = this.canvas.getBoundingClientRect();
+    const relX = (clientX - rect.left) / Math.max(1, rect.width);
+    const relY = (clientY - rect.top) / Math.max(1, rect.height);
     const before = this.zoom;
     this.zoom = Math.min(16, Math.max(1, this.zoom * factor));
     if (this.zoom === before)
@@ -4026,7 +4246,34 @@ class MapView {
   }
   setMarkers(list) {
     this.markers = Array.isArray(list) ? list : [];
+    this.selectedMarker = -1;
     this.drawOverlay();
+  }
+  setSelectedMarker(index) {
+    this.selectedMarker = Number.isInteger(index) ? index : -1;
+    this.drawOverlay();
+  }
+  setAccentColors(colors) {
+    this.accentColors = colors && colors.main ? colors : null;
+    this.drawOverlay();
+  }
+  _markerAt(point) {
+    if (!this.markers.length)
+      return -1;
+    const tolerance = 11 / Math.max(1, this._box().width) * Math.max(1, this.cols);
+    let best = -1;
+    let bestDistance = tolerance;
+    for (let i = this.markers.length - 1;i >= 0; i -= 1) {
+      const mark = this.markers[i];
+      if (!Number.isFinite(mark.col) || !Number.isFinite(mark.row))
+        continue;
+      const distance = Math.hypot(point.col - mark.col, point.row - mark.row);
+      if (distance <= bestDistance) {
+        bestDistance = distance;
+        best = i;
+      }
+    }
+    return best;
   }
   setCells(list) {
     this.cells = Array.isArray(list) ? list : [];
@@ -4100,8 +4347,8 @@ class MapView {
     return ctx.createImageData(this.canvas.width, this.canvas.height);
   }
   _box() {
-    const rect2 = this.canvas.getBoundingClientRect();
-    return { width: Math.max(1, rect2.width), height: Math.max(1, rect2.height) };
+    const rect = this.canvas.getBoundingClientRect();
+    return { width: Math.max(1, rect.width), height: Math.max(1, rect.height) };
   }
   _toCss(col, row) {
     const box = this._box();
@@ -4111,9 +4358,9 @@ class MapView {
     };
   }
   _toGrid(event, clamp = true) {
-    const rect2 = this.canvas.getBoundingClientRect();
-    const col = (event.clientX - rect2.left) / Math.max(1, rect2.width) * this.cols - 0.5;
-    const row = (event.clientY - rect2.top) / Math.max(1, rect2.height) * this.rows - 0.5;
+    const rect = this.canvas.getBoundingClientRect();
+    const col = (event.clientX - rect.left) / Math.max(1, rect.width) * this.cols - 0.5;
+    const row = (event.clientY - rect.top) / Math.max(1, rect.height) * this.rows - 0.5;
     if (!clamp)
       return { col, row };
     return {
@@ -4126,13 +4373,13 @@ class MapView {
     if (!overlay || !this.overlayCtx)
       return;
     const parent = overlay.offsetParent;
-    const rect2 = this.canvas.getBoundingClientRect();
+    const rect = this.canvas.getBoundingClientRect();
     if (parent) {
       const parentRect = parent.getBoundingClientRect();
-      overlay.style.left = `${rect2.left - parentRect.left}px`;
-      overlay.style.top = `${rect2.top - parentRect.top}px`;
-      overlay.style.width = `${rect2.width}px`;
-      overlay.style.height = `${rect2.height}px`;
+      overlay.style.left = `${rect.left - parentRect.left}px`;
+      overlay.style.top = `${rect.top - parentRect.top}px`;
+      overlay.style.width = `${rect.width}px`;
+      overlay.style.height = `${rect.height}px`;
     }
     const box = this._box();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -4147,9 +4394,9 @@ class MapView {
     ctx.clearRect(0, 0, box.width, box.height);
     if (!this.values)
       return;
-    const accent = cssVar2("--accent", "#5ee9c6");
+    const accent = this.accentColors && this.accentColors.main || cssVar2("--accent", "#5ee9c6");
     const danger = cssVar2("--danger", "#f27d7d");
-    const warn = cssVar2("--warn", "#f5b759");
+    const warn = this.accentColors && this.accentColors.alt || cssVar2("--warn", "#f5b759");
     const text = cssVar2("--text", "#e8eef5");
     const surface = cssVar2("--surface", "#0d1016");
     this._drawHiddenHalves(ctx, accent, danger, warn);
@@ -4215,7 +4462,7 @@ class MapView {
       ctx.beginPath();
       ctx.arc(point.x, point.y, 7, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#0d1117";
+      ctx.fillStyle = readableOn(accent);
       ctx.fillText(String(index + 1), point.x, point.y + 0.5);
     });
     ctx.restore();
@@ -4232,6 +4479,12 @@ class MapView {
         return;
       const point = this._toCss(mark.col, mark.row);
       const color = mark.key === "protrusion" ? warn : accent;
+      if (index === this.selectedMarker) {
+        ctx.fillStyle = hexToRgba2(color, 0.38);
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, 13, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = hexToRgba2(color, 0.18);
       ctx.beginPath();
       ctx.arc(point.x, point.y, 9, 0, Math.PI * 2);
@@ -4374,7 +4627,7 @@ class MapView {
         ctx.beginPath();
         ctx.arc(point.x, point.y, 11, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = "#0d1117";
+        ctx.fillStyle = readableOn(color);
         ctx.fillText(String(index + 1), point.x, point.y + 0.5);
       }
     });
@@ -4543,6 +4796,17 @@ class MapView {
   _pointerDown(event) {
     if (!this.values)
       return;
+    if (!this.mode && this.markers.length) {
+      const point = this._toGrid(event);
+      const index = this._markerAt(point);
+      if (index >= 0) {
+        event.preventDefault();
+        this.selectedMarker = index;
+        this.drawOverlay();
+        this.onMarkerClick?.(this.markers[index], index);
+        return;
+      }
+    }
     if (!this.mode && this.cells.length) {
       const point = this._toGrid(event);
       const index = this._cellAt(point);
@@ -4650,7 +4914,8 @@ class MapView {
   _pointerMove(event) {
     if (!this.values)
       return;
-    this._setHoverCursor(!this.mode && !this.annotating && this._annotationAt(this._toGrid(event)));
+    const hoverPoint = this._toGrid(event);
+    this._setHoverCursor(!this.mode && !this.annotating && (Boolean(this._annotationAt(hoverPoint)) || this._markerAt(hoverPoint) >= 0));
     if (this.annotating && this.annotateStart) {
       const point = this._toGrid(event);
       this.annotateRect = {
@@ -4694,15 +4959,15 @@ class MapView {
     if (this.annotating) {
       this.annotating = false;
       const start = this.annotateStart;
-      const rect2 = this.annotateRect;
+      const rect = this.annotateRect;
       this.annotateStart = null;
       this.annotateRect = null;
       this.mode = null;
       this.drawOverlay();
       if (!start)
         return;
-      const wide = rect2 && rect2.x2 - rect2.x1 >= 2 && rect2.y2 - rect2.y1 >= 2;
-      this.onAnnotate?.(wide ? { rect: rect2 } : start);
+      const wide = rect && rect.x2 - rect.x1 >= 2 && rect.y2 - rect.y1 >= 2;
+      this.onAnnotate?.(wide ? { rect } : start);
       return;
     }
     if (!this.selecting)
@@ -4729,13 +4994,13 @@ class MapView {
       }
       return;
     }
-    const rect2 = this.rect;
-    if (!rect2 || rect2.x2 - rect2.x1 < 2 || rect2.y2 - rect2.y1 < 2) {
+    const rect = this.rect;
+    if (!rect || rect.x2 - rect.x1 < 2 || rect.y2 - rect.y1 < 2) {
       this.onHint?.("small");
       return;
     }
     if (this.onRoughness)
-      this.onRoughness({ rect: rect2 });
+      this.onRoughness({ rect });
   }
   setMode(mode) {
     const previous = this.mode;
@@ -4817,6 +5082,17 @@ function clamp012(value) {
 function cssVar2(name, fallback) {
   const value = getComputedStyle(document.body).getPropertyValue(name).trim();
   return value || fallback;
+}
+function readableOn(color) {
+  const match = /^#([0-9a-f]{6})$/i.exec(String(color).trim());
+  if (!match)
+    return "#0d1117";
+  const value = parseInt(match[1], 16);
+  const r = value >> 16 & 255;
+  const g = value >> 8 & 255;
+  const b = value & 255;
+  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return luminance > 0.6 ? "#0d1117" : "#f5f0e6";
 }
 function hexToRgba2(color, alpha) {
   const ctx = hexToRgba2.ctx || (hexToRgba2.ctx = document.createElement("canvas").getContext("2d"));
@@ -5728,6 +6004,8 @@ class AnalysisPanel {
     this.result = null;
     this.lastSessionId = null;
     this.selected = 0;
+    this.selectedPoint = -1;
+    this.onPointSelect = null;
     this.busy = false;
     this.deleted = [];
     this.closeBtn?.addEventListener("click", () => this.close());
@@ -5896,6 +6174,15 @@ class AnalysisPanel {
         this.spinner.hidden = true;
     }
   }
+  selectPoint(index) {
+    const cells = this.result?.cells || [];
+    const cell = cells[Math.min(this.selected, cells.length - 1)];
+    const points = cell?.points || [];
+    if (index < 0 || index >= points.length)
+      return;
+    this.selectedPoint = index;
+    this.render();
+  }
   selectCell(index) {
     if (!this.result)
       return;
@@ -5903,6 +6190,7 @@ class AnalysisPanel {
     if (!cells.length)
       return;
     this.selected = Math.max(0, Math.min(index, cells.length - 1));
+    this.selectedPoint = -1;
     const cell = cells[this.selected];
     this.onPoints(cell.points || []);
     this.onSelect(this.selected);
@@ -5956,6 +6244,8 @@ class AnalysisPanel {
       [t("analysis.param.circularity"), `${Number(cell.circularity || 0).toFixed(2)}`],
       [t("analysis.param.solidity"), `${Number(cell.solidity || 0).toFixed(2)}`],
       [t("analysis.param.height"), `${Math.round(Number(cell.mean_height_um || 0) * 1000)} нм`],
+      [t("analysis.param.core"), cell.core_area_um2 ? `${Number(cell.core_area_um2).toFixed(1)} мкм² · ${Math.round(Number(cell.core_height_um || 0) * 1000)} нм` : "—"],
+      [t("analysis.param.spread"), cell.spread_ratio ? `${Number(cell.spread_ratio).toFixed(1)}×` : "—"],
       [t("analysis.param.volume"), `${Number(cell.volume_um3 || 0).toFixed(0)} мкм³`],
       [t("analysis.param.fibers"), cell.fiber_coherence >= 0.4 ? `${cell.fiber_coherence.toFixed(2)} · ${Math.round(cell.fiber_angle_deg || 0)}°` : `${cell.fiber_coherence.toFixed(2)}`],
       [t("analysis.param.protrusions"), String(cell.protrusions ?? 0)],
@@ -5980,7 +6270,15 @@ class AnalysisPanel {
       const block = node2("div", "analysis-points");
       block.append(node2("span", "analysis-key", t("analysis.points")));
       for (const [index, point] of points.entries()) {
-        block.append(node2("span", "analysis-point", `${index + 1}. ${point.label}${Number.isFinite(point.value) ? ` · ${point.value}` : ""}`));
+        const chip = node2("button", "analysis-point", `${index + 1}. ${point.label}${Number.isFinite(point.value) ? ` · ${point.value}` : ""}`);
+        chip.type = "button";
+        chip.classList.toggle("active", index === this.selectedPoint);
+        chip.addEventListener("click", () => {
+          this.selectedPoint = index;
+          this.onPointSelect?.(index);
+          this.render();
+        });
+        block.append(chip);
       }
       card.append(block);
     }
@@ -5994,6 +6292,10 @@ class AnalysisPanel {
       rules.append(list);
       card.append(rules);
     }
+    const report = cell.report || result.report;
+    if (report?.sections?.length || report?.narrative?.length) {
+      card.append(this._renderReport(report));
+    }
     this.body.append(card);
     if (cells.length > 1) {
       const list = node2("div", "analysis-cells");
@@ -6005,12 +6307,47 @@ class AnalysisPanel {
         button.append(node2("span", "analysis-cell-num", String(index + 1)), node2("span", "analysis-cell-name", item.type_label || ""), node2("span", "analysis-cell-meta", `${Number(item.area_um2 || 0).toFixed(1)} мкм² · ${item.alive ? t("analysis.alive") : t("analysis.dead")}`));
         button.addEventListener("click", () => {
           this.selected = index;
+          this.selectedPoint = -1;
           this.render();
         });
         list.append(button);
       });
       this.body.append(list);
     }
+  }
+  _renderReport(report) {
+    const box = node2("section", "cell-report");
+    box.append(node2("h4", "cell-report-title", t("report.title")));
+    for (const section of report.sections || []) {
+      if (!section?.rows?.length)
+        continue;
+      const block = node2("div", "cell-report-section");
+      block.append(node2("span", "analysis-key", section.title || ""));
+      for (const row of section.rows) {
+        const line = node2("div", "analysis-param");
+        line.append(node2("span", "analysis-key", row.label || ""));
+        line.append(node2("span", "analysis-value", String(row.value ?? "—")));
+        block.append(line);
+      }
+      box.append(block);
+    }
+    for (const text of report.narrative || []) {
+      if (text)
+        box.append(node2("p", "analysis-text", text));
+    }
+    if (report.reference?.url) {
+      const ref = node2("div", "cell-reference");
+      ref.append(node2("span", "analysis-key", t("report.reference")));
+      const link = node2("a", "cell-report-link", report.reference.title || report.reference.url);
+      link.href = report.reference.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      ref.append(link);
+      if (report.reference.note)
+        ref.append(node2("span", "cell-report-note", report.reference.note));
+      box.append(ref);
+    }
+    return box;
   }
   exportCsv() {
     const cells = this.result?.cells || [];
@@ -6605,13 +6942,17 @@ class SurfaceAnalysisPanel {
   _chart(points, { xLabel = "", yLabel = "", logX = false, logY = false, invertX = false } = {}) {
     const canvas = document.createElement("canvas");
     canvas.className = "surface-chart";
-    canvas.width = 720;
-    canvas.height = 260;
+    const cssW = 760;
+    const cssH = 300;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
     this.bodyEl.append(canvas);
     const context = canvas.getContext("2d");
-    const width = canvas.width;
-    const height = canvas.height;
-    const pad = { left: 58, right: 14, top: 14, bottom: 34 };
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const width = cssW;
+    const height = cssH;
+    const pad = { left: 64, right: 16, top: 16, bottom: 40 };
     const clean = points.filter((point) => Number.isFinite(point[0]) && Number.isFinite(point[1]) && point[1] > 0);
     if (!clean.length)
       return;
@@ -6627,6 +6968,12 @@ class SurfaceAnalysisPanel {
       xMax = xMin + 1;
     if (yMax - yMin < 0.000000001)
       yMax = yMin + 1;
+    const xTicks = this._axisTicks(xMin, xMax, 5, logX);
+    const yTicks = this._axisTicks(yMin, yMax, 5, logY);
+    xMin = xTicks.min;
+    xMax = xTicks.max;
+    yMin = yTicks.min;
+    yMax = yTicks.max;
     const px = (value) => {
       const ratio = (tx(value) - xMin) / (xMax - xMin);
       const flipped = invertX ? 1 - ratio : ratio;
@@ -6640,13 +6987,37 @@ class SurfaceAnalysisPanel {
     context.clearRect(0, 0, width, height);
     context.strokeStyle = grid;
     context.lineWidth = 1;
-    for (let step = 0;step <= 4; step += 1) {
-      const y = pad.top + (height - pad.top - pad.bottom) * step / 4;
+    context.fillStyle = ink;
+    context.font = "10.5px 'IBM Plex Mono', monospace";
+    context.textAlign = "right";
+    context.textBaseline = "middle";
+    for (const tick of yTicks.values) {
+      const y = py(logY ? Math.pow(10, tick) : tick);
       context.beginPath();
       context.moveTo(pad.left, y);
       context.lineTo(width - pad.right, y);
       context.stroke();
+      const label = logY ? this._tick(Math.pow(10, tick)) : this._tick(tick);
+      context.fillText(label, pad.left - 6, y);
     }
+    context.textAlign = "center";
+    context.textBaseline = "top";
+    for (const tick of xTicks.values) {
+      const x = px(logX ? Math.pow(10, tick) : tick);
+      context.beginPath();
+      context.moveTo(x, pad.top);
+      context.lineTo(x, height - pad.bottom);
+      context.stroke();
+      const label = logX ? this._tick(Math.pow(10, tick)) : this._tick(tick);
+      context.fillText(label, x, height - pad.bottom + 6);
+    }
+    context.strokeStyle = ink;
+    context.lineWidth = 1.2;
+    context.beginPath();
+    context.moveTo(pad.left, pad.top);
+    context.lineTo(pad.left, height - pad.bottom);
+    context.lineTo(width - pad.right, height - pad.bottom);
+    context.stroke();
     context.strokeStyle = accent;
     context.lineWidth = 2;
     context.beginPath();
@@ -6660,25 +7031,31 @@ class SurfaceAnalysisPanel {
     });
     context.stroke();
     context.fillStyle = ink;
-    context.font = "12px 'IBM Plex Mono', monospace";
+    context.font = "11px 'IBM Plex Mono', monospace";
     context.textAlign = "center";
-    context.fillText(xLabel, width / 2, height - 8);
+    context.textBaseline = "alphabetic";
+    context.fillText(xLabel, width / 2, height - 6);
     context.save();
     context.translate(14, height / 2);
     context.rotate(-Math.PI / 2);
+    context.textAlign = "center";
     context.fillText(yLabel, 0, 0);
     context.restore();
   }
   _bars(bins, counts, { xLabel = "", yLabel = "" } = {}) {
     const canvas = document.createElement("canvas");
     canvas.className = "surface-chart";
-    canvas.width = 720;
-    canvas.height = 200;
+    const cssW = 760;
+    const cssH = 240;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
     this.bodyEl.append(canvas);
     const context = canvas.getContext("2d");
-    const width = canvas.width;
-    const height = canvas.height;
-    const pad = { left: 48, right: 12, top: 12, bottom: 30 };
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const width = cssW;
+    const height = cssH;
+    const pad = { left: 52, right: 16, top: 16, bottom: 40 };
     const max = Math.max(1, ...counts);
     const styles = getComputedStyle(document.body);
     const accent = styles.getPropertyValue("--moss").trim() || "#7fae7a";
@@ -6687,9 +7064,25 @@ class SurfaceAnalysisPanel {
     context.clearRect(0, 0, width, height);
     context.strokeStyle = grid;
     context.lineWidth = 1;
+    context.fillStyle = ink;
+    context.font = "10.5px 'IBM Plex Mono', monospace";
+    context.textAlign = "right";
+    context.textBaseline = "middle";
+    const yTicks = this._axisTicks(0, max, 4, false);
+    for (const tick of yTicks.values) {
+      const y = height - pad.bottom - tick / (yTicks.max || 1) * (height - pad.top - pad.bottom);
+      context.beginPath();
+      context.moveTo(pad.left, y);
+      context.lineTo(width - pad.right, y);
+      context.stroke();
+      context.fillText(this._tick(tick), pad.left - 6, y);
+    }
+    context.strokeStyle = ink;
+    context.lineWidth = 1.2;
     context.beginPath();
-    context.moveTo(pad.left, height - pad.bottom + 0.5);
-    context.lineTo(width - pad.right, height - pad.bottom + 0.5);
+    context.moveTo(pad.left, pad.top);
+    context.lineTo(pad.left, height - pad.bottom);
+    context.lineTo(width - pad.right, height - pad.bottom);
     context.stroke();
     context.fillStyle = accent;
     const barWidth = (width - pad.left - pad.right) / Math.max(1, counts.length);
@@ -6698,14 +7091,71 @@ class SurfaceAnalysisPanel {
       context.fillRect(pad.left + index * barWidth + 1, height - pad.bottom - barHeight, Math.max(1, barWidth - 2), barHeight);
     });
     context.fillStyle = ink;
-    context.font = "12px 'IBM Plex Mono', monospace";
+    context.font = "10.5px 'IBM Plex Mono', monospace";
     context.textAlign = "center";
-    context.fillText(xLabel, width / 2, height - 8);
+    context.textBaseline = "top";
+    const step = Math.max(1, Math.ceil(counts.length / 6));
+    bins.forEach((bin, index) => {
+      if (index % step !== 0)
+        return;
+      const x = pad.left + (index + 0.5) * barWidth;
+      context.fillText(this._tick(bin), x, height - pad.bottom + 6);
+    });
+    context.font = "11px 'IBM Plex Mono', monospace";
+    context.textAlign = "center";
+    context.textBaseline = "alphabetic";
+    context.fillText(xLabel, width / 2, height - 6);
     context.save();
-    context.translate(12, height / 2);
+    context.translate(14, height / 2);
     context.rotate(-Math.PI / 2);
     context.fillText(yLabel, 0, 0);
     context.restore();
+  }
+  _tick(value) {
+    if (!Number.isFinite(value))
+      return "";
+    const abs = Math.abs(value);
+    if (abs === 0)
+      return "0";
+    if (abs >= 1000)
+      return value.toExponential(1);
+    if (abs >= 100)
+      return value.toFixed(0);
+    if (abs >= 10)
+      return value.toFixed(1);
+    if (abs >= 1)
+      return value.toFixed(2).replace(/\.?0+$/, "");
+    if (abs >= 0.01)
+      return value.toFixed(3).replace(/\.?0+$/, "");
+    return value.toExponential(1);
+  }
+  _axisTicks(min, max, count = 5, log = false) {
+    const lo = log ? Math.log10(Math.max(min, 0.000000000001)) : min;
+    const hi = log ? Math.log10(Math.max(max, 0.000000000001)) : max;
+    if (hi - lo < 0.000000000001) {
+      const v = lo;
+      return { min: v, max: v + 1, values: [v] };
+    }
+    const range = hi - lo;
+    const rough = range / Math.max(2, count);
+    const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+    const norm = rough / mag;
+    let step;
+    if (norm <= 1.5)
+      step = 1 * mag;
+    else if (norm <= 3)
+      step = 2 * mag;
+    else if (norm <= 7)
+      step = 5 * mag;
+    else
+      step = 10 * mag;
+    const niceMin = Math.floor(lo / step) * step;
+    const niceMax = Math.ceil(hi / step) * step;
+    const values = [];
+    for (let v = niceMin;v <= niceMax + step * 0.5; v += step) {
+      values.push(Number(v.toFixed(12)));
+    }
+    return { min: niceMin, max: niceMax, values };
   }
   exportCsv() {
     if (!this.result)
@@ -7732,11 +8182,14 @@ class Account {
     this._annClassId = null;
     this._recoveryCodes = [];
     this.busy = false;
+    this.token = null;
+    this._refreshPromise = null;
+    this.workspace = null;
+    this.workspaces = null;
+    this._restoreWorkspace();
     try {
-      this.token = localStorage.getItem(TOKEN_KEY);
-    } catch (err) {
-      this.token = null;
-    }
+      localStorage.removeItem(TOKEN_KEY);
+    } catch (err) {}
     this._bind();
   }
   async api(path, { method = "GET", body } = {}) {
@@ -7756,6 +8209,7 @@ class Account {
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
         cache: "no-store",
+        credentials: "include",
         signal: controller.signal
       });
     } catch (error) {
@@ -7772,7 +8226,11 @@ class Account {
     } catch (err) {
       payload = null;
     }
-    if (response.status === 401 && this.token) {
+    if (response.status === 401 && this.token && path !== "/api/auth/refresh") {
+      const refreshed = await this._refreshSession(base);
+      if (refreshed) {
+        return this.api(path, { method, body });
+      }
       this._clearToken();
     }
     if (!response.ok) {
@@ -7780,6 +8238,31 @@ class Account {
       throw new Error(typeof detail === "string" ? detail : t("account.error"));
     }
     return payload;
+  }
+  async _refreshSession(base) {
+    if (this._refreshPromise)
+      return this._refreshPromise;
+    this._refreshPromise = (async () => {
+      try {
+        const response = await fetch(`${base}/api/auth/refresh`, {
+          method: "POST",
+          headers: { Accept: "application/json" },
+          credentials: "include",
+          cache: "no-store"
+        });
+        if (!response.ok)
+          return false;
+        const data = await response.json();
+        this.token = data.token || null;
+        this.user = data.user || this.user;
+        return Boolean(this.token);
+      } catch (err) {
+        return false;
+      } finally {
+        this._refreshPromise = null;
+      }
+    })();
+    return this._refreshPromise;
   }
   _avatarSrc() {
     if (!this.user?.avatar)
@@ -7789,9 +8272,23 @@ class Account {
   get isAuthed() {
     return Boolean(this.user);
   }
+  _restoreWorkspace() {
+    try {
+      const raw = localStorage.getItem("starview-workspace");
+      this.workspace = raw ? JSON.parse(raw) : null;
+    } catch (err) {
+      this.workspace = null;
+    }
+  }
   _clearToken() {
     this.token = null;
     this.user = null;
+    this.workspace = null;
+    this.workspaces = null;
+    try {
+      localStorage.removeItem("starview-workspace");
+    } catch (err) {}
+    this._syncWorkspace();
     this.authMode = "login";
     try {
       localStorage.removeItem(TOKEN_KEY);
@@ -7800,8 +8297,12 @@ class Account {
   }
   async init() {
     if (!this.token) {
-      this.updateHeader();
-      return;
+      const base = await apiBase().catch(() => "");
+      const restored = await this._refreshSession(base || "");
+      if (!restored) {
+        this.updateHeader();
+        return;
+      }
     }
     try {
       await this.refresh();
@@ -7815,8 +8316,114 @@ class Account {
     this.classes = data.classes || [];
     this.counts = data.counts || this.counts;
     this.updateHeader();
+    await this._loadWorkspaces();
     await this._loadTasks();
     return data;
+  }
+  async _loadWorkspaces() {
+    if (!this.user) {
+      this.workspaces = null;
+      this.workspace = null;
+      this._syncWorkspace();
+      return;
+    }
+    try {
+      this.workspaces = await this.api("/api/workspaces");
+    } catch (err) {
+      this.workspaces = { personal: { id: 0, kind: "personal", role: "owner" }, labs: [], courses: [] };
+    }
+    this._ensureWorkspace();
+    this._syncWorkspace();
+  }
+  workspaceList() {
+    if (!this.workspaces)
+      return [];
+    const list = [{ ...this.workspaces.personal, group: "personal" }];
+    for (const item of this.workspaces.labs || [])
+      list.push({ ...item, group: "labs" });
+    for (const item of this.workspaces.courses || [])
+      list.push({ ...item, group: "courses" });
+    return list;
+  }
+  setWorkspace(workspace) {
+    this.workspace = workspace || null;
+    try {
+      if (workspace)
+        localStorage.setItem("starview-workspace", JSON.stringify(workspace));
+      else
+        localStorage.removeItem("starview-workspace");
+    } catch (err) {}
+    this._syncWorkspace();
+    this.callbacks.onWorkspace?.(this.workspace);
+    this.render();
+  }
+  _toggleWorkspaceMenu(force) {
+    const menu = this.el.workspaceMenu;
+    if (!menu)
+      return;
+    const open = force !== undefined ? force : menu.hidden;
+    if (open)
+      this._renderWorkspaceMenu();
+    menu.hidden = !open;
+    this.el.workspaceCurrent?.setAttribute("aria-expanded", String(open));
+  }
+  _renderWorkspaceMenu() {
+    const menu = this.el.workspaceMenu;
+    if (!menu)
+      return;
+    menu.replaceChildren();
+    const groups = [
+      ["personal", t("workspace.personal")],
+      ["labs", t("workspace.labs")],
+      ["courses", t("workspace.courses")]
+    ];
+    const items = this.workspaceList();
+    for (const [group, label] of groups) {
+      const inGroup = items.filter((w) => w.group === group);
+      if (!inGroup.length)
+        continue;
+      menu.append(node4("div", "workspace-group", label));
+      for (const item of inGroup) {
+        const button = node4("button", "workspace-item");
+        button.type = "button";
+        button.dataset.workspaceId = String(item.id ?? 0);
+        button.setAttribute("role", "menuitemradio");
+        button.setAttribute("aria-checked", String(Boolean(this.workspace && Number(this.workspace.id) === Number(item.id))));
+        button.classList.toggle("active", Boolean(this.workspace && Number(this.workspace.id) === Number(item.id)));
+        const iconEl = node4("span", "workspace-icon", item.kind === "research" ? "⚛" : item.kind === "educational" ? "\uD83C\uDF93" : "●");
+        const text = node4("span", "workspace-text");
+        text.append(node4("span", "workspace-name", item.name || ""), node4("span", "workspace-role", item.role ? t(`workspace.role.${item.role}`) : ""));
+        button.append(iconEl, text);
+        menu.append(button);
+      }
+    }
+    if (!items.length)
+      menu.append(node4("p", "empty-note", t("workspace.empty")));
+  }
+  _syncWorkspace() {
+    const bar = this.el.workspaceBar;
+    if (!bar)
+      return;
+    const current = this.workspace;
+    bar.hidden = !this.user || !current;
+    bar.dataset.kind = current?.kind || "personal";
+    const iconEl = bar.querySelector(".workspace-icon");
+    const nameEl = bar.querySelector(".workspace-name");
+    const roleEl = bar.querySelector(".workspace-role");
+    if (iconEl)
+      iconEl.textContent = current?.kind === "research" ? "⚛" : current?.kind === "educational" ? "\uD83C\uDF93" : "●";
+    if (nameEl)
+      nameEl.textContent = current?.name || this.user?.name || "";
+    if (roleEl)
+      roleEl.textContent = current?.role ? t(`workspace.role.${current.role}`) : "";
+  }
+  _ensureWorkspace() {
+    if (this.workspace)
+      return this.workspace;
+    const list = this.workspaceList();
+    const restored = list.find((w) => Number(w.id) === Number(this.workspace?.id));
+    this.workspace = restored || list[0] || (this.workspaces ? this.workspaces.personal : null);
+    return this.workspace;
   }
   async _loadTasks() {
     if (!this.user) {
@@ -7902,7 +8509,28 @@ class Account {
     }
   }
   _bind() {
-    this.el.button?.addEventListener("click", () => this.open("profile"));
+    this.el.button?.addEventListener("click", () => this.open("activity"));
+    this.el.workspaceCurrent?.addEventListener("click", () => this._toggleWorkspaceMenu());
+    this.el.workspaceMenu?.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-workspace-id]");
+      if (!button)
+        return;
+      const id = Number(button.dataset.workspaceId);
+      const item = this.workspaceList().find((w) => Number(w.id) === id);
+      this.setWorkspace(item || null);
+      this._toggleWorkspaceMenu(false);
+    });
+    document.addEventListener("click", (event) => {
+      if (this.el.workspaceBar && !this.el.workspaceBar.contains(event.target)) {
+        if (this.el.workspaceMenu)
+          this.el.workspaceMenu.hidden = true;
+        this.el.workspaceCurrent?.setAttribute("aria-expanded", "false");
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && this.el.workspaceMenu)
+        this._toggleWorkspaceMenu(false);
+    });
     this.el.close?.addEventListener("click", () => this.close());
     this.el.dialog?.addEventListener("click", (event) => {
       if (event.target === this.el.dialog)
@@ -7921,7 +8549,7 @@ class Account {
     this.el.dialog.hidden = false;
     this._libraryLoaded = false;
     this._ownedLoaded = false;
-    this.setTab(tab || this.tab);
+    this.setTab(tab || this.tab || "activity");
     if (this.user)
       this.refresh().then(() => this.render()).catch(() => this.render());
     else
@@ -7961,7 +8589,9 @@ class Account {
       this._renderAuth();
       return;
     }
-    if (this.tab === "profile")
+    if (this.tab === "activity")
+      this._renderActivity();
+    else if (this.tab === "profile")
       this._renderProfile();
     else if (this.tab === "published")
       this._renderLibrary();
@@ -8062,13 +8692,10 @@ class Account {
         });
       }
       this.token = data.token;
-      try {
-        localStorage.setItem(TOKEN_KEY, this.token);
-      } catch (err) {}
       this.user = data.user;
       this.authMode = "login";
       await this.refresh();
-      this.tab = "profile";
+      this.tab = "activity";
       this.callbacks.onAuthChange?.(this.user);
       this.callbacks.toast?.(`${t("account.login")}: ${this.user.name}`, "success");
       this.render();
@@ -8076,6 +8703,40 @@ class Account {
       this.callbacks.toast?.(error.message, "error");
     } finally {
       this.busy = false;
+    }
+  }
+  async _renderActivity() {
+    const wrap = node4("div", "activity-pane");
+    wrap.append(node4("h3", null, t("account.tab.activity")));
+    try {
+      const data = await this.api("/api/activity");
+      const tasks = data.tasks || [];
+      const notes = data.notifications || [];
+      const taskBox = node4("section", "activity-box");
+      taskBox.append(node4("h4", null, t("activity.tasks")));
+      if (!tasks.length)
+        taskBox.append(node4("p", "empty-note", t("activity.noTasks")));
+      for (const task of tasks.slice(0, 10)) {
+        const row = node4("div", "activity-row");
+        const due = task.deadline ? t("activity.deadline", { date: String(task.deadline).slice(0, 10) }) : "";
+        row.append(node4("span", "activity-title", task.title || ""), node4("span", "activity-meta", [task.class_name || "", due, statusText(task.status)].filter(Boolean).join(" · ")));
+        taskBox.append(row);
+      }
+      const noteBox = node4("section", "activity-box");
+      noteBox.append(node4("h4", null, t("activity.notifications")));
+      if (!notes.length)
+        noteBox.append(node4("p", "empty-note", t("activity.noNotifications")));
+      for (const item of notes.slice(0, 10)) {
+        const row = node4("div", "activity-row");
+        row.append(node4("span", "activity-title", item.title || ""), node4("span", "activity-meta", (item.body || "").slice(0, 120)));
+        noteBox.append(row);
+      }
+      wrap.append(taskBox, noteBox);
+    } catch (err) {
+      wrap.append(node4("p", "empty-note", err.message));
+    }
+    if (this.tab === "activity" && this.el.body) {
+      this.el.body.replaceChildren(wrap);
     }
   }
   _renderProfile() {
@@ -9140,6 +9801,7 @@ class Account {
         try {
           const base = await apiBase();
           const res = await fetch(`${base}/api/classes/${this._progressClassId}/export.csv`, {
+            credentials: "include",
             headers: this.token ? { Authorization: `Bearer ${this.token}` } : {}
           });
           if (!res.ok)
@@ -9602,7 +10264,7 @@ async function ensureSurfaceModule() {
   return SurfaceView2;
 }
 var $ = (id) => document.getElementById(id);
-var SECOND_CHANNEL_HINTS = ["Adhesion", "Dissipation", "Error", "Modulus", "Amplitude", "Phase"];
+var SECOND_CHANNEL_HINTS = ["Error", "Deformation", "Stiffness", "Adhesion", "Dissipation", "Modulus", "Amplitude", "Phase"];
 function pickSecondChannel(channels, height) {
   if (!Array.isArray(channels) || !channels.length)
     return "";
@@ -9786,6 +10448,9 @@ Object.assign(el, {
   offlineBannerText: $("offline-banner-text"),
   offlineBannerClose: $("offline-banner-close"),
   btnAccount: $("btn-account"),
+  workspaceBar: $("workspace-bar"),
+  workspaceCurrent: $("workspace-current"),
+  workspaceMenu: $("workspace-menu"),
   accountAvatar: $("account-avatar"),
   accountName: $("account-name"),
   accountDialog: $("account-dialog"),
@@ -9978,6 +10643,10 @@ function applyColors() {
   if (surface)
     surface.recolor(state.colorValues, fn);
   map.setColorFn(fn);
+  const accents = paletteAccents(state.cmap);
+  map.setAccentColors(accents);
+  if (surface)
+    surface.setAccentColors(accents);
   map.render();
   el.scaleGradient.style.background = gradientCss(palette(state.cmap));
   const lo = state.rangeMin !== null ? state.rangeMin : state.min;
@@ -10216,6 +10885,12 @@ async function presentSurface(payload, { keepCut = false } = {}) {
       const SurfaceView = await ensureSurfaceModule();
       surface = new SurfaceView($("canvas-container"), $("axes-canvas"));
       surface.onAnnotationClick = openMarkDialog;
+      surface.onMarkerClick = (mark, index) => {
+        analysisPanel?.selectPoint?.(index);
+        surface?.setSelectedMarker(index);
+        const value = Number.isFinite(mark?.value) ? ` · ${mark.value}` : "";
+        showToast(`${index + 1}. ${mark?.label || ""}${value}`.trim());
+      };
       surface.onFlyChange = (on) => {
         el.btnFly.classList.toggle("active", on);
         setStatus(on ? "status.flyOn" : "status.flyOff");
@@ -10643,8 +11318,8 @@ async function calculateRoughness(selection) {
     if (selection.polygon) {
       payload.polygon = selection.polygon;
     } else {
-      const { rect: rect2 } = selection;
-      Object.assign(payload, { x1: rect2.x1, y1: rect2.y1, x2: rect2.x2, y2: rect2.y2 });
+      const { rect } = selection;
+      Object.assign(payload, { x1: rect.x1, y1: rect.y1, x2: rect.x2, y2: rect.y2 });
     }
     const result = await requestRoughness(payload);
     setRoughness(result.Ra, result.Rq, result.unit);
@@ -11168,7 +11843,9 @@ function commandItems() {
     { label: t("cmd.params"), run: runWholeParameters },
     { label: t("cmd.zoomReset"), hint: "0", run: () => map.resetZoom() },
     { label: t("cmd.save"), run: () => account?.saveCurrent() },
-    { label: t("cmd.account"), run: () => account?.open("profile") },
+    { label: t("cmd.account"), run: () => account?.open("activity") },
+    { label: t("cmd.workspaces"), run: () => account?._toggleWorkspaceMenu() },
+    { label: t("cmd.activity"), run: () => account?.open("activity") },
     { label: t("cmd.library"), run: openLibrary },
     { label: t("cmd.analysis"), hint: "Ctrl+Shift+A", run: () => analysisPanel?.toggle() },
     { label: t("cmd.color"), run: openColorDialog },
@@ -11855,7 +12532,7 @@ function bindMovableDialog(dialogEl) {
   if (!header)
     return;
   const box = header.parentElement;
-  if (!header)
+  if (!box)
     return;
   let dragging = false;
   let start = null;
@@ -11863,9 +12540,9 @@ function bindMovableDialog(dialogEl) {
   header.addEventListener("pointerdown", (event) => {
     if (event.button !== 0)
       return;
-    const rect2 = dialogEl.getBoundingClientRect();
+    const rect = dialogEl.getBoundingClientRect();
     start = { x: event.clientX, y: event.clientY };
-    origin = { x: rect2.left, y: rect2.top };
+    origin = { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
     dragging = true;
     try {
       dialogEl.setPointerCapture(event.pointerId);
@@ -11879,8 +12556,8 @@ function bindMovableDialog(dialogEl) {
     const dy = event.clientY - start.y;
     const left = origin.x + dx;
     const top = origin.y + dy;
-    const maxX = window.innerWidth - rect.width;
-    const maxY = window.innerHeight - rect.height;
+    const maxX = Math.max(0, window.innerWidth - origin.width);
+    const maxY = Math.max(0, window.innerHeight - origin.height);
     dialogEl.style.left = `${Math.max(0, Math.min(left, maxX))}px`;
     dialogEl.style.top = `${Math.max(0, Math.min(top, maxY))}px`;
     dialogEl.style.right = "auto";
@@ -12159,6 +12836,9 @@ async function boot() {
   account = new Account({
     elements: {
       button: el.btnAccount,
+      workspaceBar: el.workspaceBar,
+      workspaceCurrent: el.workspaceCurrent,
+      workspaceMenu: el.workspaceMenu,
       avatar: el.accountAvatar,
       name: el.accountName,
       dialog: el.accountDialog,
@@ -12187,6 +12867,9 @@ async function boot() {
       },
       cmap: () => state.cmap,
       getFile: () => ({ sessionId: state.sessionId, filename: state.filename }),
+      onWorkspace: (workspace) => {
+        document.body.dataset.workspaceKind = workspace?.kind || "personal";
+      },
       onAuthChange: (user) => {
         state.user = user;
         updateAccountContext();
@@ -12267,11 +12950,24 @@ async function boot() {
       height: state.geometryChannel,
       second: pickSecondChannel(state.channels, state.geometryChannel)
     }),
-    onPoints: (points) => map.setMarkers(points),
+    onPoints: (points) => {
+      map.setMarkers(points);
+      surface?.setMarkers(points);
+    },
     onCells: (cells) => map.setCells(cells),
     onSelect: (index) => map.setSelectedCell(index),
     toast: showToast
   });
+  map.onMarkerClick = (mark, index) => {
+    analysisPanel.selectPoint?.(index);
+    map.setSelectedMarker(index);
+    const value = Number.isFinite(mark?.value) ? ` · ${mark.value}` : "";
+    showToast(`${index + 1}. ${mark?.label || ""}${value}`.trim());
+  };
+  analysisPanel.onPointSelect = (index) => {
+    map.setSelectedMarker(index);
+    surface?.setSelectedMarker(index);
+  };
   surfacePanel = new SurfaceAnalysisPanel({
     dialog: el.surfaceDialog,
     closeBtn: el.surfaceClose,

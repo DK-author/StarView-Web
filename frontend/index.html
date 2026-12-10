@@ -50,6 +50,15 @@
       <span class="brand-name">StarView<span class="brand-suffix">Studio</span></span>
     </div>
 
+    <div class="workspace-switcher" id="workspace-bar" hidden>
+      <button type="button" class="workspace-current" id="workspace-current" data-i18n-title="workspace.switch" aria-haspopup="menu" aria-expanded="false">
+        <span class="workspace-icon" aria-hidden="true">●</span>
+        <span class="workspace-text"><span class="workspace-name">—</span><span class="workspace-role"></span></span>
+        <span class="workspace-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="workspace-menu" id="workspace-menu" role="menu" hidden></div>
+    </div>
+
     <div class="crumb" id="crumb">
       <span class="crumb-file">—</span>
     </div>
@@ -586,10 +595,6 @@
       <footer class="dialog-foot">
         <span class="analysis-spinner" id="analysis-spinner" hidden aria-hidden="true"></span>
         <span id="analysis-status"></span>
-        <button class="btn" id="analysis-export" disabled data-i18n="analysis.export">Экспорт CSV</button>
-        <button class="btn" id="analysis-geo" disabled data-i18n="analysis.exportGeo">Экспорт GeoJSON</button>
-        <button class="btn danger" id="analysis-delete" disabled data-i18n="analysis.deleteCell">Удалить клетку</button>
-        <button class="btn ghost" id="analysis-undo" hidden data-i18n="analysis.undoDelete">Отменить удаление</button>
         <span class="hint" data-i18n="analysis.hint">Клик по клетке на карте или в списке — её разбор.</span>
       </footer>
     </div>
@@ -842,8 +847,9 @@
         </div>
       </header>
       <nav class="cabinet-tabs" id="cabinet-tabs">
+        <button data-tab="activity" data-i18n="account.tab.activity">Активность</button>
         <button data-tab="profile" class="active" data-i18n="account.tab.profile">Профиль</button>
-        <button data-tab="published" data-i18n="account.tab.published">Опубликованные файлы</button>
+        <button data-tab="published" data-i18n="account.tab.published">Файлы</button>
         <button data-tab="classes" data-i18n="account.tab.classes">Классы</button>
         <button data-tab="assignments" data-i18n="account.tab.assignments">Задания</button>
         <button data-tab="announcements" data-i18n="account.tab.announcements">Объявления</button>

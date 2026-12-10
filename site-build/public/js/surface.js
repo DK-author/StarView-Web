@@ -145,6 +145,15 @@ export class SurfaceView {
     this.annotationGroup = new THREE.Group();
     this.scene.add(this.annotationGroup);
 
+    // Точки ИИ-анализа: кликабельны так же, как пометки.
+    this.markers = [];
+    this.selectedMarker = -1;
+    this.markerGroup = new THREE.Group();
+    this.scene.add(this.markerGroup);
+    this.onMarkerClick = null;
+    // Акценты из текущей палитры: кольца точек и пометок на 3D.
+    this.accentColors = null;
+
     // Клик по метке (без вращения камеры) открывает описание пометки.
     this.onAnnotationClick = null;
     this._markClick = null;
@@ -154,15 +163,30 @@ export class SurfaceView {
     this._onMarkUp = (event) => {
       const down = this._markClick;
       this._markClick = null;
-      if (!down || this.fly || !this.annotations.length) return;
+      if (!down || this.fly || (!this.annotations.length && !this.markers.length)) return;
       if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5) return;
       const hit = this._markAt(event);
-      if (hit) this.onAnnotationClick?.(hit.object.userData.annotation);
+      if (hit) {
+        this.onAnnotationClick?.(hit.object.userData.annotation);
+        return;
+      }
+      const marker = this._pick(event, this.markerGroup)[0];
+      if (marker?.object?.userData) {
+        this.selectedMarker = marker.object.userData.markerIndex;
+        this._rebuildMarkers();
+        this.onMarkerClick?.(
+          marker.object.userData.marker,
+          marker.object.userData.markerIndex,
+        );
+      }
     };
     // Указатель над меткой: видно, что она открывает описание. Во время
     // вращения камеры (кнопка зажата) и в полёте подсказка не нужна.
     this._onMarkMove = (event) => {
-      const hit = !this.fly && !event.buttons && this._markAt(event);
+      const hit =
+        !this.fly &&
+        !event.buttons &&
+        (this._markAt(event) || this._pick(event, this.markerGroup).length > 0);
       this._setMarkCursor(Boolean(hit));
     };
     this._onMarkLeave = () => this._setMarkCursor(false);
@@ -194,23 +218,27 @@ export class SurfaceView {
     if (this.axesMode !== "off" && this.mesh) this.drawAxes();
   }
 
-  /** Метка под указателем (спрайт, плоскость области или её контур). */
-  _markAt(event) {
+  /** Лучи из указателя в группу объектов, сверху вниз. */
+  _pick(event, group) {
     const rect = this.renderer.domElement.getBoundingClientRect();
-    if (!rect.width || !rect.height) return null;
+    if (!rect.width || !rect.height || !group) return [];
     const pointer = new THREE.Vector2(
       ((event.clientX - rect.left) / rect.width) * 2 - 1,
       -((event.clientY - rect.top) / rect.height) * 2 + 1,
     );
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(pointer, this.camera);
-    const hits = raycaster.intersectObjects(this.annotationGroup.children, false);
-    // Выбираем то, что нарисовано сверху (renderOrder), а при равенстве — ближнее:
-    // значок с номером лежит поверх заливки области, а не под ней.
+    const hits = raycaster.intersectObjects(group.children, false);
     hits.sort(
       (a, b) =>
         (b.object.renderOrder || 0) - (a.object.renderOrder || 0) || a.distance - b.distance,
     );
+    return hits;
+  }
+
+  /** Метка под указателем (спрайт, плоскость области или её контур). */
+  _markAt(event) {
+    const hits = this._pick(event, this.annotationGroup);
     return hits.find((entry) => entry.object?.userData?.annotation) || null;
   }
 
@@ -452,6 +480,7 @@ export class SurfaceView {
     this.resetCut();
     this.drawAxes();
     this._rebuildAnnotations();
+    this._rebuildMarkers();
   }
 
   _applyHeights() {
@@ -1122,11 +1151,113 @@ export class SurfaceView {
     this._setMarkCursor(false);
   }
 
+  /** Точки ИИ-анализа на 3D: клик по кольцу открывает подпись точки. */
+  setMarkers(list) {
+    this.markers = Array.isArray(list) ? list : [];
+    this.selectedMarker = -1;
+    this._rebuildMarkers();
+  }
+
+  /** Подсветить точку ИИ-анализа по номеру. */
+  setSelectedMarker(index) {
+    this.selectedMarker = Number.isInteger(index) ? index : -1;
+    this._rebuildMarkers();
+  }
+
+  /** Цвета выделения и точек из текущей палитры (см. paletteAccents). */
+  setAccentColors(colors) {
+    const next = colors && colors.main ? colors : null;
+    const prev = this.accentColors;
+    this.accentColors = next;
+    if (prev && next && prev.main === next.main && prev.alt === next.alt) return;
+    if (!prev && !next) return;
+    this._rebuildMarkers();
+    this._rebuildAnnotations();
+  }
+
+  /** Высота поверхности в исходных координатах сетки (билинейная). */
+  _heightAt(col, row) {
+    if (!this.rows || !this.cols) return 0;
+    const c = Math.max(0, Math.min(this.cols - 1, col));
+    const r = Math.max(0, Math.min(this.rows - 1, row));
+    const c0 = Math.floor(c), r0 = Math.floor(r);
+    const c1 = Math.min(this.cols - 1, c0 + 1);
+    const r1 = Math.min(this.rows - 1, r0 + 1);
+    const fc = c - c0, fr = r - r0;
+    const src = this.colorValues || this.sampled;
+    const v00 = src ? (src[r0 * this.cols + c0] ?? 0) : 0;
+    const v01 = src ? (src[r0 * this.cols + c1] ?? 0) : 0;
+    const v10 = src ? (src[r1 * this.cols + c0] ?? 0) : 0;
+    const v11 = src ? (src[r1 * this.cols + c1] ?? 0) : 0;
+    return v00 * (1 - fr) * (1 - fc) + v01 * (1 - fr) * fc + v10 * fr * (1 - fc) + v11 * fr * fc;
+  }
+
+  /** Перестроить спрайты точек ИИ-анализа на 3D. */
+  _rebuildMarkers() {
+    while (this.markerGroup.children.length) {
+      const child = this.markerGroup.children.pop();
+      if (child.material) {
+        if (child.material.map) child.material.map.dispose();
+        child.material.dispose();
+      }
+      if (child.geometry) child.geometry.dispose();
+    }
+    if (!this.mesh || !this.markers.length || !this.rows || !this.cols) return;
+
+    const planeScale = this.yScale;
+    const halfW = (((this.cols - 1) * this.step) / 2) * planeScale;
+    const halfH = (((this.rows - 1) * this.step) / 2) * planeScale;
+    const scale = this.heightScale * this.zFactor;
+    const span = Math.max(halfW * 2, halfH * 2, 1e-6);
+    const markerSize = Math.max(span * 0.05, 0.4);
+    const accents = this.accentColors || {};
+    const mainRing = accents.main || "#9fce94";
+    const altRing = accents.alt || "#e7bb70";
+
+    this.markers.forEach((mark, index) => {
+      if (!Number.isFinite(mark.col) || !Number.isFinite(mark.row)) return;
+      const col = Math.max(0, Math.min(this.cols - 1, mark.col));
+      const row = Math.max(0, Math.min(this.rows - 1, mark.row));
+      const h = this._heightAt(col, row);
+      const x = col * this.step * planeScale - halfW;
+      const z = row * this.step * planeScale - halfH;
+      const y = (h - this.min) * scale + markerSize * 0.7;
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 64; canvas.height = 64;
+      const ctx = canvas.getContext("2d");
+      const isSelected = index === this.selectedMarker;
+      ctx.beginPath(); ctx.arc(32, 32, 26, 0, Math.PI * 2);
+      ctx.fillStyle = isSelected ? "rgba(13, 17, 23, 0.92)" : "rgba(13, 17, 23, 0.78)";
+      ctx.fill();
+      ctx.lineWidth = isSelected ? 5 : 3;
+      // Бэкенд шлёт ключ в поле key; type оставлен для совместимости.
+      const ring = (mark.key || mark.type) === "protrusion" ? altRing : mainRing;
+      ctx.strokeStyle = ring;
+      ctx.stroke();
+      ctx.fillStyle = isSelected ? ring : "#e8d5ae";
+      ctx.font = "600 12px ui-monospace, monospace";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(String(index + 1), 32, 32.5);
+      const texture = new THREE.CanvasTexture(canvas);
+      const material = new THREE.SpriteMaterial({ map: texture, depthTest: false });
+      const sprite = new THREE.Sprite(material);
+      sprite.position.set(x, y, z);
+      sprite.scale.set(markerSize, markerSize, 1);
+      sprite.userData = { marker: mark, markerIndex: index };
+      sprite.renderOrder = 6;
+      this.markerGroup.add(sprite);
+    });
+  }
+
   _rebuildAnnotations() {
     // Очистить старые спрайты.
     while (this.annotationGroup.children.length) {
       const child = this.annotationGroup.children.pop();
-      if (child.material) child.material.dispose();
+      if (child.material) {
+        if (child.material.map) child.material.map.dispose();
+        child.material.dispose();
+      }
       if (child.geometry) child.geometry.dispose();
     }
     if (!this.mesh || !this.annotations.length || !this.rows || !this.cols) return;
@@ -1139,6 +1270,11 @@ export class SurfaceView {
     // по ней мышью всё равно легко — зона выбора больше самого кружка.
     const span = Math.max(halfW * 2, halfH * 2, 1e-6);
     const markerSize = Math.max(span * 0.045, 0.35);
+    const accents = this.accentColors || {};
+    const accentHex = accents.main || "#c08a3e";
+    const accentNumber = /^#[0-9a-f]{6}$/i.test(accentHex)
+      ? parseInt(accentHex.slice(1), 16)
+      : 0xa9762f;
     this.annotations.forEach((mark, index) => {
       if (!Number.isFinite(mark.col) || !Number.isFinite(mark.row)) return;
       const col = Math.max(0, Math.min(this.cols - 1, mark.col));
@@ -1164,7 +1300,7 @@ export class SurfaceView {
         const planeH = areaHeight * this.step * planeScale;
         const geometry = new THREE.PlaneGeometry(planeW, planeH);
         const material = new THREE.MeshBasicMaterial({
-          color: 0xa9762f,
+          color: accentNumber,
           transparent: true,
           opacity: 0.26,
           side: THREE.DoubleSide,
@@ -1181,7 +1317,7 @@ export class SurfaceView {
 
         const edgeGeometry = new THREE.EdgesGeometry(geometry);
         const edgeMaterial = new THREE.LineBasicMaterial({
-          color: 0xa9762f,
+          color: accentNumber,
           transparent: true,
           opacity: 0.9,
           depthTest: false,
@@ -1203,7 +1339,7 @@ export class SurfaceView {
       ctx.fillStyle = "rgba(13, 17, 23, 0.82)";
       ctx.fill();
       ctx.lineWidth = 3;
-      ctx.strokeStyle = "#c08a3e";
+      ctx.strokeStyle = accentHex;
       ctx.stroke();
       ctx.fillStyle = "#e8d5ae";
       ctx.font = "600 11px ui-monospace, monospace";

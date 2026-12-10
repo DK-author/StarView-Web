@@ -66,6 +66,8 @@ export class AnalysisPanel {
     this.result = null;
     this.lastSessionId = null;
     this.selected = 0;
+    this.selectedPoint = -1;
+    this.onPointSelect = null;
     this.busy = false;
     this.deleted = [];
 
@@ -221,11 +223,22 @@ export class AnalysisPanel {
     }
   }
 
+  /** Клик по точке ИИ на карте: подсветить её в списке точек. */
+  selectPoint(index) {
+    const cells = this.result?.cells || [];
+    const cell = cells[Math.min(this.selected, cells.length - 1)];
+    const points = cell?.points || [];
+    if (index < 0 || index >= points.length) return;
+    this.selectedPoint = index;
+    this.render();
+  }
+
   selectCell(index) {
     if (!this.result) return;
     const cells = this.result.cells || [];
     if (!cells.length) return;
     this.selected = Math.max(0, Math.min(index, cells.length - 1));
+    this.selectedPoint = -1;
     const cell = cells[this.selected];
     this.onPoints(cell.points || []);
     this.onSelect(this.selected);
@@ -293,6 +306,12 @@ export class AnalysisPanel {
       [t("analysis.param.circularity"), `${Number(cell.circularity || 0).toFixed(2)}`],
       [t("analysis.param.solidity"), `${Number(cell.solidity || 0).toFixed(2)}`],
       [t("analysis.param.height"), `${Math.round(Number(cell.mean_height_um || 0) * 1000)} нм`],
+      [t("analysis.param.core"), cell.core_area_um2
+        ? `${Number(cell.core_area_um2).toFixed(1)} мкм² · ${Math.round(Number(cell.core_height_um || 0) * 1000)} нм`
+        : "—"],
+      [t("analysis.param.spread"), cell.spread_ratio
+        ? `${Number(cell.spread_ratio).toFixed(1)}×`
+        : "—"],
       [t("analysis.param.volume"), `${Number(cell.volume_um3 || 0).toFixed(0)} мкм³`],
       [t("analysis.param.fibers"), cell.fiber_coherence >= 0.4
         ? `${cell.fiber_coherence.toFixed(2)} · ${Math.round(cell.fiber_angle_deg || 0)}°`
@@ -320,13 +339,20 @@ export class AnalysisPanel {
       const block = node("div", "analysis-points");
       block.append(node("span", "analysis-key", t("analysis.points")));
       for (const [index, point] of points.entries()) {
-        block.append(
-          node(
-            "span",
-            "analysis-point",
-            `${index + 1}. ${point.label}${Number.isFinite(point.value) ? ` · ${point.value}` : ""}`,
-          ),
+        // Точка кликабельна: подсвечивается на 2D-карте и на 3D-рельефе.
+        const chip = node(
+          "button",
+          "analysis-point",
+          `${index + 1}. ${point.label}${Number.isFinite(point.value) ? ` · ${point.value}` : ""}`,
         );
+        chip.type = "button";
+        chip.classList.toggle("active", index === this.selectedPoint);
+        chip.addEventListener("click", () => {
+          this.selectedPoint = index;
+          this.onPointSelect?.(index);
+          this.render();
+        });
+        block.append(chip);
       }
       card.append(block);
     }
@@ -340,6 +366,10 @@ export class AnalysisPanel {
       }
       rules.append(list);
       card.append(rules);
+    }
+    const report = cell.report || result.report;
+    if (report?.sections?.length || report?.narrative?.length) {
+      card.append(this._renderReport(report));
     }
     this.body.append(card);
 
@@ -361,12 +391,46 @@ export class AnalysisPanel {
         );
         button.addEventListener("click", () => {
           this.selected = index;
+          this.selectedPoint = -1;
           this.render();
         });
         list.append(button);
       });
       this.body.append(list);
     }
+  }
+
+  /** Полный отчёт ИИ: разделы по клетке, текст и ссылка на статью. */
+  _renderReport(report) {
+    const box = node("section", "cell-report");
+    box.append(node("h4", "cell-report-title", t("report.title")));
+    for (const section of report.sections || []) {
+      if (!section?.rows?.length) continue;
+      const block = node("div", "cell-report-section");
+      block.append(node("span", "analysis-key", section.title || ""));
+      for (const row of section.rows) {
+        const line = node("div", "analysis-param");
+        line.append(node("span", "analysis-key", row.label || ""));
+        line.append(node("span", "analysis-value", String(row.value ?? "—")));
+        block.append(line);
+      }
+      box.append(block);
+    }
+    for (const text of report.narrative || []) {
+      if (text) box.append(node("p", "analysis-text", text));
+    }
+    if (report.reference?.url) {
+      const ref = node("div", "cell-reference");
+      ref.append(node("span", "analysis-key", t("report.reference")));
+      const link = node("a", "cell-report-link", report.reference.title || report.reference.url);
+      link.href = report.reference.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      ref.append(link);
+      if (report.reference.note) ref.append(node("span", "cell-report-note", report.reference.note));
+      box.append(ref);
+    }
+    return box;
   }
 
   exportCsv() {

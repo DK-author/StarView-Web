@@ -52,6 +52,10 @@ export class MapView {
     this.annotations = [];
     // Точки ИИ-анализа: пик, впадина, адгезия, пучок волокон, филоподия.
     this.markers = [];
+    this.selectedMarker = -1;
+    // Акценты из текущей палитры: выделение, точки ИИ, контуры клеток.
+    this.accentColors = null;
+    this.onMarkerClick = null;
     // Контурные маски клеток от ИИ-анализа: список объектов с contour и centroid.
     this.cells = [];
     this.selectedCell = -1;
@@ -169,10 +173,42 @@ export class MapView {
     this.drawOverlay();
   }
 
-  /** Точки ИИ-анализа клетки: только показ, без кликов и пометок. */
+  /** Точки ИИ-анализа клетки: клик по кольцу открывает подпись точки. */
   setMarkers(list) {
     this.markers = Array.isArray(list) ? list : [];
+    this.selectedMarker = -1;
     this.drawOverlay();
+  }
+
+  /** Подсветить точку ИИ-анализа по номеру. */
+  setSelectedMarker(index) {
+    this.selectedMarker = Number.isInteger(index) ? index : -1;
+    this.drawOverlay();
+  }
+
+  /** Цвета выделения и точек из текущей палитры (см. paletteAccents). */
+  setAccentColors(colors) {
+    this.accentColors = colors && colors.main ? colors : null;
+    this.drawOverlay();
+  }
+
+  /** Номер точки ИИ-анализа под указателем, -1 если ни одной. */
+  _markerAt(point) {
+    if (!this.markers.length) return -1;
+    // Кольцо точки — около 9 px, берём запас до 11 px.
+    const tolerance = (11 / Math.max(1, this._box().width)) * Math.max(1, this.cols);
+    let best = -1;
+    let bestDistance = tolerance;
+    for (let i = this.markers.length - 1; i >= 0; i -= 1) {
+      const mark = this.markers[i];
+      if (!Number.isFinite(mark.col) || !Number.isFinite(mark.row)) continue;
+      const distance = Math.hypot(point.col - mark.col, point.row - mark.row);
+      if (distance <= bestDistance) {
+        bestDistance = distance;
+        best = i;
+      }
+    }
+    return best;
   }
 
   /** Контуры клеток от ИИ-анализа (массив объектов cell). */
@@ -316,9 +352,10 @@ export class MapView {
     ctx.clearRect(0, 0, box.width, box.height);
     if (!this.values) return;
 
-    const accent = cssVar("--accent", "#5ee9c6");
+    // Выделение и точки красятся из палитры скана; тема приложения — запасной вариант.
+    const accent = (this.accentColors && this.accentColors.main) || cssVar("--accent", "#5ee9c6");
     const danger = cssVar("--danger", "#f27d7d");
-    const warn = cssVar("--warn", "#f5b759");
+    const warn = (this.accentColors && this.accentColors.alt) || cssVar("--warn", "#f5b759");
     const text = cssVar("--text", "#e8eef5");
     const surface = cssVar("--surface", "#0d1016");
 
@@ -391,7 +428,7 @@ export class MapView {
       ctx.beginPath();
       ctx.arc(point.x, point.y, 7, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#0d1117";
+      ctx.fillStyle = readableOn(accent);
       ctx.fillText(String(index + 1), point.x, point.y + 0.5);
     });
     ctx.restore();
@@ -408,6 +445,12 @@ export class MapView {
       if (!Number.isFinite(mark.col) || !Number.isFinite(mark.row)) return;
       const point = this._toCss(mark.col, mark.row);
       const color = mark.key === "protrusion" ? warn : accent;
+      if (index === this.selectedMarker) {
+        ctx.fillStyle = hexToRgba(color, 0.38);
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, 13, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = hexToRgba(color, 0.18);
       ctx.beginPath();
       ctx.arc(point.x, point.y, 9, 0, Math.PI * 2);
@@ -558,7 +601,7 @@ export class MapView {
         ctx.beginPath();
         ctx.arc(point.x, point.y, 11, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = "#0d1117";
+        ctx.fillStyle = readableOn(color);
         ctx.fillText(String(index + 1), point.x, point.y + 0.5);
       }
     });
@@ -749,6 +792,20 @@ export class MapView {
   _pointerDown(event) {
     if (!this.values) return;
 
+    // Точка ИИ-анализа: клик по кольцу подсвечивает её и показывает подпись.
+    // Проверяем раньше клетки — точка лежит внутри контура клетки.
+    if (!this.mode && this.markers.length) {
+      const point = this._toGrid(event);
+      const index = this._markerAt(point);
+      if (index >= 0) {
+        event.preventDefault();
+        this.selectedMarker = index;
+        this.drawOverlay();
+        this.onMarkerClick?.(this.markers[index], index);
+        return;
+      }
+    }
+
     // Клетки: клик по контуру или внутри выделяет клетку и показывает её разбор.
     if (!this.mode && this.cells.length) {
       const point = this._toGrid(event);
@@ -869,8 +926,11 @@ export class MapView {
   _pointerMove(event) {
     if (!this.values) return;
 
-    // Без активного инструмента пометка под курсором становится кликабельной.
-    this._setHoverCursor(!this.mode && !this.annotating && this._annotationAt(this._toGrid(event)));
+    // Без активного инструмента пометка или точка ИИ кликабельны.
+    const hoverPoint = this._toGrid(event);
+    this._setHoverCursor(
+      !this.mode && !this.annotating && (Boolean(this._annotationAt(hoverPoint)) || this._markerAt(hoverPoint) >= 0),
+    );
 
     if (this.annotating && this.annotateStart) {
       const point = this._toGrid(event);
@@ -1056,6 +1116,18 @@ function clamp01(value) {
 function cssVar(name, fallback) {
   const value = getComputedStyle(document.body).getPropertyValue(name).trim();
   return value || fallback;
+}
+
+/** Светлый или тёмный текст — что читается на заливке этим цветом. */
+function readableOn(color) {
+  const match = /^#([0-9a-f]{6})$/i.exec(String(color).trim());
+  if (!match) return "#0d1117";
+  const value = parseInt(match[1], 16);
+  const r = (value >> 16) & 255;
+  const g = (value >> 8) & 255;
+  const b = value & 255;
+  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return luminance > 0.6 ? "#0d1117" : "#f5f0e6";
 }
 
 function hexToRgba(color, alpha) {

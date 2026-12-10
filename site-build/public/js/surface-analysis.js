@@ -515,13 +515,17 @@ export class SurfaceAnalysisPanel {
   _chart(points, { xLabel = "", yLabel = "", logX = false, logY = false, invertX = false } = {}) {
     const canvas = document.createElement("canvas");
     canvas.className = "surface-chart";
-    canvas.width = 720;
-    canvas.height = 260;
+    const cssW = 760;
+    const cssH = 300;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
     this.bodyEl.append(canvas);
     const context = canvas.getContext("2d");
-    const width = canvas.width;
-    const height = canvas.height;
-    const pad = { left: 58, right: 14, top: 14, bottom: 34 };
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const width = cssW;
+    const height = cssH;
+    const pad = { left: 64, right: 16, top: 16, bottom: 40 };
 
     const clean = points.filter(
       (point) => Number.isFinite(point[0]) && Number.isFinite(point[1]) && point[1] > 0,
@@ -539,6 +543,12 @@ export class SurfaceAnalysisPanel {
     if (xMax - xMin < 1e-9) xMax = xMin + 1;
     if (yMax - yMin < 1e-9) yMax = yMin + 1;
 
+    // Красивые деления: округление шага к 1/2/5.
+    const xTicks = this._axisTicks(xMin, xMax, 5, logX);
+    const yTicks = this._axisTicks(yMin, yMax, 5, logY);
+    xMin = xTicks.min; xMax = xTicks.max;
+    yMin = yTicks.min; yMax = yTicks.max;
+
     const px = (value) => {
       const ratio = (tx(value) - xMin) / (xMax - xMin);
       const flipped = invertX ? 1 - ratio : ratio;
@@ -553,16 +563,46 @@ export class SurfaceAnalysisPanel {
     const accent = styles.getPropertyValue("--moss").trim() || "#7fae7a";
 
     context.clearRect(0, 0, width, height);
+
+    // Сетка и подписи по Y.
     context.strokeStyle = grid;
     context.lineWidth = 1;
-    for (let step = 0; step <= 4; step += 1) {
-      const y = pad.top + ((height - pad.top - pad.bottom) * step) / 4;
+    context.fillStyle = ink;
+    context.font = "10.5px 'IBM Plex Mono', monospace";
+    context.textAlign = "right";
+    context.textBaseline = "middle";
+    for (const tick of yTicks.values) {
+      const y = py(logY ? Math.pow(10, tick) : tick);
       context.beginPath();
       context.moveTo(pad.left, y);
       context.lineTo(width - pad.right, y);
       context.stroke();
+      const label = logY ? this._tick(Math.pow(10, tick)) : this._tick(tick);
+      context.fillText(label, pad.left - 6, y);
+    }
+    // Сетка и подписи по X.
+    context.textAlign = "center";
+    context.textBaseline = "top";
+    for (const tick of xTicks.values) {
+      const x = px(logX ? Math.pow(10, tick) : tick);
+      context.beginPath();
+      context.moveTo(x, pad.top);
+      context.lineTo(x, height - pad.bottom);
+      context.stroke();
+      const label = logX ? this._tick(Math.pow(10, tick)) : this._tick(tick);
+      context.fillText(label, x, height - pad.bottom + 6);
     }
 
+    // Оси.
+    context.strokeStyle = ink;
+    context.lineWidth = 1.2;
+    context.beginPath();
+    context.moveTo(pad.left, pad.top);
+    context.lineTo(pad.left, height - pad.bottom);
+    context.lineTo(width - pad.right, height - pad.bottom);
+    context.stroke();
+
+    // Кривая.
     context.strokeStyle = accent;
     context.lineWidth = 2;
     context.beginPath();
@@ -574,13 +614,16 @@ export class SurfaceAnalysisPanel {
     });
     context.stroke();
 
+    // Подписи осей.
     context.fillStyle = ink;
-    context.font = "12px 'IBM Plex Mono', monospace";
+    context.font = "11px 'IBM Plex Mono', monospace";
     context.textAlign = "center";
-    context.fillText(xLabel, width / 2, height - 8);
+    context.textBaseline = "alphabetic";
+    context.fillText(xLabel, width / 2, height - 6);
     context.save();
     context.translate(14, height / 2);
     context.rotate(-Math.PI / 2);
+    context.textAlign = "center";
     context.fillText(yLabel, 0, 0);
     context.restore();
   }
@@ -588,13 +631,17 @@ export class SurfaceAnalysisPanel {
   _bars(bins, counts, { xLabel = "", yLabel = "" } = {}) {
     const canvas = document.createElement("canvas");
     canvas.className = "surface-chart";
-    canvas.width = 720;
-    canvas.height = 200;
+    const cssW = 760;
+    const cssH = 240;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
     this.bodyEl.append(canvas);
     const context = canvas.getContext("2d");
-    const width = canvas.width;
-    const height = canvas.height;
-    const pad = { left: 48, right: 12, top: 12, bottom: 30 };
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const width = cssW;
+    const height = cssH;
+    const pad = { left: 52, right: 16, top: 16, bottom: 40 };
     const max = Math.max(1, ...counts);
     const styles = getComputedStyle(document.body);
     const accent = styles.getPropertyValue("--moss").trim() || "#7fae7a";
@@ -602,12 +649,30 @@ export class SurfaceAnalysisPanel {
     const grid = styles.getPropertyValue("--line-2").trim() || ink;
 
     context.clearRect(0, 0, width, height);
+    // Ось Y с делениями.
     context.strokeStyle = grid;
     context.lineWidth = 1;
+    context.fillStyle = ink;
+    context.font = "10.5px 'IBM Plex Mono', monospace";
+    context.textAlign = "right";
+    context.textBaseline = "middle";
+    const yTicks = this._axisTicks(0, max, 4, false);
+    for (const tick of yTicks.values) {
+      const y = height - pad.bottom - (tick / (yTicks.max || 1)) * (height - pad.top - pad.bottom);
+      context.beginPath();
+      context.moveTo(pad.left, y);
+      context.lineTo(width - pad.right, y);
+      context.stroke();
+      context.fillText(this._tick(tick), pad.left - 6, y);
+    }
+    context.strokeStyle = ink;
+    context.lineWidth = 1.2;
     context.beginPath();
-    context.moveTo(pad.left, height - pad.bottom + 0.5);
-    context.lineTo(width - pad.right, height - pad.bottom + 0.5);
+    context.moveTo(pad.left, pad.top);
+    context.lineTo(pad.left, height - pad.bottom);
+    context.lineTo(width - pad.right, height - pad.bottom);
     context.stroke();
+
     context.fillStyle = accent;
     const barWidth = (width - pad.left - pad.right) / Math.max(1, counts.length);
     counts.forEach((count, index) => {
@@ -620,15 +685,67 @@ export class SurfaceAnalysisPanel {
       );
     });
 
+    // Подписи X (бины) — только несколько, чтобы не слипались.
     context.fillStyle = ink;
-    context.font = "12px 'IBM Plex Mono', monospace";
+    context.font = "10.5px 'IBM Plex Mono', monospace";
     context.textAlign = "center";
-    context.fillText(xLabel, width / 2, height - 8);
+    context.textBaseline = "top";
+    const step = Math.max(1, Math.ceil(counts.length / 6));
+    bins.forEach((bin, index) => {
+      if (index % step !== 0) return;
+      const x = pad.left + (index + 0.5) * barWidth;
+      context.fillText(this._tick(bin), x, height - pad.bottom + 6);
+    });
+
+    context.font = "11px 'IBM Plex Mono', monospace";
+    context.textAlign = "center";
+    context.textBaseline = "alphabetic";
+    context.fillText(xLabel, width / 2, height - 6);
     context.save();
-    context.translate(12, height / 2);
+    context.translate(14, height / 2);
     context.rotate(-Math.PI / 2);
     context.fillText(yLabel, 0, 0);
     context.restore();
+  }
+
+  /** Формат числа для подписи деления. */
+  _tick(value) {
+    if (!Number.isFinite(value)) return "";
+    const abs = Math.abs(value);
+    if (abs === 0) return "0";
+    if (abs >= 1000) return value.toExponential(1);
+    if (abs >= 100) return value.toFixed(0);
+    if (abs >= 10) return value.toFixed(1);
+    if (abs >= 1) return value.toFixed(2).replace(/\.?0+$/, "");
+    if (abs >= 0.01) return value.toFixed(3).replace(/\.?0+$/, "");
+    return value.toExponential(1);
+  }
+
+  /** Рассчитать красивые деления от min до max (nice numbers). */
+  _axisTicks(min, max, count = 5, log = false) {
+    // В логарифмическом режиме работаем в лог-пространстве.
+    const lo = log ? Math.log10(Math.max(min, 1e-12)) : min;
+    const hi = log ? Math.log10(Math.max(max, 1e-12)) : max;
+    if (hi - lo < 1e-12) {
+      const v = lo;
+      return { min: v, max: v + 1, values: [v] };
+    }
+    const range = hi - lo;
+    const rough = range / Math.max(2, count);
+    const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+    const norm = rough / mag;
+    let step;
+    if (norm <= 1.5) step = 1 * mag;
+    else if (norm <= 3) step = 2 * mag;
+    else if (norm <= 7) step = 5 * mag;
+    else step = 10 * mag;
+    const niceMin = Math.floor(lo / step) * step;
+    const niceMax = Math.ceil(hi / step) * step;
+    const values = [];
+    for (let v = niceMin; v <= niceMax + step * 0.5; v += step) {
+      values.push(Number(v.toFixed(12)));
+    }
+    return { min: niceMin, max: niceMax, values };
   }
 
   exportCsv() {

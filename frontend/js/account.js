@@ -109,10 +109,16 @@ export class Account {
     this._recoveryCodes = [];
     this.busy = false;
 
+    // Access-токен живёт только в памяти; вход восстанавливает refresh-cookie.
+    this.token = null;
+    this._refreshPromise = null;
+    this.workspace = null;
+    this.workspaces = null;
+    this._restoreWorkspace();
     try {
-      this.token = localStorage.getItem(TOKEN_KEY);
+      localStorage.removeItem(TOKEN_KEY);
     } catch (err) {
-      this.token = null; /* приватный режим браузера */
+      /* ничего */
     }
 
     this._bind();
@@ -136,6 +142,7 @@ export class Account {
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
         cache: "no-store",
+        credentials: "include",
         signal: controller.signal,
       });
     } catch (error) {
@@ -154,7 +161,11 @@ export class Account {
       payload = null;
     }
 
-    if (response.status === 401 && this.token) {
+    if (response.status === 401 && this.token && path !== "/api/auth/refresh") {
+      const refreshed = await this._refreshSession(base);
+      if (refreshed) {
+        return this.api(path, { method, body });
+      }
       this._clearToken();
     }
     if (!response.ok) {
@@ -162,6 +173,30 @@ export class Account {
       throw new Error(typeof detail === "string" ? detail : t("account.error"));
     }
     return payload;
+  }
+
+  async _refreshSession(base) {
+    if (this._refreshPromise) return this._refreshPromise;
+    this._refreshPromise = (async () => {
+      try {
+        const response = await fetch(`${base}/api/auth/refresh`, {
+          method: "POST",
+          headers: { Accept: "application/json" },
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (!response.ok) return false;
+        const data = await response.json();
+        this.token = data.token || null;
+        this.user = data.user || this.user;
+        return Boolean(this.token);
+      } catch (err) {
+        return false;
+      } finally {
+        this._refreshPromise = null;
+      }
+    })();
+    return this._refreshPromise;
   }
 
   /** Адрес аватара с учётом выбранного backend (Live Server, внешний API). */
@@ -174,9 +209,26 @@ export class Account {
     return Boolean(this.user);
   }
 
+  _restoreWorkspace() {
+    try {
+      const raw = localStorage.getItem("starview-workspace");
+      this.workspace = raw ? JSON.parse(raw) : null;
+    } catch (err) {
+      this.workspace = null;
+    }
+  }
+
   _clearToken() {
     this.token = null;
     this.user = null;
+    this.workspace = null;
+    this.workspaces = null;
+    try {
+      localStorage.removeItem("starview-workspace");
+    } catch (err) {
+      /* ничего */
+    }
+    this._syncWorkspace();
     // После выхода показываем вход, а не форму регистрации.
     this.authMode = "login";
     try {
@@ -191,8 +243,12 @@ export class Account {
 
   async init() {
     if (!this.token) {
-      this.updateHeader();
-      return;
+      const base = await apiBase().catch(() => "");
+      const restored = await this._refreshSession(base || "");
+      if (!restored) {
+        this.updateHeader();
+        return;
+      }
     }
     try {
       await this.refresh();
@@ -207,8 +263,108 @@ export class Account {
     this.classes = data.classes || [];
     this.counts = data.counts || this.counts;
     this.updateHeader();
+    await this._loadWorkspaces();
     await this._loadTasks();
     return data;
+  }
+
+  async _loadWorkspaces() {
+    if (!this.user) {
+      this.workspaces = null;
+      this.workspace = null;
+      this._syncWorkspace();
+      return;
+    }
+    try {
+      this.workspaces = await this.api("/api/workspaces");
+    } catch (err) {
+      this.workspaces = { personal: { id: 0, kind: "personal", role: "owner" }, labs: [], courses: [] };
+    }
+    this._ensureWorkspace();
+    this._syncWorkspace();
+  }
+
+  workspaceList() {
+    if (!this.workspaces) return [];
+    const list = [{ ...this.workspaces.personal, group: "personal" }];
+    for (const item of this.workspaces.labs || []) list.push({ ...item, group: "labs" });
+    for (const item of this.workspaces.courses || []) list.push({ ...item, group: "courses" });
+    return list;
+  }
+
+  setWorkspace(workspace) {
+    this.workspace = workspace || null;
+    try {
+      if (workspace) localStorage.setItem("starview-workspace", JSON.stringify(workspace));
+      else localStorage.removeItem("starview-workspace");
+    } catch (err) {
+      /* ничего */
+    }
+    this._syncWorkspace();
+    this.callbacks.onWorkspace?.(this.workspace);
+    this.render();
+  }
+
+  _toggleWorkspaceMenu(force) {
+    const menu = this.el.workspaceMenu;
+    if (!menu) return;
+    const open = force !== undefined ? force : menu.hidden;
+    if (open) this._renderWorkspaceMenu();
+    menu.hidden = !open;
+    this.el.workspaceCurrent?.setAttribute("aria-expanded", String(open));
+  }
+
+  _renderWorkspaceMenu() {
+    const menu = this.el.workspaceMenu;
+    if (!menu) return;
+    menu.replaceChildren();
+    const groups = [
+      ["personal", t("workspace.personal")],
+      ["labs", t("workspace.labs")],
+      ["courses", t("workspace.courses")],
+    ];
+    const items = this.workspaceList();
+    for (const [group, label] of groups) {
+      const inGroup = items.filter((w) => w.group === group);
+      if (!inGroup.length) continue;
+      menu.append(node("div", "workspace-group", label));
+      for (const item of inGroup) {
+        const button = node("button", "workspace-item");
+        button.type = "button";
+        button.dataset.workspaceId = String(item.id ?? 0);
+        button.setAttribute("role", "menuitemradio");
+        button.setAttribute("aria-checked", String(Boolean(this.workspace && Number(this.workspace.id) === Number(item.id))));
+        button.classList.toggle("active", Boolean(this.workspace && Number(this.workspace.id) === Number(item.id)));
+        const iconEl = node("span", "workspace-icon", item.kind === "research" ? "⚛" : item.kind === "educational" ? "🎓" : "●");
+        const text = node("span", "workspace-text");
+        text.append(node("span", "workspace-name", item.name || ""), node("span", "workspace-role", item.role ? t(`workspace.role.${item.role}`) : ""));
+        button.append(iconEl, text);
+        menu.append(button);
+      }
+    }
+    if (!items.length) menu.append(node("p", "empty-note", t("workspace.empty")));
+  }
+
+  _syncWorkspace() {
+    const bar = this.el.workspaceBar;
+    if (!bar) return;
+    const current = this.workspace;
+    bar.hidden = !this.user || !current;
+    bar.dataset.kind = current?.kind || "personal";
+    const iconEl = bar.querySelector(".workspace-icon");
+    const nameEl = bar.querySelector(".workspace-name");
+    const roleEl = bar.querySelector(".workspace-role");
+    if (iconEl) iconEl.textContent = current?.kind === "research" ? "⚛" : current?.kind === "educational" ? "🎓" : "●";
+    if (nameEl) nameEl.textContent = current?.name || this.user?.name || "";
+    if (roleEl) roleEl.textContent = current?.role ? t(`workspace.role.${current.role}`) : "";
+  }
+
+  _ensureWorkspace() {
+    if (this.workspace) return this.workspace;
+    const list = this.workspaceList();
+    const restored = list.find((w) => Number(w.id) === Number(this.workspace?.id));
+    this.workspace = restored || list[0] || (this.workspaces ? this.workspaces.personal : null);
+    return this.workspace;
   }
 
   /* Задания, адресованные пользователю: шапка показывает кнопку только при них. */
@@ -302,7 +458,25 @@ export class Account {
   /* ------------------------------- диалог ------------------------------- */
 
   _bind() {
-    this.el.button?.addEventListener("click", () => this.open("profile"));
+    this.el.button?.addEventListener("click", () => this.open("activity"));
+    this.el.workspaceCurrent?.addEventListener("click", () => this._toggleWorkspaceMenu());
+    this.el.workspaceMenu?.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-workspace-id]");
+      if (!button) return;
+      const id = Number(button.dataset.workspaceId);
+      const item = this.workspaceList().find((w) => Number(w.id) === id);
+      this.setWorkspace(item || null);
+      this._toggleWorkspaceMenu(false);
+    });
+    document.addEventListener("click", (event) => {
+      if (this.el.workspaceBar && !this.el.workspaceBar.contains(event.target)) {
+        if (this.el.workspaceMenu) this.el.workspaceMenu.hidden = true;
+        this.el.workspaceCurrent?.setAttribute("aria-expanded", "false");
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && this.el.workspaceMenu) this._toggleWorkspaceMenu(false);
+    });
     this.el.close?.addEventListener("click", () => this.close());
     this.el.dialog?.addEventListener("click", (event) => {
       if (event.target === this.el.dialog) this.close();
@@ -320,7 +494,7 @@ export class Account {
     this.el.dialog.hidden = false;
     this._libraryLoaded = false;
     this._ownedLoaded = false;
-    this.setTab(tab || this.tab);
+    this.setTab(tab || this.tab || "activity");
     if (this.user) this.refresh().then(() => this.render()).catch(() => this.render());
     else this.render();
   }
@@ -365,7 +539,8 @@ export class Account {
       return;
     }
 
-    if (this.tab === "profile") this._renderProfile();
+    if (this.tab === "activity") this._renderActivity();
+    else if (this.tab === "profile") this._renderProfile();
     else if (this.tab === "published") this._renderLibrary();
     else if (this.tab === "classes") this._renderClasses();
     else if (this.tab === "notifications") this._renderNotifications();
@@ -478,15 +653,10 @@ export class Account {
         });
       }
       this.token = data.token;
-      try {
-        localStorage.setItem(TOKEN_KEY, this.token);
-      } catch (err) {
-        /* токен проживёт до перезагрузки */
-      }
       this.user = data.user;
       this.authMode = "login";
       await this.refresh();
-      this.tab = "profile";
+      this.tab = "activity";
       this.callbacks.onAuthChange?.(this.user);
       this.callbacks.toast?.(`${t("account.login")}: ${this.user.name}`, "success");
       this.render();
@@ -494,6 +664,42 @@ export class Account {
       this.callbacks.toast?.(error.message, "error");
     } finally {
       this.busy = false;
+    }
+  }
+
+  async _renderActivity() {
+    const wrap = node("div", "activity-pane");
+    wrap.append(node("h3", null, t("account.tab.activity")));
+    try {
+      const data = await this.api("/api/activity");
+      const tasks = data.tasks || [];
+      const notes = data.notifications || [];
+      const taskBox = node("section", "activity-box");
+      taskBox.append(node("h4", null, t("activity.tasks")));
+      if (!tasks.length) taskBox.append(node("p", "empty-note", t("activity.noTasks")));
+      for (const task of tasks.slice(0, 10)) {
+        const row = node("div", "activity-row");
+        const due = task.deadline ? t("activity.deadline", { date: String(task.deadline).slice(0, 10) }) : "";
+        row.append(
+          node("span", "activity-title", task.title || ""),
+          node("span", "activity-meta", [task.class_name || "", due, statusText(task.status)].filter(Boolean).join(" · ")),
+        );
+        taskBox.append(row);
+      }
+      const noteBox = node("section", "activity-box");
+      noteBox.append(node("h4", null, t("activity.notifications")));
+      if (!notes.length) noteBox.append(node("p", "empty-note", t("activity.noNotifications")));
+      for (const item of notes.slice(0, 10)) {
+        const row = node("div", "activity-row");
+        row.append(node("span", "activity-title", item.title || ""), node("span", "activity-meta", (item.body || "").slice(0, 120)));
+        noteBox.append(row);
+      }
+      wrap.append(taskBox, noteBox);
+    } catch (err) {
+      wrap.append(node("p", "empty-note", err.message));
+    }
+    if (this.tab === "activity" && this.el.body) {
+      this.el.body.replaceChildren(wrap);
     }
   }
 
@@ -1642,6 +1848,7 @@ export class Account {
         try {
           const base = await apiBase();
           const res = await fetch(`${base}/api/classes/${this._progressClassId}/export.csv`, {
+            credentials: "include",
             headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);

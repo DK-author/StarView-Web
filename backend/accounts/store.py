@@ -28,6 +28,12 @@ from backend.config import AVATAR_DIR, DATA_DIR, DB_PATH, LIBRARY_DIR
 
 PBKDF2_ROUNDS = 210_000
 TOKEN_TTL_DAYS = 30
+# Короткий access-токен (Bearer) живёт минуты; refresh — дни, в HttpOnly cookie.
+ACCESS_TTL_MINUTES = 15
+REFRESH_TTL_DAYS = 30
+# Подбор кода класса: жёсткий лимит попыток на IP и на аккаунт.
+JOIN_ATTEMPT_LIMIT = 5
+JOIN_ATTEMPT_WINDOW_MINUTES = 15
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -56,6 +62,23 @@ CREATE TABLE IF NOT EXISTS sessions (
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL
 );
+
+-- Refresh-токены живут отдельно от коротких access-сессий: rotation каждый
+-- раз создаёт новую пару, старый refresh помечается использованным, а его
+-- повторное предъявление трактуется как кража и сбрасывает все сессии.
+CREATE TABLE IF NOT EXISTS refresh_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    family_id TEXT NOT NULL DEFAULT '',
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    used_at TEXT DEFAULT '',
+    revoked_at TEXT DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_refresh_user ON refresh_tokens(user_id);
+CREATE INDEX IF NOT EXISTS idx_refresh_hash ON refresh_tokens(token_hash);
 
 CREATE TABLE IF NOT EXISTS classes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -282,6 +305,17 @@ CREATE INDEX IF NOT EXISTS idx_announcements_class ON announcements(class_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_read ON notifications(read_at);
 CREATE INDEX IF NOT EXISTS idx_audit_actor ON audit_log(actor_id);
+
+-- Попытки входа по коду класса: лимит 5 за 15 минут на IP и на аккаунт.
+CREATE TABLE IF NOT EXISTS join_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ip TEXT NOT NULL DEFAULT '',
+    user_id INTEGER,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_join_attempts_ip ON join_attempts(ip, created_at);
+CREATE INDEX IF NOT EXISTS idx_join_attempts_user ON join_attempts(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_audit_target ON audit_log(target_type, target_id);
 """
 
@@ -501,7 +535,7 @@ def authenticate(email: str, password: str, totp_code: str = "") -> dict:
 
 def create_session(user_id: int, user_agent: str = "", ip: str = "") -> str:
     token = secrets.token_urlsafe(32)
-    expires = datetime.now(timezone.utc) + timedelta(days=TOKEN_TTL_DAYS)
+    expires = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TTL_MINUTES)
     th = _hash_token(token)
     with db() as connection:
         connection.execute(
@@ -522,6 +556,97 @@ def create_session(user_id: int, user_agent: str = "", ip: str = "") -> str:
             "DELETE FROM sessions WHERE expires_at < ?", (_now(),)
         )
     return token
+
+
+def create_refresh_token(user_id: int, family_id: str = "") -> str:
+    """Новый refresh-токен; family связывает цепочку ротаций одного входа."""
+    token = secrets.token_urlsafe(32)
+    expires = datetime.now(timezone.utc) + timedelta(days=REFRESH_TTL_DAYS)
+    with db() as connection:
+        connection.execute(
+            "INSERT INTO refresh_tokens (user_id, token_hash, family_id, created_at, expires_at)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (int(user_id), _hash_token(token), family_id or secrets.token_urlsafe(16), _now(), expires.isoformat(timespec="seconds")),
+        )
+        connection.execute("DELETE FROM refresh_tokens WHERE expires_at < ?", (_now(),))
+    return token
+
+
+def rotate_refresh_token(refresh_token: str | None) -> dict | None:
+    """Обменять refresh на новую пару.
+
+    Возвращает {"user", "refresh", "access"} или None. Повторное предъявление
+    уже использованного токена = кража: отзываются все сессии и refresh-токены.
+    """
+    if not refresh_token:
+        return None
+    token_hash = _hash_token(refresh_token)
+    with db() as connection:
+        row = connection.execute(
+            "SELECT * FROM refresh_tokens WHERE token_hash = ?", (token_hash,)
+        ).fetchone()
+        if row is None:
+            return None
+        if row["used_at"] or row["revoked_at"]:
+            user_id = int(row["user_id"])
+            connection.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+            connection.execute(
+                "UPDATE refresh_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at = ''",
+                (_now(), user_id),
+            )
+            _audit(user_id, "auth.refresh_reuse", "user", user_id, {})
+            return None
+        if row["expires_at"] <= _now():
+            return None
+        user_id = int(row["user_id"])
+        family_id = row["family_id"] or ""
+        connection.execute(
+            "UPDATE refresh_tokens SET used_at = ? WHERE token_hash = ?", (_now(), token_hash)
+        )
+        user_row = connection.execute(
+            "SELECT * FROM users WHERE id = ? AND COALESCE(status, 'active') != 'disabled'",
+            (user_id,),
+        ).fetchone()
+        if user_row is None:
+            return None
+        user = _public_user(user_row)
+    new_refresh = create_refresh_token(user_id, family_id)
+    access = create_session(user_id)
+    return {"user": user, "refresh": new_refresh, "access": access}
+
+
+def revoke_refresh_token(refresh_token: str | None) -> None:
+    if not refresh_token:
+        return
+    with db() as connection:
+        connection.execute(
+            "UPDATE refresh_tokens SET revoked_at = ? WHERE token_hash = ? AND revoked_at = ''",
+            (_now(), _hash_token(refresh_token)),
+        )
+
+
+def delete_all_sessions(user_id: int) -> None:
+    """Сбросить все access-сессии и refresh-токены пользователя."""
+    with db() as connection:
+        connection.execute("DELETE FROM sessions WHERE user_id = ?", (int(user_id),))
+        connection.execute(
+            "UPDATE refresh_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at = ''",
+            (_now(), int(user_id)),
+        )
+
+
+def user_by_refresh(refresh_token: str | None) -> dict | None:
+    """Пользователь по действующему (не отозванному и не использованному) refresh-токену."""
+    if not refresh_token:
+        return None
+    with db() as connection:
+        row = connection.execute(
+            "SELECT u.* FROM refresh_tokens r JOIN users u ON u.id = r.user_id"
+            " WHERE r.token_hash = ? AND r.expires_at > ? AND r.used_at = '' AND r.revoked_at = ''"
+            " AND COALESCE(u.status, 'active') != 'disabled'",
+            (_hash_token(refresh_token), _now()),
+        ).fetchone()
+    return _public_user(row) if row else None
 
 
 def user_by_token(token: str | None) -> dict | None:
@@ -1492,6 +1617,37 @@ def mark_all_notifications_read(user: dict) -> None:
 # ------------------------------- управление классом -------------------------------
 
 
+def workspace_role(class_row: dict, user: dict) -> str:
+    """Роль пользователя внутри одного пространства (класса/лаборатории)."""
+    if user.get("is_admin"):
+        return "owner"
+    if class_row.get("is_owner") or class_row.get("my_staff_role") == "owner":
+        return "owner"
+    staff = class_row.get("my_staff_role") or ""
+    if staff in ("co_teacher", "assistant"):
+        return staff
+    return "student"
+
+
+def list_workspaces(user: dict) -> dict:
+    """Единый список пространств: личное + лаборатории + учебные классы."""
+    classes = list_classes(user)
+    labs, courses = [], []
+    for item in classes:
+        role = workspace_role(item, user)
+        entry = {
+            "id": item["id"], "name": item["name"], "kind": item.get("kind") or "educational",
+            "role": role, "status": item.get("status") or "active",
+            "color": item.get("color") or "", "members": item.get("members") or 0,
+        }
+        (labs if entry["kind"] == "research" else courses).append(entry)
+    return {
+        "personal": {"id": 0, "name": user.get("name") or "", "kind": "personal", "role": "owner"},
+        "labs": labs,
+        "courses": courses,
+    }
+
+
 def is_class_manager(class_id: int, user: dict) -> bool:
     if user.get("is_admin"):
         return True
@@ -1669,13 +1825,45 @@ def remove_group_member(group_id: int, user_id: int, actor: dict) -> None:
     _audit(actor["id"], "group.remove_member", "group", group_id, {"user_id": user_id})
 
 
-def join_class(user: dict, code: str) -> dict:
+def _join_rate_limited(user_id: int | None, ip: str) -> bool:
+    """Лимит подбора кода: не более N попыток за окно на IP и на аккаунт."""
+    since = (datetime.now(timezone.utc) - timedelta(minutes=JOIN_ATTEMPT_WINDOW_MINUTES)).isoformat(timespec="seconds")
+    with db() as connection:
+        connection.execute("DELETE FROM join_attempts WHERE created_at < ?", (since,))
+        checks = []
+        if (ip or "").strip():
+            checks.append(("ip = ?", ((ip or "")[:64],)))
+        if user_id:
+            checks.append(("user_id = ?", (int(user_id),)))
+        for clause, params in checks:
+            count = connection.execute(
+                f"SELECT COUNT(*) AS n FROM join_attempts WHERE {clause} AND created_at >= ?",
+                (*params, since),
+            ).fetchone()["n"]
+            if int(count) >= JOIN_ATTEMPT_LIMIT:
+                return True
+    return False
+
+
+def _record_join_attempt(user_id: int | None, ip: str) -> None:
+    with db() as connection:
+        connection.execute(
+            "INSERT INTO join_attempts (user_id, ip, created_at) VALUES (?, ?, ?)",
+            (int(user_id) if user_id else None, (ip or "")[:64], _now()),
+        )
+
+
+def join_class(user: dict, code: str, ip: str = "") -> dict:
     code = (code or "").strip().upper()
     if not code:
         raise AccountError("Введите код класса")
+    if _join_rate_limited(user["id"], ip):
+        _audit(user["id"], "class.join_rate_limited", "user", user["id"], {"ip": (ip or "")[:64]})
+        raise AccountError("Слишком много попыток входа по коду. Подождите 15 минут.")
     with db() as connection:
         row = connection.execute("SELECT * FROM classes WHERE code = ?", (code,)).fetchone()
         if row is None:
+            _record_join_attempt(user["id"], ip)
             raise AccountError("Класс с таким кодом не найден")
         class_id = int(row["id"])
         # срок приглашения

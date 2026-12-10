@@ -111,3 +111,44 @@ export function gradientCss(paletteFn, steps = 12) {
   }
   return `linear-gradient(to top, ${stops.join(", ")})`;
 }
+
+/** CSS-цвет из {r, g, b} палитры. */
+export function rgbToCss({ r, g, b }, alpha = null) {
+  const channel = (c) => Math.round(clamp01(c) * 255);
+  return alpha === null
+    ? `#${[r, g, b].map((c) => channel(c).toString(16).padStart(2, "0")).join("")}`
+    : `rgba(${channel(r)}, ${channel(g)}, ${channel(b)}, ${alpha})`;
+}
+
+/**
+ * Акцентные цвета палитры: основной — для выделения и обычных точек,
+ * второй — для выпячиваний (кончиков филоподий). Оба выбирают из концов
+ * палитры те цвета, что дальше всего от середины: на средней высоте они
+ * не сливаются с рельефом.
+ */
+export function paletteAccents(name) {
+  const fn = palette(name);
+  const mid = fn(0.5);
+  const distance = (a, b) => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+  const candidates = [0, 0.07, 0.14, 0.86, 0.93, 1].map((t) => fn(t));
+  let main = candidates[0];
+  let best = -1;
+  for (const color of candidates) {
+    const score = distance(color, mid);
+    if (score > best) {
+      best = score;
+      main = color;
+    }
+  }
+  let alt = candidates[candidates.length - 1];
+  let bestAlt = -1;
+  for (const color of candidates) {
+    if (color === main) continue;
+    const score = distance(color, main) + 0.5 * distance(color, mid);
+    if (score > bestAlt) {
+      bestAlt = score;
+      alt = color;
+    }
+  }
+  return { main: rgbToCss(main), alt: rgbToCss(alt) };
+}

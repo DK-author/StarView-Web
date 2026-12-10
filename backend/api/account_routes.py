@@ -12,7 +12,7 @@ import uuid
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
@@ -26,6 +26,34 @@ from backend.api.schemas import UploadResponse
 from backend.config import AVATAR_DIR, LIBRARY_DIR, MAX_LIBRARY_BYTES
 
 router = APIRouter(prefix="/api", tags=["accounts"])
+
+REFRESH_COOKIE = "starview-refresh"
+
+
+def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
+    # Secure выставляем только на HTTPS: локальный HTTP-сервер иначе не примет cookie.
+    response.set_cookie(
+        REFRESH_COOKIE,
+        refresh_token,
+        max_age=30 * 24 * 3600,
+        path="/api/auth",
+        httponly=True,
+        secure=False,
+        samesite="strict",
+    )
+
+
+def _clear_refresh_cookie(response: Response) -> None:
+    response.delete_cookie(REFRESH_COOKIE, path="/api/auth")
+
+
+def _issue_tokens(user: dict, response: Response, request: Request | None = None) -> dict:
+    ua = request.headers.get("user-agent", "") if request else ""
+    ip = request.client.host if request and request.client else ""
+    access = accounts.create_session(user["id"], ua, ip)
+    refresh = accounts.create_refresh_token(user["id"])
+    _set_refresh_cookie(response, refresh)
+    return {"token": access, "user": user}
 
 
 # ------------------------------- схемы -------------------------------
@@ -218,38 +246,43 @@ def _fail(exc: Exception, status: int = 400) -> HTTPException:
 
 
 @router.post("/auth/register")
-def register(payload: RegisterIn, request: Request = None):
+def register(payload: RegisterIn, response: Response, request: Request = None):
     try:
         user = accounts.register(
             payload.email, payload.name, payload.password, payload.role, payload.surname
         )
     except AccountError as exc:
         raise _fail(exc) from exc
-    ua = request.headers.get("user-agent", "") if request else ""
-    ip = request.client.host if request and request.client else ""
-    token = accounts.create_session(user["id"], ua, ip)
-    return {"token": token, "user": user}
+    return _issue_tokens(user, response, request)
 
 
 @router.post("/auth/login")
-def login(payload: LoginIn, request: Request = None):
+def login(payload: LoginIn, response: Response, request: Request = None):
     try:
         user = accounts.authenticate(payload.email, payload.password, payload.totp_code)
     except AccountError as exc:
         raise _fail(exc, status=401) from exc
-    ua = request.headers.get("user-agent", "") if request else ""
-    ip = request.client.host if request and request.client else ""
-    token = accounts.create_session(user["id"], ua, ip)
-    return {"token": token, "user": user}
+    return _issue_tokens(user, response, request)
+
+
+@router.post("/auth/refresh")
+def refresh(response: Response, request: Request = None, starview_refresh: str | None = Cookie(default=None, alias=REFRESH_COOKIE)):
+    rotated = accounts.rotate_refresh_token(starview_refresh)
+    if rotated is None:
+        raise HTTPException(status_code=401, detail="Сессия истекла. Войдите снова.")
+    _set_refresh_cookie(response, rotated["refresh"])
+    return {"token": rotated["access"], "user": rotated["user"]}
 
 
 @router.delete("/auth/me")
-def delete_me(payload: PasswordIn, user: dict = Depends(require_user), authorization: str | None = Header(default=None)):
+def delete_me(payload: PasswordIn, response: Response, user: dict = Depends(require_user), authorization: str | None = Header(default=None), starview_refresh: str | None = Cookie(default=None, alias=REFRESH_COOKIE)):
     try:
         accounts.delete_account(user, payload.password)
     except AccountError as exc:
         raise _fail(exc) from exc
     accounts.delete_session(_bearer(authorization))
+    accounts.revoke_refresh_token(starview_refresh)
+    _clear_refresh_cookie(response)
     return {"success": True}
 
 
@@ -263,8 +296,10 @@ def change_password(payload: PasswordChangeIn, user: dict = Depends(require_user
 
 
 @router.post("/auth/logout")
-def logout(authorization: str | None = Header(default=None)):
+def logout(response: Response, authorization: str | None = Header(default=None), starview_refresh: str | None = Cookie(default=None, alias=REFRESH_COOKIE)):
     accounts.delete_session(_bearer(authorization))
+    accounts.revoke_refresh_token(starview_refresh)
+    _clear_refresh_cookie(response)
     return {"success": True}
 
 
@@ -508,11 +543,25 @@ def create_class(payload: ClassIn, user: dict = Depends(require_user)):
 
 
 @router.post("/classes/join")
-def join_class(payload: JoinIn, user: dict = Depends(require_user)):
+def join_class(payload: JoinIn, request: Request = None, user: dict = Depends(require_user)):
+    ip = request.client.host if request and request.client else ""
     try:
-        return accounts.join_class(user, payload.code)
+        return accounts.join_class(user, payload.code, ip)
     except AccountError as exc:
         raise _fail(exc) from exc
+
+
+@router.get("/workspaces")
+def list_workspaces(user: dict = Depends(require_user)):
+    return accounts.list_workspaces(user)
+
+
+@router.get("/activity")
+def activity(user: dict = Depends(require_user)):
+    tasks = accounts.my_assignments(user)
+    notes = accounts.list_notifications(user, unread_only=False, limit=20)
+    classes = accounts.list_classes(user)
+    return {"tasks": tasks, "notifications": notes, "counts": {"classes": len(classes)}}
 
 
 @router.get("/classes/{class_id}")

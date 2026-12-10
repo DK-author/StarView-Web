@@ -18,7 +18,7 @@ import {
   resetApiBase,
   uploadSpm,
 } from "./api.js";
-import { PALETTES, gradientCss, palette, sampleColor } from "./palette.js";
+import { PALETTES, gradientCss, palette, paletteAccents, sampleColor } from "./palette.js";
 let SurfaceView = null;
 async function ensureSurfaceModule() {
   if (SurfaceView) return SurfaceView;
@@ -39,8 +39,9 @@ import { Account } from "./account.js";
 
 const $ = (id) => document.getElementById(id);
 
-// Второй канал для анализа клеток: адгезия, диссипация, ошибка пиковой силы.
-const SECOND_CHANNEL_HINTS = ["Adhesion", "Dissipation", "Error", "Modulus", "Amplitude", "Phase"];
+// Второй канал для анализа клеток. Сначала ошибка пиковой силы и деформация:
+// на них видно всё тело клетки, включая тонкую ламеллу. Адгезия часто шумная.
+const SECOND_CHANNEL_HINTS = ["Error", "Deformation", "Stiffness", "Adhesion", "Dissipation", "Modulus", "Amplitude", "Phase"];
 function pickSecondChannel(channels, height) {
   if (!Array.isArray(channels) || !channels.length) return "";
   const match = channels.find((name) => {
@@ -223,6 +224,9 @@ Object.assign(el, {
   offlineBannerText: $("offline-banner-text"),
   offlineBannerClose: $("offline-banner-close"),
   btnAccount: $("btn-account"),
+  workspaceBar: $("workspace-bar"),
+  workspaceCurrent: $("workspace-current"),
+  workspaceMenu: $("workspace-menu"),
   accountAvatar: $("account-avatar"),
   accountName: $("account-name"),
   accountDialog: $("account-dialog"),
@@ -443,6 +447,10 @@ function applyColors() {
   const fn = colorFn();
   if (surface) surface.recolor(state.colorValues, fn);
   map.setColorFn(fn);
+  // Выделение и точки на 2D и 3D красятся из той же палитры, что и скан.
+  const accents = paletteAccents(state.cmap);
+  map.setAccentColors(accents);
+  if (surface) surface.setAccentColors(accents);
   map.render();
 
   el.scaleGradient.style.background = gradientCss(palette(state.cmap));
@@ -733,6 +741,12 @@ async function presentSurface(payload, { keepCut = false } = {}) {
       const SurfaceView = await ensureSurfaceModule();
       surface = new SurfaceView($("canvas-container"), $("axes-canvas"));
       surface.onAnnotationClick = openMarkDialog;
+      surface.onMarkerClick = (mark, index) => {
+        analysisPanel?.selectPoint?.(index);
+        surface?.setSelectedMarker(index);
+        const value = Number.isFinite(mark?.value) ? ` · ${mark.value}` : "";
+        showToast(`${index + 1}. ${mark?.label || ""}${value}`.trim());
+      };
       surface.onFlyChange = (on) => {
         el.btnFly.classList.toggle("active", on);
         setStatus(on ? "status.flyOn" : "status.flyOff");
@@ -1801,7 +1815,9 @@ function commandItems() {
     { label: t("cmd.params"), run: runWholeParameters },
     { label: t("cmd.zoomReset"), hint: "0", run: () => map.resetZoom() },
     { label: t("cmd.save"), run: () => account?.saveCurrent() },
-    { label: t("cmd.account"), run: () => account?.open("profile") },
+    { label: t("cmd.account"), run: () => account?.open("activity") },
+    { label: t("cmd.workspaces"), run: () => account?._toggleWorkspaceMenu() },
+    { label: t("cmd.activity"), run: () => account?.open("activity") },
     { label: t("cmd.library"), run: openLibrary },
     { label: t("cmd.analysis"), hint: "Ctrl+Shift+A", run: () => analysisPanel?.toggle() },
     { label: t("cmd.color"), run: openColorDialog },
@@ -2481,7 +2497,7 @@ function bindMovableDialog(dialogEl) {
   const header = dialogEl?.querySelector('.dialog-head');
   if (!header) return;
   const box = header.parentElement;
-  if (!header) return;
+  if (!box) return;
   let dragging = false;
   let start = null;
   let origin = null;
@@ -2490,7 +2506,7 @@ function bindMovableDialog(dialogEl) {
     if (event.button !== 0) return;
     const rect = dialogEl.getBoundingClientRect();
     start = { x: event.clientX, y: event.clientY };
-    origin = { x: rect.left, y: rect.top };
+    origin = { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
     dragging = true;
     try { dialogEl.setPointerCapture(event.pointerId); } catch (e) { /* ignore */ }
     event.preventDefault();
@@ -2502,8 +2518,8 @@ function bindMovableDialog(dialogEl) {
     const dy = event.clientY - start.y;
     const left = origin.x + dx;
     const top = origin.y + dy;
-    const maxX = window.innerWidth - rect.width;
-    const maxY = window.innerHeight - rect.height;
+    const maxX = Math.max(0, window.innerWidth - origin.width);
+    const maxY = Math.max(0, window.innerHeight - origin.height);
     dialogEl.style.left = `${Math.max(0, Math.min(left, maxX))}px`;
     dialogEl.style.top = `${Math.max(0, Math.min(top, maxY))}px`;
     dialogEl.style.right = 'auto';
@@ -2796,6 +2812,9 @@ async function boot() {
   account = new Account({
     elements: {
       button: el.btnAccount,
+      workspaceBar: el.workspaceBar,
+      workspaceCurrent: el.workspaceCurrent,
+      workspaceMenu: el.workspaceMenu,
       avatar: el.accountAvatar,
       name: el.accountName,
       dialog: el.accountDialog,
@@ -2822,6 +2841,9 @@ async function boot() {
       },
       cmap: () => state.cmap,
       getFile: () => ({ sessionId: state.sessionId, filename: state.filename }),
+      onWorkspace: (workspace) => {
+        document.body.dataset.workspaceKind = workspace?.kind || "personal";
+      },
       onAuthChange: (user) => {
         state.user = user;
         updateAccountContext();
@@ -2905,11 +2927,25 @@ async function boot() {
       height: state.geometryChannel,
       second: pickSecondChannel(state.channels, state.geometryChannel),
     }),
-    onPoints: (points) => map.setMarkers(points),
+    onPoints: (points) => {
+      map.setMarkers(points);
+      surface?.setMarkers(points);
+    },
     onCells: (cells) => map.setCells(cells),
     onSelect: (index) => map.setSelectedCell(index),
     toast: showToast,
   });
+  // Клик по точке ИИ на 2D или 3D: подсветка и подпись.
+  map.onMarkerClick = (mark, index) => {
+    analysisPanel.selectPoint?.(index);
+    map.setSelectedMarker(index);
+    const value = Number.isFinite(mark?.value) ? ` · ${mark.value}` : "";
+    showToast(`${index + 1}. ${mark?.label || ""}${value}`.trim());
+  };
+  analysisPanel.onPointSelect = (index) => {
+    map.setSelectedMarker(index);
+    surface?.setSelectedMarker(index);
+  };
   surfacePanel = new SurfaceAnalysisPanel({
     dialog: el.surfaceDialog,
     closeBtn: el.surfaceClose,
