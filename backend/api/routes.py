@@ -22,6 +22,7 @@ from backend.afm.processing import (
     particles,
     plane_level,
     polygon_mask,
+    remove_region,
     profile,
     psd,
     region_stats,
@@ -289,6 +290,23 @@ async def processing(request: ProcessingRequest):
             info = {"size": float(side)}
         elif action == "smooth":
             result = smooth_2d(line_smooth(channel.array))
+        elif action == "remove":
+            rows, cols = channel.array.shape
+            if request.polygon:
+                mask = polygon_mask(rows, cols, request.polygon)
+            elif request.x1 is not None and request.y1 is not None and request.x2 is not None and request.y2 is not None:
+                x1 = max(0, min(int(request.x1), int(request.x2)))
+                x2 = min(cols - 1, max(int(request.x1), int(request.x2)))
+                y1 = max(0, min(int(request.y1), int(request.y2)))
+                y2 = min(rows - 1, max(int(request.y1), int(request.y2)))
+                mask = np.zeros((rows, cols), dtype=bool)
+                mask[y1 : y2 + 1, x1 : x2 + 1] = True
+            else:
+                raise HTTPException(status_code=422, detail="Не указана область для удаления")
+            if not bool(mask.any()):
+                raise HTTPException(status_code=422, detail="Пустая область")
+            result = remove_region(channel.array, mask)
+            info = {"pixels": float(mask.sum())}
         elif action == "undo":
             return ProcessingResponse(
                 action=action,

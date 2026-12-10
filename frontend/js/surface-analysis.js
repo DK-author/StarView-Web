@@ -616,7 +616,7 @@ export class SurfaceAnalysisPanel {
 
     // Подписи осей.
     context.fillStyle = ink;
-    context.font = "11px 'IBM Plex Mono', monospace";
+    context.font = "bold 12px 'IBM Plex Mono', monospace";
     context.textAlign = "center";
     context.textBaseline = "alphabetic";
     context.fillText(xLabel, width / 2, height - 6);
@@ -697,7 +697,7 @@ export class SurfaceAnalysisPanel {
       context.fillText(this._tick(bin), x, height - pad.bottom + 6);
     });
 
-    context.font = "11px 'IBM Plex Mono', monospace";
+    context.font = "bold 12px 'IBM Plex Mono', monospace";
     context.textAlign = "center";
     context.textBaseline = "alphabetic";
     context.fillText(xLabel, width / 2, height - 6);

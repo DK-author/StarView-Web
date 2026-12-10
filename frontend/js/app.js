@@ -126,6 +126,7 @@ const el = {
   procClean: $("proc-clean"),
   procCleanVal: $("proc-clean-val"),
   procCleanApply: $("proc-clean-apply"),
+  procRemove: $("proc-remove"),
   procMedian: $("proc-median"),
   procSmooth: $("proc-smooth"),
   procReset: $("proc-reset"),
@@ -350,6 +351,7 @@ const state = {
   contrast: 0,
   offset: 0,
   selectShape: "rect",
+  lastSelection: null,
   cutLine: null,
   status: { key: "status.readyHint", vars: null, kind: "idle" },
   libraryId: null,
@@ -1241,6 +1243,7 @@ async function buildProfile(line) {
 }
 
 async function calculateRoughness(selection) {
+  state.lastSelection = selection || null;
   if (!state.sessionId) return;
   setBusy(true, "loading.rough");
   try {
@@ -1370,6 +1373,8 @@ async function applyProcessing(action, extra = {}) {
       );
     } else if (action === "clean") {
       setStatusRaw(t("proc.cleanDone", { n: Math.round(result.info.replaced ?? 0) }), "ok");
+    } else if (action === "remove") {
+      setStatusRaw(`Область удалена: ${Math.round(result.info.pixels ?? 0)} px`, "ok");
     } else if (action === "reset") {
       setStatus("status.original", null, "ok");
     } else if (action === "undo") {
@@ -2182,6 +2187,22 @@ function bindEvents() {
   el.procCleanApply?.addEventListener("click", () =>
     applyProcessing("clean", { level: Number(el.procClean?.value || 3) }),
   );
+  el.procRemove?.addEventListener("click", () => {
+    const selection = state.lastSelection;
+    if (!selection) {
+      showToast("Сначала выделите область на 2D-карте инструментом Ra / Rq", "error");
+      return;
+    }
+    const extra = selection.polygon
+      ? { polygon: selection.polygon }
+      : {
+          x1: selection.rect.x1,
+          y1: selection.rect.y1,
+          x2: selection.rect.x2,
+          y2: selection.rect.y2,
+        };
+    applyProcessing("remove", extra);
+  });
 
   const lightInputs = [
     [el.lightAzimuth, "azimuth"],
@@ -3009,3 +3030,57 @@ async function boot() {
 }
 
 boot();
+
+/* --------------------- Перетаскиваемые и масштабируемые окна --------------------- */
+function enableMovableDialogs() {
+  document.querySelectorAll(".dialog-box.movable").forEach((box) => {
+    const handle = box.querySelector(".dialog-head") || box;
+    handle.style.cursor = "move";
+    let dragging = false;
+    let startX = 0, startY = 0, startLeft = 0, startTop = 0;
+    let maximized = false;
+    let prevStyle = null;
+
+    handle.addEventListener("mousedown", (event) => {
+      if (event.target.closest("button, input, select, textarea, a, .dialog-head button")) return;
+      const rect = box.getBoundingClientRect();
+      dragging = true;
+      startX = event.clientX;
+      startY = event.clientY;
+      startLeft = rect.left;
+      startTop = rect.top;
+      box.style.position = "fixed";
+      box.style.left = rect.left + "px";
+      box.style.top = rect.top + "px";
+      box.style.margin = "0";
+      box.style.transform = "none";
+      event.preventDefault();
+    });
+    handle.addEventListener("dblclick", (event) => {
+      if (event.target.closest("button, input, select, textarea, a")) return;
+      if (!maximized) {
+        prevStyle = { width: box.style.width, height: box.style.height, left: box.style.left, top: box.style.top };
+        box.style.left = "8px";
+        box.style.top = "8px";
+        box.style.width = "calc(100vw - 16px)";
+        box.style.height = "calc(100vh - 16px)";
+        maximized = true;
+      } else {
+        if (prevStyle) {
+          box.style.left = prevStyle.left;
+          box.style.top = prevStyle.top;
+          box.style.width = prevStyle.width;
+          box.style.height = prevStyle.height;
+        }
+        maximized = false;
+      }
+    });
+    window.addEventListener("mousemove", (event) => {
+      if (!dragging) return;
+      box.style.left = startLeft + (event.clientX - startX) + "px";
+      box.style.top = startTop + (event.clientY - startY) + "px";
+    });
+    window.addEventListener("mouseup", () => { dragging = false; });
+  });
+}
+enableMovableDialogs();

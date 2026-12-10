@@ -835,3 +835,77 @@ def depth_width(
         "cutoff": float(cutoff),
         "pixels": int(data.size),
     }
+
+
+def _gaussian_kernel(size: int, sigma: float) -> np.ndarray:
+    """Симметричное гауссово ядро (сумма = 1)."""
+    if size % 2 == 0:
+        size += 1
+    size = max(3, int(size))
+    half = size // 2
+    axis = np.arange(size, dtype=np.float64) - half
+    xx, yy = np.meshgrid(axis, axis)
+    kernel = np.exp(-(xx * xx + yy * yy) / (2.0 * float(sigma) * float(sigma)))
+    total = float(kernel.sum())
+    if total <= 0.0:
+        return np.ones((size, size), dtype=np.float64) / (size * size)
+    return (kernel / total).astype(np.float64)
+
+
+def _fft_convolve2d_same(array: np.ndarray, kernel: np.ndarray) -> np.ndarray:
+    """Свёртка 2D через БПФ (режим 'same'), без внешних зависимостей."""
+    rows, cols = array.shape
+    kr, kc = kernel.shape
+    shape = (rows + kr - 1, cols + kc - 1)
+    f = np.fft.rfft2(array, s=shape)
+    k = np.fft.rfft2(kernel[::-1, ::-1], s=shape)
+    out = np.fft.irfft2(f * k, s=shape)
+    r0 = kr // 2
+    c0 = kc // 2
+    return out[r0 : r0 + rows, c0 : c0 + cols]
+
+
+def remove_region(array: np.ndarray, mask: np.ndarray, sigma: float | None = None) -> np.ndarray:
+    """Удалить область ``mask`` из матрицы высот и замостить её фоном.
+
+    Замощение делается нормализованной гауссовой свёрткой: каждый пиксель
+    дыры получает взвешенное по расстоянию среднее из окружающих неповреждённых
+    пикселей. Исходный файл не меняется — функция возвращает новую матрицу.
+    """
+    arr = np.asarray(array, dtype=np.float64)
+    m = np.asarray(mask, dtype=bool)
+    if m.shape != arr.shape:
+        raise ValueError("mask shape must match array shape")
+    if not m.any():
+        return arr.astype(np.float32)
+
+    valid = (~m) & np.isfinite(arr)
+    if not valid.any():
+        return arr.astype(np.float32)
+
+    # Оценка размера дыры по ограничивающему прямоугольнику.
+    rows_idx = np.where(m.any(axis=1))[0]
+    cols_idx = np.where(m.any(axis=0))[0]
+    height = int(rows_idx[-1] - rows_idx[0] + 1) if rows_idx.size else 1
+    width = int(cols_idx[-1] - cols_idx[0] + 1) if cols_idx.size else 1
+    radius = max(height, width) / 2.0
+    if sigma is None:
+        sigma = max(8.0, radius / 2.0)
+    sigma = float(max(2.0, min(sigma, 64.0)))
+    size = int(2 * math.ceil(3.0 * sigma) + 1)
+    size = max(7, min(size, 255))
+    kernel = _gaussian_kernel(size, sigma)
+
+    # Нормализованная свёртка: numerator = conv(arr * valid), denom = conv(valid).
+    numerator = _fft_convolve2d_same(arr * valid.astype(np.float64), kernel)
+    denominator = _fft_convolve2d_same(valid.astype(np.float64), kernel)
+    safe_denom = np.where(denominator > 1e-12, denominator, 1.0)
+    filled = numerator / safe_denom
+
+    # Там, где контекста нет (изолированная дыра), берём глобальное среднее.
+    global_mean = float(np.mean(arr[valid]))
+    filled = np.where(denominator > 1e-12, filled, global_mean)
+
+    result = np.where(m, filled, arr)
+    # Невалидные пиксели вне маски оставляем как есть.
+    return result.astype(np.float32)

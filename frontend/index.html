@@ -467,6 +467,9 @@
               </label>
               <button class="btn ghost wide" id="proc-clean-apply"><span data-i18n="proc.cleanApply">Убрать выбросы</span></button>
 
+              <button class="btn ghost wide" id="proc-remove"><span data-i18n="proc.remove">Удалить выделенную область</span></button>
+              <p class="hint" data-i18n="proc.removeHint">Выделите область инструментом Ra / Rq (прямоугольник или обводка), затем нажмите — область замостится фоном.</p>
+
               <div class="btn-row">
                 <button class="btn ghost" id="proc-undo" data-i18n-title="proc.undoHint"><span data-i18n="proc.undo">Отменить (Ctrl+Z)</span></button>
                 <button class="btn ghost" id="proc-reset"><span data-i18n="proc.reset">Вернуть оригинал</span></button>
@@ -616,7 +619,6 @@
       <footer class="dialog-foot">
         <span class="analysis-spinner" id="surface-spinner" hidden aria-hidden="true"></span>
         <span id="surface-status"></span>
-        <button class="btn ghost" id="surface-export" disabled data-i18n="surface.export">Экспорт CSV</button>
         <span class="hint" data-i18n="surface.hint">Расчёт идёт по текущим данным канала.</span>
       </footer>
     </div>

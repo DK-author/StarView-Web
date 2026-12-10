@@ -361,7 +361,7 @@ button[data-itab]:focus-visible { outline: 2px solid var(--moss); outline-offset
 }
 .tool-rail .rail-label {
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 7px;
   line-height: 1.1;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -832,7 +832,7 @@ button[data-itab]:focus-visible { outline: 2px solid var(--moss); outline-offset
   padding: 0;
   border: 1px solid #3a3d2e;
   background: rgba(11, 12, 9, 0.78);
-  backdrop-filter: blur(6px);
+  backdrop-filter: none;
 }
 .segmented button {
   height: 28px;
@@ -896,7 +896,7 @@ button[data-itab]:focus-visible { outline: 2px solid var(--moss); outline-offset
   background: rgba(11, 12, 9, 0.78);
   border-color: #3a3d2e;
   color: #c9c4b2;
-  backdrop-filter: blur(6px);
+  backdrop-filter: none;
 }
 .stage-tools .btn.icon:hover { background: #e9e4d6; border-color: #e9e4d6; color: #16170f; }
 .stage-tools .btn.icon.active { background: #e9e4d6; border-color: #e9e4d6; color: #16170f; }
@@ -1412,7 +1412,7 @@ input[type="checkbox"]:focus-visible { outline: 2px solid var(--moss); outline-o
   place-items: center;
   padding: 24px;
   background: rgba(24, 25, 18, 0.46);
-  backdrop-filter: blur(2px);
+  backdrop-filter: none;
 }
 .dialog[hidden] { display: none; }
 .dialog:not([hidden]) .dialog-box {
@@ -1832,7 +1832,7 @@ input[type="checkbox"]:focus-visible { outline: 2px solid var(--moss); outline-o
   place-items: start center;
   padding: 12vh 24px 24px;
   background: rgba(24, 25, 18, 0.4);
-  backdrop-filter: blur(2px);
+  backdrop-filter: none;
 }
 .palette[hidden] { display: none; }
 .palette-box {
@@ -1899,7 +1899,7 @@ input[type="checkbox"]:focus-visible { outline: 2px solid var(--moss); outline-o
   gap: 12px;
   background: rgba(10, 11, 8, 0.62);
   color: #ece7d8;
-  backdrop-filter: blur(3px);
+  backdrop-filter: none;
 }
 .overlay[hidden] { display: none; }
 .spinner {
@@ -2925,7 +2925,7 @@ body[data-workspace-kind="personal"] .topbar { box-shadow: inset 0 -2px 0 var(--
 .analysis-card-head { display: flex; align-items: center; gap: 8px; }
 .analysis-card-head strong { font-family: var(--font-display); font-size: 15px; font-weight: 400; }
 .analysis-params { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
-.analysis-param { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; padding: 3px 0; border-bottom: 1px dotted var(--line); }
+.analysis-param { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; padding: 3px 0; border-bottom: 1px dotted var(--line); }
 .analysis-param .analysis-key { color: var(--muted); }
 .analysis-param .analysis-value { font-family: var(--font-mono); }
 .analysis-features { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
@@ -3063,6 +3063,9 @@ body[data-workspace-kind="personal"] .topbar { box-shadow: inset 0 -2px 0 var(--
 
 @media (max-width: 720px) {
   #surface-dialog { max-width: 100%; max-height: 100%; }
+#surface-dialog .dialog-head { padding: 6px 10px; }
+#surface-dialog .dialog-title { font-size: 13px; }
+#surface-dialog .dialog-sub { display: none; }
   #surface-dialog .analysis-box { width: 100%; height: 100%; max-height: 100%; }
   #surface-tabs { padding: 0 6px; }
   .surface-tabs button { padding: 0 10px; }
@@ -3161,7 +3164,7 @@ body[data-workspace-kind="personal"] .topbar { box-shadow: inset 0 -2px 0 var(--
   place-items: center;
   padding: 24px;
   background: rgba(12, 13, 10, 0.55);
-  backdrop-filter: blur(2px);
+  backdrop-filter: none;
 }
 body.dark-theme .hub-modal {
   --hub-bg: #181915;
@@ -3511,3 +3514,5 @@ body.dark-theme .hub-modal {
   .hub-choice { grid-template-columns: 1fr; }
   .ws-label { max-width: 110px; }
 }
+
+.dialog-box.movable { resize: both; overflow: auto; }

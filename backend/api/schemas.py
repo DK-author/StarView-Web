@@ -95,6 +95,7 @@ class ProcessingRequest(BaseModel):
         "gaussian",
         "highpass",
         "clean",
+        "remove",
         "reset",
         "undo",
     ]
@@ -106,6 +107,12 @@ class ProcessingRequest(BaseModel):
     sigma: float = Field(default=1.5, ge=0.3, le=12.0)
     # Clean Image: порог отсечения в сигмах.
     level: float = Field(default=3.0, ge=0.5, le=10.0)
+    # Remove region: многоугольник (список [x, y]) или прямоугольник.
+    polygon: list[list[float]] | None = None
+    x1: int | None = None
+    y1: int | None = None
+    x2: int | None = None
+    y2: int | None = None
 
 
 class ProcessingResponse(BaseModel):
