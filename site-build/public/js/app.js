@@ -6575,8 +6575,8 @@ class SurfaceAnalysisPanel {
   _chart(points, { xLabel = "", yLabel = "", logX = false, logY = false, invertX = false } = {}) {
     const canvas = document.createElement("canvas");
     canvas.className = "surface-chart";
-    const cssW = 760;
-    const cssH = 300;
+    const cssW = 960;
+    const cssH = 360;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
@@ -6678,8 +6678,8 @@ class SurfaceAnalysisPanel {
   _bars(bins, counts, { xLabel = "", yLabel = "" } = {}) {
     const canvas = document.createElement("canvas");
     canvas.className = "surface-chart";
-    const cssW = 760;
-    const cssH = 240;
+    const cssW = 960;
+    const cssH = 300;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
