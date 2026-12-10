@@ -11,6 +11,7 @@ import { t } from "./i18n.js";
 import { formatValue } from "./profile.js";
 import { icon } from "./icons.js";
 import { folderGlyph } from "./library.js";
+import { forkPublicFile, openPassport, unpublishFile } from "./hub.js";
 
 const TOKEN_KEY = "starview-token";
 const ACTIONS = ["Open", "Favorite", "Delete", "Share"];
@@ -97,6 +98,7 @@ export class Account {
     this.classDetail = null;
     this.authMode = "login";
     this.tab = "profile";
+    this.showcase = false;
     this.currentFile = null;
     this.pendingPoint = null;
     this.editingId = null;
@@ -276,7 +278,14 @@ export class Account {
       return;
     }
     try {
-      this.workspaces = await this.api("/api/workspaces");
+      // Хаб отдаёт контексты (личный, лаборатории, классы, репозиторий).
+      const data = await this.api("/api/hub/contexts");
+      this.workspaces = {
+        personal: { id: 0, kind: "personal", role: "owner", name: data.personal?.name || this.user.name },
+        labs: (data.labs || []).map((item) => ({ ...item, kind: "research" })),
+        courses: (data.classes || []).map((item) => ({ ...item, kind: "educational" })),
+        public: data.public || { id: 0, kind: "public", role: "public", name: t("workspace.public") },
+      };
     } catch (err) {
       this.workspaces = { personal: { id: 0, kind: "personal", role: "owner" }, labs: [], courses: [] };
     }
@@ -322,9 +331,25 @@ export class Account {
       ["personal", t("workspace.personal")],
       ["labs", t("workspace.labs")],
       ["courses", t("workspace.courses")],
+      ["public", t("workspace.public")],
     ];
     const items = this.workspaceList();
     for (const [group, label] of groups) {
+      if (group === "public" && this.workspaces?.public) {
+        const entry = this.workspaces.public;
+        const button = node("button", "workspace-item");
+        button.type = "button";
+        button.dataset.publicShowcase = "1";
+        const iconEl = node("span", "workspace-icon", "◎");
+        const text = node("span", "workspace-text");
+        text.append(
+          node("span", "workspace-name", entry.name || t("workspace.public")),
+          node("span", "workspace-role", t("hub.views") + ": " + (entry.files || 0)),
+        );
+        button.append(iconEl, text);
+        menu.append(node("div", "workspace-group", label), button);
+        continue;
+      }
       const inGroup = items.filter((w) => w.group === group);
       if (!inGroup.length) continue;
       menu.append(node("div", "workspace-group", label));
@@ -461,6 +486,13 @@ export class Account {
     this.el.button?.addEventListener("click", () => this.open("activity"));
     this.el.workspaceCurrent?.addEventListener("click", () => this._toggleWorkspaceMenu());
     this.el.workspaceMenu?.addEventListener("click", (event) => {
+      if (event.target.closest("button[data-public-showcase]")) {
+        this._toggleWorkspaceMenu(false);
+        this.showcase = true;
+        this.setTab("published");
+        this.open("published");
+        return;
+      }
       const button = event.target.closest("button[data-workspace-id]");
       if (!button) return;
       const id = Number(button.dataset.workspaceId);
@@ -483,7 +515,10 @@ export class Account {
     });
     this.el.tabs?.addEventListener("click", (event) => {
       const button = event.target.closest("button[data-tab]");
-      if (button) this.setTab(button.dataset.tab);
+      if (button) {
+        this.showcase = false;
+        this.setTab(button.dataset.tab);
+      }
     });
     this.el.saveLibrary?.addEventListener("click", () => this.saveCurrent());
     this.el.annotationSave?.addEventListener("click", () => this.saveAnnotation());
@@ -506,6 +541,7 @@ export class Account {
 
   setTab(tab) {
     this.tab = tab;
+    this.showcase = tab === "published" ? Boolean(this.showcase) : false;
     this.classId = null;
     this._libraryLoaded = false;
     this._ownedLoaded = false;
@@ -656,6 +692,24 @@ export class Account {
       this.user = data.user;
       this.authMode = "login";
       await this.refresh();
+      // Гость открыл файл с диска — после входа сохраняем его в личную библиотеку.
+      const openFile = this.callbacks.getFile?.();
+      if (openFile?.sessionId && !openFile.libraryId) {
+        this._claimed = this._claimed || new Set();
+        if (!this._claimed.has(openFile.sessionId)) {
+          this._claimed.add(openFile.sessionId);
+          try {
+            await this.api("/api/hub/guest/claim", {
+              method: "POST",
+              body: { session_id: openFile.sessionId },
+            });
+            this.callbacks.toast?.(t("hub.claim.done"), "success");
+            await this.refresh();
+          } catch (err) {
+            /* файл мог быть уже сохранён */
+          }
+        }
+      }
       this.tab = "activity";
       this.callbacks.onAuthChange?.(this.user);
       this.callbacks.toast?.(`${t("account.login")}: ${this.user.name}`, "success");
@@ -1042,7 +1096,62 @@ export class Account {
       } catch (e) { this.callbacks.toast?.(e.message, "error"); }
     });
     danger.append(deleteBtn, node("p", "muted small", t("account.delete.hint")));
-    wrap.append(user, avatarActions, stats, form, tfa, sess, pw, logout, danger);
+    // Академический профиль хаба: ORCID или академический домен почты
+    // включают отметку подтверждённого исследователя.
+    const academic = node("form", "profile-form");
+    academic.append(node("h4", null, t("hub.profile.title")));
+    const orcidInput = node("input", null);
+    orcidInput.value = this.user.orcid || "";
+    orcidInput.placeholder = "0000-0000-0000-0000";
+    orcidInput.maxLength = 19;
+    const affiliationInput = node("input", null);
+    affiliationInput.value = this.user.affiliation || "";
+    affiliationInput.maxLength = 160;
+    const interestsInput = node("input", null);
+    interestsInput.value = this.user.research_interests || "";
+    interestsInput.maxLength = 400;
+    const publicProfile = node("input", null);
+    publicProfile.type = "checkbox";
+    publicProfile.checked = this.user.profile_public !== false;
+    const publicRow = node("label", "field checkbox");
+    publicRow.append(publicProfile, node("span", null, t("hub.profile.public")));
+    const verifiedNote = node(
+      "p",
+      this.user.is_verified_researcher ? "badge" : "muted small",
+      this.user.is_verified_researcher ? t("hub.profile.verified") : t("hub.profile.notVerified"),
+    );
+    const academicSave = node("button", "btn primary", t("action.save"));
+    academicSave.type = "submit";
+    const orcidField = node("label", "field");
+    orcidField.append(node("span", null, t("hub.profile.orcid")), orcidInput);
+    const affiliationField = node("label", "field");
+    affiliationField.append(node("span", null, t("hub.profile.affiliation")), affiliationInput);
+    const interestsField = node("label", "field");
+    interestsField.append(node("span", null, t("hub.profile.interests")), interestsInput);
+    academic.append(orcidField, affiliationField, interestsField, publicRow, verifiedNote, academicSave);
+    academic.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        const updated = await this.api("/api/hub/profile", {
+          method: "PATCH",
+          body: {
+            orcid: orcidInput.value.trim(),
+            affiliation: affiliationInput.value.trim(),
+            research_interests: interestsInput.value.trim(),
+            profile_public: publicProfile.checked,
+          },
+        });
+        this.user = { ...this.user, ...updated };
+        this.updateHeader();
+        this.callbacks.onAuthChange?.(this.user);
+        this.callbacks.toast?.(t("account.profileSaved"), "success");
+        this.render();
+      } catch (error) {
+        this.callbacks.toast?.(error.message, "error");
+      }
+    });
+
+    wrap.append(user, avatarActions, stats, form, academic, tfa, sess, pw, logout, danger);
     this.el.body.append(wrap);
   }
 
@@ -1053,7 +1162,7 @@ export class Account {
       return;
     }
     const wrap = node("div", "library-pane");
-    wrap.append(node("p", "hint", t("account.publishedHint")));
+    wrap.append(node("p", "hint", this.showcase ? t("hub.showcaseHint") : t("account.publishedHint")));
 
     if (this.folders.length) {
       const block = node("section", "cabinet-folders-block");
@@ -1103,19 +1212,16 @@ export class Account {
     open.addEventListener("click", () => this.callbacks.onOpenLibrary?.(item));
     actions.append(open);
 
+    const isPublic = item.visibility === "public" || item.is_public;
     if (item.owner_id === this.user?.id) {
-      const pub = iconButton("btn small icon", item.is_public ? "eye" : "eyeOff");
+      const pub = iconButton("btn small icon", isPublic ? "eye" : "eyeOff");
       pub.type = "button";
-      pub.title = t(item.is_public ? "account.makePrivate" : "account.makePublic");
-      pub.addEventListener("click", async () => {
-        try {
-          await this.api(`/api/library/${item.id}`, {
-            method: "PATCH",
-            body: { is_public: !item.is_public },
-          });
-          this._loadLibrary();
-        } catch (error) {
-          this.callbacks.toast?.(error.message, "error");
+      pub.title = t(isPublic ? "account.makePrivate" : "account.makePublic");
+      pub.addEventListener("click", () => {
+        if (isPublic) {
+          unpublishFile({ api: (path, options) => this.api(path, options), item, toast: this.callbacks.toast, onDone: () => this._loadLibrary() });
+        } else {
+          openPassport({ api: (path, options) => this.api(path, options), item, toast: this.callbacks.toast, onDone: () => this._loadLibrary() });
         }
       });
       actions.append(pub);
@@ -1133,6 +1239,21 @@ export class Account {
         }
       });
       actions.append(remove);
+    } else if (isPublic && item.allow_fork) {
+      const clone = iconButton("btn small icon", "copy");
+      clone.type = "button";
+      clone.title = t("hub.fork");
+      clone.addEventListener("click", () =>
+        forkPublicFile({
+          api: (path, options) => this.api(path, options),
+          item,
+          toast: this.callbacks.toast,
+          onDone: () => {
+            this.refresh();
+          },
+        }),
+      );
+      actions.append(clone);
     }
 
     body.append(actions);
@@ -1159,11 +1280,8 @@ export class Account {
     );
 
     const actions = node("div", "card-actions");
-    const pub = iconButton("btn small icon", folder.is_public ? "eye" : "eyeOff");
-    pub.type = "button";
-    pub.title = t(folder.is_public ? "account.makePrivate" : "account.makePublic");
-    pub.addEventListener("click", () => this.toggleFolder(folder));
-    actions.append(pub);
+    // Папка не публикуется целиком: у каждого файла свой паспорт данных.
+    actions.append(node("span", "muted small", t("hub.folder.publishHint")));
 
     body.append(title, meta, actions);
     card.append(thumb, body);
@@ -1222,6 +1340,14 @@ export class Account {
 
   async _loadLibrary() {
     try {
+      if (this.showcase) {
+        const data = await this.api("/api/hub/public?limit=120");
+        this.library = data.items || [];
+        this.folders = [];
+        this._libraryLoaded = true;
+        this.render();
+        return;
+      }
       const [items, folders] = await Promise.all([
         this.api("/api/library?scope=public"),
         this.api("/api/folders?scope=mine"),
@@ -1276,16 +1402,25 @@ export class Account {
       const subject = node("input", null);
       subject.placeholder = t("class.subject");
       const kind = node("select", null);
-      kind.append(new Option(t("class.kind.educational"), "educational"), new Option(t("class.kind.research"), "research"));
+      kind.append(
+        new Option(t("class.kind.educational"), "educational"),
+        new Option(t("class.kind.research"), "research"),
+      );
       const submit = node("button", "btn primary", t("class.createBtn"));
       submit.type = "submit";
       form.append(name, subject, kind, submit);
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         try {
-          const created = await this.api("/api/classes", {
+          // Лаборатория LAB входит по приглашению, класс CLASS — по коду.
+          const created = await this.api("/api/hub/workspaces", {
             method: "POST",
-            body: { name: name.value.trim(), subject: subject.value.trim(), kind: kind.value },
+            body: {
+              name: name.value.trim(),
+              subject: subject.value.trim(),
+              group_type: kind.value === "research" ? "LAB" : "CLASS",
+              join_policy: kind.value === "research" ? "invite" : "code",
+            },
           });
           this.callbacks.toast?.(t("class.created", { name: created.name, code: created.code }), "success");
           name.value = "";
@@ -1301,8 +1436,9 @@ export class Account {
 
     const joinForm = node("form", "class-form join");
     const code = node("input", "code-input");
-    code.placeholder = t("class.code");
-    code.maxLength = 12;
+    code.placeholder = t("hub.join.placeholder");
+    // Одно поле принимает и короткий код класса, и длинный токен приглашения.
+    code.maxLength = 64;
     code.autocomplete = "off";
     const join = node("button", "btn", t("class.joinBtn"));
     join.type = "submit";
@@ -1310,10 +1446,10 @@ export class Account {
     joinForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       try {
-        const joined = await this.api("/api/classes/join", {
-          method: "POST",
-          body: { code: code.value.trim() },
-        });
+        const value = code.value.trim();
+        const joined = value.length > 12
+          ? await this.api("/api/hub/invites/accept", { method: "POST", body: { token: value } })
+          : await this.api("/api/hub/join", { method: "POST", body: { code: value } });
         this.callbacks.toast?.(t("class.joined", { name: joined.name }), "success");
         code.value = "";
         await this.refresh();
@@ -1584,6 +1720,50 @@ export class Account {
       });
       staffSection.append(addStaffForm);
       wrap.append(staffSection);
+
+      // Приглашения в пространство: почта, роль и срок действия ссылки.
+      const inviteSection = node("section", "class-section");
+      inviteSection.append(node("h4", null, t("hub.invite.title")));
+      const isLab = (detail.kind || "educational") === "research";
+      const inviteForm = node("form", "class-form");
+      const inviteEmail = node("input", null);
+      inviteEmail.type = "email";
+      inviteEmail.placeholder = t("hub.invite.email");
+      inviteEmail.required = true;
+      const inviteRole = node("select", null);
+      for (const role of isLab ? ["researcher", "viewer"] : ["student", "viewer"]) {
+        inviteRole.append(new Option(t(`hub.role.${role}`), role));
+      }
+      const inviteDays = node("input", null);
+      inviteDays.type = "number";
+      inviteDays.min = "1";
+      inviteDays.max = "60";
+      inviteDays.value = "7";
+      inviteDays.title = t("hub.invite.days");
+      const inviteBtn = node("button", "btn small", t("hub.invite.create"));
+      inviteBtn.type = "submit";
+      const inviteOut = node("p", "muted small", "");
+      inviteForm.append(inviteEmail, inviteRole, inviteDays, inviteBtn);
+      inviteForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        try {
+          const res = await this.api(`/api/hub/workspaces/${detail.id}/invites`, {
+            method: "POST",
+            body: {
+              email: inviteEmail.value.trim(),
+              role: inviteRole.value,
+              days: Number(inviteDays.value) || 7,
+              max_uses: 1,
+            },
+          });
+          inviteOut.textContent = `${t("hub.invite.created", { email: res.email })} ${res.token}`;
+          inviteEmail.value = "";
+        } catch (error) {
+          this.callbacks.toast?.(error.message, "error");
+        }
+      });
+      inviteSection.append(inviteForm, inviteOut);
+      wrap.append(inviteSection);
 
       // Группы
       const groupsSection = node("section", "class-section");

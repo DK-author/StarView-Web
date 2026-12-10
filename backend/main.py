@@ -9,6 +9,8 @@ from fastapi.responses import FileResponse
 import threading
 
 from backend.api.account_routes import router as account_router
+from backend.api.hub_routes import HubContextMiddleware
+from backend.api.hub_routes import router as hub_router
 from backend.api.routes import router
 from backend.config import APP_VERSION, CORS_ORIGINS, FRONTEND_DIR
 
@@ -33,6 +35,10 @@ app.add_middleware(
 
 app.include_router(router)
 app.include_router(account_router)
+app.include_router(hub_router)
+
+# Контекстные права: разбор актора и пространства на каждом запросе к /api/hub.
+app.add_middleware(HubContextMiddleware)
 
 
 @app.on_event("startup")

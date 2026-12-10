@@ -448,6 +448,12 @@ def _public_user(row: sqlite3.Row | dict) -> dict:
         "status": get("status", "active") or "active",
         "is_admin": bool(get("is_admin", 0)),
         "totp_enabled": bool(get("totp_enabled", 0)),
+        # Академические поля хаба: ORCID даёт отметку подтверждённого исследователя.
+        "orcid": get("orcid", "") or "",
+        "affiliation": get("affiliation", "") or "",
+        "research_interests": get("research_interests", "") or "",
+        "is_verified_researcher": bool(get("is_verified_researcher", 0)),
+        "profile_public": bool(get("profile_public", 1)),
         "created_at": row["created_at"],
         "last_seen_at": get("last_seen_at", "") or "",
     }
@@ -857,7 +863,8 @@ def create_class(
         cursor = connection.execute(
             "INSERT INTO classes (code, name, subject, description, semester, group_name,"
             " color, starts_at, ends_at, allow_student_files, default_deadline_days,"
-            " owner_id, created_at, status, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)",
+            " owner_id, created_at, status, kind, group_type, join_policy)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)",
             (
                 code,
                 name,
@@ -873,6 +880,9 @@ def create_class(
                 owner["id"],
                 _now(),
                 kind,
+                # Тип группы хаба: исследовательская — лаборатория LAB, учебная — CLASS.
+                "LAB" if kind == "research" else "CLASS",
+                "invite" if kind == "research" else "code",
             ),
         )
         class_id = int(cursor.lastrowid)
@@ -1135,6 +1145,23 @@ def _library_row(row: sqlite3.Row) -> dict:
         "is_public": bool(row["is_public"]),
         "favorite": bool(row["favorite"]),
         "folder": (row["folder"] or "") if "folder" in row.keys() else "",
+        # Поля хаба: пространство, видимость, публикация, клонирование.
+        "workspace_kind": (row["workspace_kind"] if "workspace_kind" in row.keys() else "personal") or "personal",
+        "workspace_id": int((row["workspace_id"] if "workspace_id" in row.keys() else 0) or 0),
+        "visibility": (row["visibility"] if "visibility" in row.keys() else "private") or "private",
+        "public_title": (row["public_title"] if "public_title" in row.keys() else "") or "",
+        "public_description": (row["public_description"] if "public_description" in row.keys() else "") or "",
+        "material": (row["material"] if "material" in row.keys() else "") or "",
+        "medium": (row["medium"] if "medium" in row.keys() else "") or "",
+        "probe_type": (row["probe_type"] if "probe_type" in row.keys() else "") or "",
+        "license": (row["license"] if "license" in row.keys() else "") or "",
+        "allow_raw_download": bool(int((row["allow_raw_download"] if "allow_raw_download" in row.keys() else 0) or 0)),
+        "allow_fork": bool(int((row["allow_fork"] if "allow_fork" in row.keys() else 1) or 0)),
+        "allow_comments": bool(int((row["allow_comments"] if "allow_comments" in row.keys() else 1) or 0)),
+        "forked_from": (row["forked_from"] if "forked_from" in row.keys() else None),
+        "published_at": (row["published_at"] if "published_at" in row.keys() else "") or "",
+        "views": int((row["views"] if "views" in row.keys() else 0) or 0),
+        "forks": int((row["forks"] if "forks" in row.keys() else 0) or 0),
         "created_at": row["created_at"],
     }
 
@@ -1305,14 +1332,13 @@ def set_folder_public(folder_id: int, user: dict, value: bool) -> dict:
             raise AccountError("Папка не найдена")
         if int(row["owner_id"]) != user["id"]:
             raise AccountError("Публиковать папку может только её владелец")
-        flag = 1 if value else 0
+        if value:
+            raise AccountError("Папка публикуется по файлам: у каждого свой паспорт данных")
+        connection.execute("UPDATE library_folders SET is_public = 0 WHERE id = ?", (folder_id,))
         connection.execute(
-            "UPDATE library_folders SET is_public = ? WHERE id = ?", (flag, folder_id)
-        )
-        connection.execute(
-            "UPDATE library SET is_public = ? WHERE owner_id = ?"
-            " AND (folder = ? OR folder LIKE ?)",
-            (flag, int(row["owner_id"]), row["path"], row["path"] + "/%"),
+            "UPDATE library SET is_public = 0, visibility = 'private', published_at = ''"
+            " WHERE owner_id = ? AND (folder = ? OR folder LIKE ?)",
+            (int(row["owner_id"]), row["path"], row["path"] + "/%"),
         )
         updated = connection.execute(FOLDER_SELECT + " WHERE f.id = ?", (folder_id,)).fetchone()
     return _folder_row(updated)
@@ -1360,6 +1386,11 @@ def toggle_favorite(library_id: int, user: dict) -> bool:
 
 
 def set_public(library_id: int, user: dict, is_public: bool) -> dict:
+    """Старый маршрут публикации: только снять с публикации.
+
+    Включить публичность в один клик нельзя: нужен паспорт данных, поэтому
+    включение идёт через POST /api/hub/files/{id}/publish.
+    """
     with db() as connection:
         row = connection.execute(
             "SELECT owner_id FROM library WHERE id = ?", (library_id,)
@@ -1368,9 +1399,11 @@ def set_public(library_id: int, user: dict, is_public: bool) -> dict:
             raise AccountError("Файл не найден")
         if int(row["owner_id"]) != user["id"]:
             raise AccountError("Менять доступ может только владелец")
+        if is_public:
+            raise AccountError("Публикация требует паспорт данных")
         connection.execute(
-            "UPDATE library SET is_public = ? WHERE id = ?",
-            (1 if is_public else 0, library_id),
+            "UPDATE library SET is_public = 0, visibility = 'private', published_at = '' WHERE id = ?",
+            (library_id,),
         )
     return get_library(library_id, user)
 

@@ -2840,7 +2840,9 @@ async function boot() {
         if (el.taskDialog) el.taskDialog.hidden = false;
       },
       cmap: () => state.cmap,
-      getFile: () => ({ sessionId: state.sessionId, filename: state.filename }),
+      // libraryId показывает, что файл уже лежит в библиотеке: гостевое
+      // сохранение такого файла создало бы лишнюю копию.
+      getFile: () => ({ sessionId: state.sessionId, filename: state.filename, libraryId: state.libraryId }),
       onWorkspace: (workspace) => {
         document.body.dataset.workspaceKind = workspace?.kind || "personal";
       },

@@ -1169,6 +1169,55 @@ var init_i18n = __esm(() => {
       "workspace.role.assistant": "Ассистент",
       "workspace.role.student": "Участник",
       "workspace.role.guest": "Гость",
+      "workspace.public": "Публичный репозиторий",
+      "hub.invite.title": "Приглашения",
+      "hub.invite.email": "Почта участника",
+      "hub.invite.days": "Срок действия, дней",
+      "hub.invite.create": "Создать приглашение",
+      "hub.invite.created": "Ссылка для {email}:",
+      "hub.join.placeholder": "Код класса или токен приглашения",
+      "hub.role.owner": "Владелец",
+      "hub.role.researcher": "Исследователь",
+      "hub.role.viewer": "Наблюдатель",
+      "hub.role.instructor": "Преподаватель",
+      "hub.role.student": "Студент",
+      "hub.publish.title": "Публикация в репозиторий",
+      "hub.publish.hint": "Без паспорта данных файл не станет публичным. Заполните поля и выберите, что можно делать другим.",
+      "hub.publish.materialHint": "Например: плёнка Ленгмюра–Блоджетт",
+      "hub.publish.probeHint": "Например: RTESPA-150, 6 Н/м",
+      "hub.publish.raw": "Разрешить скачивание исходного файла",
+      "hub.publish.fork": "Разрешить клонирование со слоями обработки",
+      "hub.publish.comments": "Разрешить пометки на точках",
+      "hub.publish.submit": "Опубликовать",
+      "hub.publish.done": "Файл опубликован",
+      "hub.publish.field.title": "Название",
+      "hub.publish.field.description": "Описание образца",
+      "hub.publish.field.material": "Материал",
+      "hub.publish.field.medium": "Среда сканирования",
+      "hub.publish.field.probe": "Тип зонда",
+      "hub.publish.field.license": "Лицензия",
+      "hub.medium.air": "Воздух",
+      "hub.medium.liquid": "Жидкость",
+      "hub.medium.vacuum": "Вакуум",
+      "hub.license.CC BY 4.0": "CC BY 4.0",
+      "hub.license.CC BY-NC 4.0": "CC BY-NC 4.0",
+      "hub.license.CC BY-SA 4.0": "CC BY-SA 4.0",
+      "hub.license.CC0 1.0": "CC0 1.0",
+      "hub.license.all-rights-reserved": "Все права защищены",
+      "hub.fork": "Клонировать в библиотеку",
+      "hub.fork.done": "Клон сохранён: {name}",
+      "hub.unpublished": "Файл снят с публикации",
+      "hub.folder.publishHint": "Публикуются отдельные файлы",
+      "hub.views": "Публикаций",
+      "hub.showcaseHint": "Открытые сканы всех авторов. Скачивание и клонирование зависят от настроек автора.",
+      "hub.claim.done": "Файл сохранён в личную библиотеку",
+      "hub.profile.title": "Академический профиль",
+      "hub.profile.orcid": "ORCID",
+      "hub.profile.affiliation": "Организация",
+      "hub.profile.interests": "Научные интересы",
+      "hub.profile.public": "Показывать публичную страницу профиля",
+      "hub.profile.verified": "Подтверждённый исследователь",
+      "hub.profile.notVerified": "Добавьте ORCID, чтобы получить отметку",
       "cmd.workspaces": "Сменить пространство",
       "cmd.activity": "Мои задачи и активность",
       "account.tab.profile": "Профиль",
@@ -1567,6 +1616,55 @@ var init_i18n = __esm(() => {
       "workspace.role.assistant": "Асістэнт",
       "workspace.role.student": "Удзельнік",
       "workspace.role.guest": "Госць",
+      "workspace.public": "Публічны рэпазітар",
+      "hub.invite.title": "Запрашэнні",
+      "hub.invite.email": "Пошта ўдзельніка",
+      "hub.invite.days": "Тэрмін дзеяння, дзён",
+      "hub.invite.create": "Стварыць запрашэнне",
+      "hub.invite.created": "Спасылка для {email}:",
+      "hub.join.placeholder": "Код класа або токен запрашэння",
+      "hub.role.owner": "Уладальнік",
+      "hub.role.researcher": "Даследчык",
+      "hub.role.viewer": "Назіральнік",
+      "hub.role.instructor": "Выкладчык",
+      "hub.role.student": "Студэнт",
+      "hub.publish.title": "Публікацыя ў рэпазітар",
+      "hub.publish.hint": "Без пашпарта даных файл не стане публічным. Запоўніце палі і выберыце, што можна рабіць іншым.",
+      "hub.publish.materialHint": "Напрыклад: плёнка Ленгмюра–Блоджэт",
+      "hub.publish.probeHint": "Напрыклад: RTESPA-150, 6 Н/м",
+      "hub.publish.raw": "Дазволіць спампоўку зыходнага файла",
+      "hub.publish.fork": "Дазволіць кланаванне са слаямі апрацоўкі",
+      "hub.publish.comments": "Дазволіць паметкі на пунктах",
+      "hub.publish.submit": "Апублікаваць",
+      "hub.publish.done": "Файл апублікаваны",
+      "hub.publish.field.title": "Назва",
+      "hub.publish.field.description": "Апісанне ўзору",
+      "hub.publish.field.material": "Матэрыял",
+      "hub.publish.field.medium": "Асяроддзе сканавання",
+      "hub.publish.field.probe": "Тып зонда",
+      "hub.publish.field.license": "Ліцэнзія",
+      "hub.medium.air": "Паветра",
+      "hub.medium.liquid": "Вадкасць",
+      "hub.medium.vacuum": "Вакуум",
+      "hub.license.CC BY 4.0": "CC BY 4.0",
+      "hub.license.CC BY-NC 4.0": "CC BY-NC 4.0",
+      "hub.license.CC BY-SA 4.0": "CC BY-SA 4.0",
+      "hub.license.CC0 1.0": "CC0 1.0",
+      "hub.license.all-rights-reserved": "Усе правы абаронены",
+      "hub.fork": "Кланаваць у бібліятэку",
+      "hub.fork.done": "Клон захаваны: {name}",
+      "hub.unpublished": "Файл зняты з публікацыі",
+      "hub.folder.publishHint": "Публікуюцца асобныя файлы",
+      "hub.views": "Публікацый",
+      "hub.showcaseHint": "Адкрытыя сканы ўсіх аўтараў. Спампоўка і кланаванне залежаць ад налад аўтара.",
+      "hub.claim.done": "Файл захаваны ў асабістую бібліятэку",
+      "hub.profile.title": "Акадэмічны профіль",
+      "hub.profile.orcid": "ORCID",
+      "hub.profile.affiliation": "Арганізацыя",
+      "hub.profile.interests": "Навуковыя цікавасці",
+      "hub.profile.public": "Паказваць публічную старонку профілю",
+      "hub.profile.verified": "Пацверджаны даследчык",
+      "hub.profile.notVerified": "Дадайце ORCID, каб атрымаць адзнаку",
       "cmd.workspaces": "Змяніць прастору",
       "cmd.activity": "Мае заданні і актыўнасць",
       "account.tab.profile": "Профіль",
@@ -1965,6 +2063,55 @@ var init_i18n = __esm(() => {
       "workspace.role.assistant": "Assistant",
       "workspace.role.student": "Member",
       "workspace.role.guest": "Guest",
+      "workspace.public": "Public repository",
+      "hub.invite.title": "Invitations",
+      "hub.invite.email": "Member email",
+      "hub.invite.days": "Valid for, days",
+      "hub.invite.create": "Create invitation",
+      "hub.invite.created": "Link for {email}:",
+      "hub.join.placeholder": "Class code or invitation token",
+      "hub.role.owner": "Owner",
+      "hub.role.researcher": "Researcher",
+      "hub.role.viewer": "Viewer",
+      "hub.role.instructor": "Instructor",
+      "hub.role.student": "Student",
+      "hub.publish.title": "Publish to repository",
+      "hub.publish.hint": "A file does not become public without a data passport. Fill the fields and choose what others may do.",
+      "hub.publish.materialHint": "For example: Langmuir–Blodgett film",
+      "hub.publish.probeHint": "For example: RTESPA-150, 6 N/m",
+      "hub.publish.raw": "Allow raw file download",
+      "hub.publish.fork": "Allow cloning with processing layers",
+      "hub.publish.comments": "Allow spatial pins",
+      "hub.publish.submit": "Publish",
+      "hub.publish.done": "File published",
+      "hub.publish.field.title": "Title",
+      "hub.publish.field.description": "Sample description",
+      "hub.publish.field.material": "Material",
+      "hub.publish.field.medium": "Scan medium",
+      "hub.publish.field.probe": "Probe type",
+      "hub.publish.field.license": "License",
+      "hub.medium.air": "Air",
+      "hub.medium.liquid": "Liquid",
+      "hub.medium.vacuum": "Vacuum",
+      "hub.license.CC BY 4.0": "CC BY 4.0",
+      "hub.license.CC BY-NC 4.0": "CC BY-NC 4.0",
+      "hub.license.CC BY-SA 4.0": "CC BY-SA 4.0",
+      "hub.license.CC0 1.0": "CC0 1.0",
+      "hub.license.all-rights-reserved": "All rights reserved",
+      "hub.fork": "Clone to library",
+      "hub.fork.done": "Clone saved: {name}",
+      "hub.unpublished": "File removed from repository",
+      "hub.folder.publishHint": "Files are published one by one",
+      "hub.views": "Publications",
+      "hub.showcaseHint": "Open scans by all authors. Download and cloning depend on the author settings.",
+      "hub.claim.done": "File saved to your library",
+      "hub.profile.title": "Academic profile",
+      "hub.profile.orcid": "ORCID",
+      "hub.profile.affiliation": "Affiliation",
+      "hub.profile.interests": "Research interests",
+      "hub.profile.public": "Show public profile page",
+      "hub.profile.verified": "Verified researcher",
+      "hub.profile.notVerified": "Add ORCID to get the badge",
       "cmd.workspaces": "Switch workspace",
       "cmd.activity": "My tasks and activity",
       "account.tab.profile": "Profile",
@@ -5448,6 +5595,7 @@ var ICONS = {
   eye: '<path d="M2.8 12s3.8-6.1 9.2-6.1S21.2 12 21.2 12s-3.8 6.1-9.2 6.1S2.8 12 2.8 12z"/>' + '<circle cx="12" cy="12" r="2.9"/>',
   eyeOff: '<path d="M2.8 12s3.8-6.1 9.2-6.1S21.2 12 21.2 12s-3.8 6.1-9.2 6.1S2.8 12 2.8 12z"/>' + '<circle cx="12" cy="12" r="2.9"/>' + '<path d="M4.6 4.6l14.8 14.8"/>',
   check: '<path d="M5.2 12.9l4.4 4.3L18.8 7.4"/>',
+  copy: '<rect x="8.6" y="8.6" width="10.8" height="10.8" rx="1.8"/>' + '<path d="M15.4 8.6V6.4a1.8 1.8 0 0 0-1.8-1.8H6.4a1.8 1.8 0 0 0-1.8 1.8v7.2a1.8 1.8 0 0 0 1.8 1.8h2.2"/>',
   close: '<path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/>'
 };
 function icon(name) {
@@ -8103,7 +8251,9 @@ function helpFor(lang) {
 
 // frontend/js/account.js
 init_i18n();
-var TOKEN_KEY = "starview-token";
+
+// frontend/js/hub.js
+init_i18n();
 function node4(tag, className, text) {
   const element = document.createElement(tag);
   if (className)
@@ -8112,8 +8262,159 @@ function node4(tag, className, text) {
     element.textContent = text;
   return element;
 }
+function field(label, input) {
+  const box = node4("label", "field");
+  box.append(node4("span", null, label), input);
+  return box;
+}
+function stripExtension(name) {
+  return String(name || "").replace(/\.spm$/i, "");
+}
+function openPassport({ api, item, toast, onDone }) {
+  const overlay = node4("div", "dialog");
+  overlay.style.zIndex = "70";
+  const box = node4("div", "dialog-box");
+  box.style.maxWidth = "460px";
+  const head = node4("header", "dialog-head");
+  const headText = node4("div", "dialog-head-text");
+  headText.append(node4("h3", "dialog-title", t("hub.publish.title")), node4("p", "dialog-sub", item.filename || ""));
+  const close = node4("button", "icon-btn", "×");
+  close.type = "button";
+  head.append(headText, close);
+  const body = node4("div", "dialog-body");
+  body.append(node4("p", "hint", t("hub.publish.hint")));
+  const form = node4("form", "profile-form");
+  const title = node4("input");
+  title.value = item.public_title || stripExtension(item.filename);
+  title.maxLength = 200;
+  title.required = true;
+  const description = node4("textarea");
+  description.rows = 3;
+  description.maxLength = 4000;
+  description.value = item.public_description || "";
+  description.required = true;
+  const material = node4("input");
+  material.maxLength = 200;
+  material.value = item.material || "";
+  material.placeholder = t("hub.publish.materialHint");
+  material.required = true;
+  const medium = node4("select");
+  for (const value of ["air", "liquid", "vacuum"]) {
+    medium.append(new Option(t(`hub.medium.${value}`), value));
+  }
+  medium.value = item.medium || "air";
+  const probe = node4("input");
+  probe.maxLength = 200;
+  probe.value = item.probe_type || "";
+  probe.placeholder = t("hub.publish.probeHint");
+  probe.required = true;
+  const license = node4("select");
+  const licenses = ["CC BY 4.0", "CC BY-NC 4.0", "CC BY-SA 4.0", "CC0 1.0", "all-rights-reserved"];
+  for (const value of licenses)
+    license.append(new Option(t(`hub.license.${value}`), value));
+  license.value = item.license && licenses.includes(item.license) ? item.license : "CC BY 4.0";
+  const flag = (labelText, checked) => {
+    const row = node4("label", "field checkbox");
+    const input = node4("input");
+    input.type = "checkbox";
+    input.checked = checked;
+    row.append(input, node4("span", null, labelText));
+    return { row, input };
+  };
+  const raw = flag(t("hub.publish.raw"), Boolean(item.allow_raw_download));
+  const fork = flag(t("hub.publish.fork"), item.allow_fork !== false);
+  const comments = flag(t("hub.publish.comments"), item.allow_comments !== false);
+  const submit = node4("button", "btn primary wide", t("hub.publish.submit"));
+  submit.type = "submit";
+  form.append(field(t("hub.publish.field.title"), title), field(t("hub.publish.field.description"), description), field(t("hub.publish.field.material"), material), field(t("hub.publish.field.medium"), medium), field(t("hub.publish.field.probe"), probe), field(t("hub.publish.field.license"), license), raw.row, fork.row, comments.row, submit);
+  let finished = false;
+  const closeDialog = () => {
+    overlay.remove();
+    close.removeEventListener("click", closeDialog);
+    document.removeEventListener("keydown", onKey);
+  };
+  function onKey(event) {
+    if (event.key === "Escape")
+      closeDialog();
+  }
+  close.addEventListener("click", closeDialog);
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay)
+      closeDialog();
+  });
+  document.addEventListener("keydown", onKey);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (finished)
+      return;
+    finished = true;
+    submit.disabled = true;
+    try {
+      const saved = await api(`/api/hub/files/${item.id}/publish`, {
+        method: "POST",
+        body: {
+          title: title.value.trim(),
+          description: description.value.trim(),
+          material: material.value.trim(),
+          medium: medium.value,
+          probe_type: probe.value.trim(),
+          license: license.value,
+          allow_raw_download: raw.input.checked,
+          allow_fork: fork.input.checked,
+          allow_comments: comments.input.checked
+        }
+      });
+      closeDialog();
+      toast?.(t("hub.publish.done"), "success");
+      onDone?.(saved);
+    } catch (error) {
+      finished = false;
+      submit.disabled = false;
+      toast?.(error.message, "error");
+    }
+  });
+  body.append(form);
+  box.append(head, body);
+  overlay.append(box);
+  document.body.append(overlay);
+  setTimeout(() => title.focus(), 30);
+  return overlay;
+}
+async function forkPublicFile({ api, item, toast, onDone }) {
+  try {
+    const copy = await api(`/api/hub/files/${item.id}/fork`, { method: "POST" });
+    toast?.(t("hub.fork.done", { name: copy.filename }), "success");
+    onDone?.(copy);
+    return copy;
+  } catch (error) {
+    toast?.(error.message, "error");
+    return null;
+  }
+}
+async function unpublishFile({ api, item, toast, onDone }) {
+  try {
+    const updated = await api(`/api/hub/files/${item.id}/unpublish`, { method: "POST" });
+    toast?.(t("hub.unpublished"), "success");
+    onDone?.(updated);
+    return updated;
+  } catch (error) {
+    toast?.(error.message, "error");
+    return null;
+  }
+}
+
+// frontend/js/account.js
+var TOKEN_KEY = "starview-token";
+function node5(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className)
+    element.className = className;
+  if (text !== undefined && text !== null)
+    element.textContent = text;
+  return element;
+}
 function iconButton(className, name) {
-  const button = node4("button", className);
+  const button = node5("button", className);
   button.innerHTML = icon(name);
   return button;
 }
@@ -8171,6 +8472,7 @@ class Account {
     this.classDetail = null;
     this.authMode = "login";
     this.tab = "profile";
+    this.showcase = false;
     this.currentFile = null;
     this.pendingPoint = null;
     this.editingId = null;
@@ -8328,7 +8630,13 @@ class Account {
       return;
     }
     try {
-      this.workspaces = await this.api("/api/workspaces");
+      const data = await this.api("/api/hub/contexts");
+      this.workspaces = {
+        personal: { id: 0, kind: "personal", role: "owner", name: data.personal?.name || this.user.name },
+        labs: (data.labs || []).map((item) => ({ ...item, kind: "research" })),
+        courses: (data.classes || []).map((item) => ({ ...item, kind: "educational" })),
+        public: data.public || { id: 0, kind: "public", role: "public", name: t("workspace.public") }
+      };
     } catch (err) {
       this.workspaces = { personal: { id: 0, kind: "personal", role: "owner" }, labs: [], courses: [] };
     }
@@ -8375,30 +8683,43 @@ class Account {
     const groups = [
       ["personal", t("workspace.personal")],
       ["labs", t("workspace.labs")],
-      ["courses", t("workspace.courses")]
+      ["courses", t("workspace.courses")],
+      ["public", t("workspace.public")]
     ];
     const items = this.workspaceList();
     for (const [group, label] of groups) {
+      if (group === "public" && this.workspaces?.public) {
+        const entry = this.workspaces.public;
+        const button = node5("button", "workspace-item");
+        button.type = "button";
+        button.dataset.publicShowcase = "1";
+        const iconEl = node5("span", "workspace-icon", "◎");
+        const text = node5("span", "workspace-text");
+        text.append(node5("span", "workspace-name", entry.name || t("workspace.public")), node5("span", "workspace-role", t("hub.views") + ": " + (entry.files || 0)));
+        button.append(iconEl, text);
+        menu.append(node5("div", "workspace-group", label), button);
+        continue;
+      }
       const inGroup = items.filter((w) => w.group === group);
       if (!inGroup.length)
         continue;
-      menu.append(node4("div", "workspace-group", label));
+      menu.append(node5("div", "workspace-group", label));
       for (const item of inGroup) {
-        const button = node4("button", "workspace-item");
+        const button = node5("button", "workspace-item");
         button.type = "button";
         button.dataset.workspaceId = String(item.id ?? 0);
         button.setAttribute("role", "menuitemradio");
         button.setAttribute("aria-checked", String(Boolean(this.workspace && Number(this.workspace.id) === Number(item.id))));
         button.classList.toggle("active", Boolean(this.workspace && Number(this.workspace.id) === Number(item.id)));
-        const iconEl = node4("span", "workspace-icon", item.kind === "research" ? "⚛" : item.kind === "educational" ? "\uD83C\uDF93" : "●");
-        const text = node4("span", "workspace-text");
-        text.append(node4("span", "workspace-name", item.name || ""), node4("span", "workspace-role", item.role ? t(`workspace.role.${item.role}`) : ""));
+        const iconEl = node5("span", "workspace-icon", item.kind === "research" ? "⚛" : item.kind === "educational" ? "\uD83C\uDF93" : "●");
+        const text = node5("span", "workspace-text");
+        text.append(node5("span", "workspace-name", item.name || ""), node5("span", "workspace-role", item.role ? t(`workspace.role.${item.role}`) : ""));
         button.append(iconEl, text);
         menu.append(button);
       }
     }
     if (!items.length)
-      menu.append(node4("p", "empty-note", t("workspace.empty")));
+      menu.append(node5("p", "empty-note", t("workspace.empty")));
   }
   _syncWorkspace() {
     const bar = this.el.workspaceBar;
@@ -8512,6 +8833,13 @@ class Account {
     this.el.button?.addEventListener("click", () => this.open("activity"));
     this.el.workspaceCurrent?.addEventListener("click", () => this._toggleWorkspaceMenu());
     this.el.workspaceMenu?.addEventListener("click", (event) => {
+      if (event.target.closest("button[data-public-showcase]")) {
+        this._toggleWorkspaceMenu(false);
+        this.showcase = true;
+        this.setTab("published");
+        this.open("published");
+        return;
+      }
       const button = event.target.closest("button[data-workspace-id]");
       if (!button)
         return;
@@ -8538,8 +8866,10 @@ class Account {
     });
     this.el.tabs?.addEventListener("click", (event) => {
       const button = event.target.closest("button[data-tab]");
-      if (button)
+      if (button) {
+        this.showcase = false;
         this.setTab(button.dataset.tab);
+      }
     });
     this.el.saveLibrary?.addEventListener("click", () => this.saveCurrent());
     this.el.annotationSave?.addEventListener("click", () => this.saveAnnotation());
@@ -8561,6 +8891,7 @@ class Account {
   }
   setTab(tab) {
     this.tab = tab;
+    this.showcase = tab === "published" ? Boolean(this.showcase) : false;
     this.classId = null;
     this._libraryLoaded = false;
     this._ownedLoaded = false;
@@ -8611,35 +8942,35 @@ class Account {
       this._renderMarks();
   }
   _renderAuth() {
-    const wrap = node4("div", "auth-wrap");
-    const intro = node4("div", "auth-intro");
-    intro.append(node4("h3", null, t("account.guest.title")), node4("p", "hint", t("account.guest.body")), node4("p", "hint subtle", t("account.local")));
-    const form = node4("form", "auth-form");
+    const wrap = node5("div", "auth-wrap");
+    const intro = node5("div", "auth-intro");
+    intro.append(node5("h3", null, t("account.guest.title")), node5("p", "hint", t("account.guest.body")), node5("p", "hint subtle", t("account.local")));
+    const form = node5("form", "auth-form");
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       this._submitAuth();
     });
     const field = (label, input) => {
-      const box = node4("label", "field");
-      box.append(node4("span", null, label), input);
+      const box = node5("label", "field");
+      box.append(node5("span", null, label), input);
       return box;
     };
     if (this.authMode === "register") {
-      this.authName = node4("input", null);
+      this.authName = node5("input", null);
       this.authName.autocomplete = "given-name";
       this.authName.required = true;
       this.authName.minLength = 2;
       form.append(field(t("account.name"), this.authName));
-      this.authSurname = node4("input", null);
+      this.authSurname = node5("input", null);
       this.authSurname.autocomplete = "family-name";
       form.append(field(t("account.surname"), this.authSurname));
     }
-    this.authEmail = node4("input", null);
+    this.authEmail = node5("input", null);
     this.authEmail.type = "email";
     this.authEmail.autocomplete = "email";
     this.authEmail.required = true;
     form.append(field(t("account.email"), this.authEmail));
-    this.authPassword = node4("input", null);
+    this.authPassword = node5("input", null);
     this.authPassword.type = "password";
     this.authPassword.autocomplete = this.authMode === "register" ? "new-password" : "current-password";
     this.authPassword.required = true;
@@ -8647,16 +8978,16 @@ class Account {
     form.append(field(t("account.password"), this.authPassword));
     this.authTotp = null;
     if (this.authMode !== "register") {
-      this.authTotp = node4("input", null);
+      this.authTotp = node5("input", null);
       this.authTotp.inputMode = "numeric";
       this.authTotp.autocomplete = "one-time-code";
       this.authTotp.placeholder = "123456";
       form.append(field(t("account.2fa.code"), this.authTotp));
     }
-    const submit = node4("button", "btn primary wide", t(this.authMode === "register" ? "account.register" : "account.login"));
+    const submit = node5("button", "btn primary wide", t(this.authMode === "register" ? "account.register" : "account.login"));
     submit.type = "submit";
     form.append(submit);
-    const toggle = node4("button", "btn ghost wide", t(this.authMode === "register" ? "account.haveAccount" : "account.noAccount"));
+    const toggle = node5("button", "btn ghost wide", t(this.authMode === "register" ? "account.haveAccount" : "account.noAccount"));
     toggle.type = "button";
     toggle.addEventListener("click", () => {
       this.authMode = this.authMode === "register" ? "login" : "register";
@@ -8695,6 +9026,21 @@ class Account {
       this.user = data.user;
       this.authMode = "login";
       await this.refresh();
+      const openFile = this.callbacks.getFile?.();
+      if (openFile?.sessionId && !openFile.libraryId) {
+        this._claimed = this._claimed || new Set;
+        if (!this._claimed.has(openFile.sessionId)) {
+          this._claimed.add(openFile.sessionId);
+          try {
+            await this.api("/api/hub/guest/claim", {
+              method: "POST",
+              body: { session_id: openFile.sessionId }
+            });
+            this.callbacks.toast?.(t("hub.claim.done"), "success");
+            await this.refresh();
+          } catch (err) {}
+        }
+      }
       this.tab = "activity";
       this.callbacks.onAuthChange?.(this.user);
       this.callbacks.toast?.(`${t("account.login")}: ${this.user.name}`, "success");
@@ -8706,43 +9052,43 @@ class Account {
     }
   }
   async _renderActivity() {
-    const wrap = node4("div", "activity-pane");
-    wrap.append(node4("h3", null, t("account.tab.activity")));
+    const wrap = node5("div", "activity-pane");
+    wrap.append(node5("h3", null, t("account.tab.activity")));
     try {
       const data = await this.api("/api/activity");
       const tasks = data.tasks || [];
       const notes = data.notifications || [];
-      const taskBox = node4("section", "activity-box");
-      taskBox.append(node4("h4", null, t("activity.tasks")));
+      const taskBox = node5("section", "activity-box");
+      taskBox.append(node5("h4", null, t("activity.tasks")));
       if (!tasks.length)
-        taskBox.append(node4("p", "empty-note", t("activity.noTasks")));
+        taskBox.append(node5("p", "empty-note", t("activity.noTasks")));
       for (const task of tasks.slice(0, 10)) {
-        const row = node4("div", "activity-row");
+        const row = node5("div", "activity-row");
         const due = task.deadline ? t("activity.deadline", { date: String(task.deadline).slice(0, 10) }) : "";
-        row.append(node4("span", "activity-title", task.title || ""), node4("span", "activity-meta", [task.class_name || "", due, statusText(task.status)].filter(Boolean).join(" · ")));
+        row.append(node5("span", "activity-title", task.title || ""), node5("span", "activity-meta", [task.class_name || "", due, statusText(task.status)].filter(Boolean).join(" · ")));
         taskBox.append(row);
       }
-      const noteBox = node4("section", "activity-box");
-      noteBox.append(node4("h4", null, t("activity.notifications")));
+      const noteBox = node5("section", "activity-box");
+      noteBox.append(node5("h4", null, t("activity.notifications")));
       if (!notes.length)
-        noteBox.append(node4("p", "empty-note", t("activity.noNotifications")));
+        noteBox.append(node5("p", "empty-note", t("activity.noNotifications")));
       for (const item of notes.slice(0, 10)) {
-        const row = node4("div", "activity-row");
-        row.append(node4("span", "activity-title", item.title || ""), node4("span", "activity-meta", (item.body || "").slice(0, 120)));
+        const row = node5("div", "activity-row");
+        row.append(node5("span", "activity-title", item.title || ""), node5("span", "activity-meta", (item.body || "").slice(0, 120)));
         noteBox.append(row);
       }
       wrap.append(taskBox, noteBox);
     } catch (err) {
-      wrap.append(node4("p", "empty-note", err.message));
+      wrap.append(node5("p", "empty-note", err.message));
     }
     if (this.tab === "activity" && this.el.body) {
       this.el.body.replaceChildren(wrap);
     }
   }
   _renderProfile() {
-    const wrap = node4("div", "profile-pane");
-    const user = node4("div", "profile-user");
-    const avatar = node4("span", "avatar large");
+    const wrap = node5("div", "profile-pane");
+    const user = node5("div", "profile-user");
+    const avatar = node5("span", "avatar large");
     avatar.dataset.role = this.user.role;
     if (this.user.avatar) {
       const img = document.createElement("img");
@@ -8752,13 +9098,13 @@ class Account {
     } else {
       avatar.textContent = initials(this.user.name);
     }
-    const info = node4("div", "profile-info");
-    info.append(node4("strong", null, fullName(this.user)), node4("span", "muted", this.user.email), node4("span", "badge", t(`account.role.${this.user.role}`)));
+    const info = node5("div", "profile-info");
+    info.append(node5("strong", null, fullName(this.user)), node5("span", "muted", this.user.email), node5("span", "badge", t(`account.role.${this.user.role}`)));
     user.append(avatar, info);
-    const avatarActions = node4("div", "avatar-actions");
-    const uploadBtn = node4("button", "btn small", t("account.avatar.upload"));
+    const avatarActions = node5("div", "avatar-actions");
+    const uploadBtn = node5("button", "btn small", t("account.avatar.upload"));
     uploadBtn.type = "button";
-    const fileInput = node4("input", null);
+    const fileInput = node5("input", null);
     fileInput.type = "file";
     fileInput.accept = "image/*";
     fileInput.hidden = true;
@@ -8785,7 +9131,7 @@ class Account {
     });
     avatarActions.append(uploadBtn, fileInput);
     if (this.user.avatar) {
-      const removeBtn = node4("button", "btn small ghost", t("account.avatar.remove"));
+      const removeBtn = node5("button", "btn small ghost", t("account.avatar.remove"));
       removeBtn.type = "button";
       removeBtn.addEventListener("click", async () => {
         try {
@@ -8801,28 +9147,28 @@ class Account {
       });
       avatarActions.append(removeBtn);
     }
-    const stats = node4("div", "stat-grid");
+    const stats = node5("div", "stat-grid");
     for (const [label, value] of [
       [t("account.stats.files"), this.counts.library],
       [t("account.stats.favorites"), this.counts.favorites],
       [t("account.stats.classes"), this.counts.classes]
     ]) {
-      const card = node4("div", "stat");
-      card.append(node4("span", "stat-value", String(value ?? 0)), node4("span", "stat-label", label));
+      const card = node5("div", "stat");
+      card.append(node5("span", "stat-value", String(value ?? 0)), node5("span", "stat-label", label));
       stats.append(card);
     }
-    const form = node4("form", "profile-form");
-    const nameInput = node4("input", null);
+    const form = node5("form", "profile-form");
+    const nameInput = node5("input", null);
     nameInput.value = this.user.name;
     nameInput.maxLength = 60;
-    const nameField = node4("label", "field");
-    nameField.append(node4("span", null, t("account.name")), nameInput);
-    const surnameInput = node4("input", null);
+    const nameField = node5("label", "field");
+    nameField.append(node5("span", null, t("account.name")), nameInput);
+    const surnameInput = node5("input", null);
     surnameInput.value = this.user.surname || "";
     surnameInput.maxLength = 60;
-    const surnameField = node4("label", "field");
-    surnameField.append(node4("span", null, t("account.surname")), surnameInput);
-    const roleSelect = node4("select", null);
+    const surnameField = node5("label", "field");
+    surnameField.append(node5("span", null, t("account.surname")), surnameInput);
+    const roleSelect = node5("select", null);
     const roles = ["student", "assistant", "teacher", "observer"];
     if (this.user.is_admin)
       roles.push("admin");
@@ -8830,33 +9176,33 @@ class Account {
       roleSelect.append(new Option(t(`account.role.${r}`), r));
     }
     roleSelect.value = this.user.role;
-    const roleField = node4("label", "field");
-    roleField.append(node4("span", null, t("account.role")), roleSelect);
-    const bioInput = node4("textarea", null);
+    const roleField = node5("label", "field");
+    roleField.append(node5("span", null, t("account.role")), roleSelect);
+    const bioInput = node5("textarea", null);
     bioInput.value = this.user.bio || "";
     bioInput.maxLength = 500;
     bioInput.rows = 3;
-    const bioField = node4("label", "field");
-    bioField.append(node4("span", null, t("account.bio")), bioInput);
-    const groupInput = node4("input", null);
+    const bioField = node5("label", "field");
+    bioField.append(node5("span", null, t("account.bio")), bioInput);
+    const groupInput = node5("input", null);
     groupInput.value = this.user.group_name || "";
     groupInput.maxLength = 80;
-    const groupField = node4("label", "field");
-    groupField.append(node4("span", null, t("account.group")), groupInput);
-    const colorInput = node4("input", null);
+    const groupField = node5("label", "field");
+    groupField.append(node5("span", null, t("account.group")), groupInput);
+    const colorInput = node5("input", null);
     colorInput.value = this.user.avatar_color || "";
     colorInput.maxLength = 20;
     colorInput.placeholder = "#58a6ff";
-    const colorField = node4("label", "field");
-    colorField.append(node4("span", null, t("account.avatarColor")), colorInput);
-    const localeSelect = node4("select", null);
+    const colorField = node5("label", "field");
+    colorField.append(node5("span", null, t("account.avatarColor")), colorInput);
+    const localeSelect = node5("select", null);
     for (const l of ["ru", "be", "en"]) {
       localeSelect.append(new Option(l.toUpperCase(), l));
     }
     localeSelect.value = this.user.locale || "ru";
-    const localeField = node4("label", "field");
-    localeField.append(node4("span", null, t("account.locale")), localeSelect);
-    const save = node4("button", "btn primary", t("action.save"));
+    const localeField = node5("label", "field");
+    localeField.append(node5("span", null, t("account.locale")), localeSelect);
+    const save = node5("button", "btn primary", t("action.save"));
     save.type = "submit";
     form.append(nameField, surnameField, roleField, bioField, groupField, colorField, localeField, save);
     form.addEventListener("submit", async (event) => {
@@ -8883,7 +9229,7 @@ class Account {
         this.callbacks.toast?.(error.message, "error");
       }
     });
-    const logout = node4("button", "btn ghost wide", t("account.logout"));
+    const logout = node5("button", "btn ghost wide", t("account.logout"));
     logout.type = "button";
     logout.addEventListener("click", async () => {
       try {
@@ -8894,28 +9240,28 @@ class Account {
       this.tab = "profile";
       this.render();
     });
-    const tfa = node4("div", "profile-form");
-    const tfaTitle = node4("h4", null, t("account.2fa.title"));
-    const tfaStatus = node4("p", "muted", this.user.totp_enabled ? t("account.2fa.enabled") : t("account.2fa.disabled"));
+    const tfa = node5("div", "profile-form");
+    const tfaTitle = node5("h4", null, t("account.2fa.title"));
+    const tfaStatus = node5("p", "muted", this.user.totp_enabled ? t("account.2fa.enabled") : t("account.2fa.disabled"));
     tfa.append(tfaTitle, tfaStatus);
     if (!this.user.totp_enabled) {
-      const enableBtn = node4("button", "btn", t("account.2fa.enable"));
+      const enableBtn = node5("button", "btn", t("account.2fa.enable"));
       enableBtn.type = "button";
       enableBtn.addEventListener("click", async () => {
         try {
           const res = await this.api("/api/auth/2fa/setup", { method: "POST" });
-          const box = node4("div", "profile-form");
-          const qr = node4("img");
+          const box = node5("div", "profile-form");
+          const qr = node5("img");
           qr.src = "https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=" + encodeURIComponent(res.otpauth);
           qr.alt = "QR";
           qr.addEventListener("error", () => {
             qr.remove();
-            box.append(node4("p", "muted", t("account.2fa.qrHint")));
+            box.append(node5("p", "muted", t("account.2fa.qrHint")));
           });
-          const secret = node4("code", null, res.secret);
-          const codeInput = node4("input", null);
+          const secret = node5("code", null, res.secret);
+          const codeInput = node5("input", null);
           codeInput.placeholder = "123456";
-          const verifyBtn = node4("button", "btn", t("account.2fa.verify"));
+          const verifyBtn = node5("button", "btn", t("account.2fa.verify"));
           verifyBtn.type = "button";
           verifyBtn.addEventListener("click", async () => {
             try {
@@ -8930,7 +9276,7 @@ class Account {
               this.callbacks.toast?.(e.message, "error");
             }
           });
-          box.append(qr, node4("p", "muted", t("account.2fa.secret") + ": "), secret, codeInput, verifyBtn);
+          box.append(qr, node5("p", "muted", t("account.2fa.secret") + ": "), secret, codeInput, verifyBtn);
           tfa.append(box);
         } catch (e) {
           this.callbacks.toast?.(e.message, "error");
@@ -8938,10 +9284,10 @@ class Account {
       });
       tfa.append(enableBtn);
     } else {
-      const passInput = node4("input", null);
+      const passInput = node5("input", null);
       passInput.type = "password";
       passInput.placeholder = t("account.password");
-      const disableBtn = node4("button", "btn ghost", t("account.2fa.disable"));
+      const disableBtn = node5("button", "btn ghost", t("account.2fa.disable"));
       disableBtn.type = "button";
       disableBtn.addEventListener("click", async () => {
         try {
@@ -8955,7 +9301,7 @@ class Account {
           this.callbacks.toast?.(e.message, "error");
         }
       });
-      const regenBtn = node4("button", "btn ghost", t("account.2fa.regen"));
+      const regenBtn = node5("button", "btn ghost", t("account.2fa.regen"));
       regenBtn.type = "button";
       regenBtn.addEventListener("click", async () => {
         const pwd = window.prompt(t("account.password")) || "";
@@ -8971,25 +9317,25 @@ class Account {
       tfa.append(passInput, disableBtn, regenBtn);
     }
     if (this._recoveryCodes.length) {
-      const rc = node4("div", "profile-form");
-      rc.append(node4("h4", null, t("account.2fa.recovery")));
-      const list = node4("ul", "member-list");
+      const rc = node5("div", "profile-form");
+      rc.append(node5("h4", null, t("account.2fa.recovery")));
+      const list = node5("ul", "member-list");
       for (const c of this._recoveryCodes)
-        list.append(node4("li", null, c));
-      const hide = node4("button", "btn ghost small", t("account.2fa.hideCodes"));
+        list.append(node5("li", null, c));
+      const hide = node5("button", "btn ghost small", t("account.2fa.hideCodes"));
       hide.type = "button";
       hide.addEventListener("click", () => {
         this._recoveryCodes = [];
         this.render();
       });
-      rc.append(list, node4("p", "muted", t("account.2fa.recoveryHint")), hide);
+      rc.append(list, node5("p", "muted", t("account.2fa.recoveryHint")), hide);
       tfa.append(rc);
     }
-    const sess = node4("div", "profile-form");
-    sess.append(node4("h4", null, t("account.sessions.title")));
-    const sessList = node4("ul", "member-list");
+    const sess = node5("div", "profile-form");
+    sess.append(node5("h4", null, t("account.sessions.title")));
+    const sessList = node5("ul", "member-list");
     sess.append(sessList);
-    const revokeOthers = node4("button", "btn ghost small", t("account.sessions.revokeOthers"));
+    const revokeOthers = node5("button", "btn ghost small", t("account.sessions.revokeOthers"));
     revokeOthers.type = "button";
     revokeOthers.addEventListener("click", async () => {
       try {
@@ -9006,13 +9352,13 @@ class Account {
         const res = await this.api("/api/auth/sessions");
         sessList.replaceChildren();
         for (const s of res.sessions || []) {
-          const item = node4("li", "member");
+          const item = node5("li", "member");
           const ua = (s.user_agent || "").slice(0, 60);
-          const who = node4("span", "member-name", ua || t("account.sessions.unknown"));
+          const who = node5("span", "member-name", ua || t("account.sessions.unknown"));
           const ip = s.ip ? ` · ${s.ip}` : "";
           const seen = s.last_seen_at ? ` · ${t("account.sessions.seen")}: ${s.last_seen_at}` : "";
           const current = s.is_current ? ` · ${t("account.sessions.current")}` : "";
-          const when = node4("span", "muted small", ` · ${s.created_at}${current}${ip}${seen}`);
+          const when = node5("span", "muted small", ` · ${s.created_at}${current}${ip}${seen}`);
           item.append(who, when);
           if (!s.is_current) {
             const rev = iconButton("btn small icon danger", "close");
@@ -9030,20 +9376,20 @@ class Account {
           sessList.append(item);
         }
         if (!(res.sessions || []).length)
-          sessList.append(node4("li", "empty-note", t("account.sessions.empty")));
+          sessList.append(node5("li", "empty-note", t("account.sessions.empty")));
       } catch (e) {
-        sessList.replaceChildren(node4("li", "empty-note", e.message));
+        sessList.replaceChildren(node5("li", "empty-note", e.message));
       }
     })();
-    const pw = node4("div", "profile-form");
-    pw.append(node4("h4", null, t("account.password.change")));
-    const oldPw = node4("input", "input");
+    const pw = node5("div", "profile-form");
+    pw.append(node5("h4", null, t("account.password.change")));
+    const oldPw = node5("input", "input");
     oldPw.type = "password";
     oldPw.placeholder = t("account.password.old");
-    const newPw = node4("input", "input");
+    const newPw = node5("input", "input");
     newPw.type = "password";
     newPw.placeholder = t("account.password.new");
-    const changeBtn = node4("button", "btn", t("account.password.btn"));
+    const changeBtn = node5("button", "btn", t("account.password.btn"));
     changeBtn.type = "button";
     changeBtn.addEventListener("click", async () => {
       try {
@@ -9056,9 +9402,9 @@ class Account {
       }
     });
     pw.append(oldPw, newPw, changeBtn);
-    const danger = node4("div", "profile-form");
-    danger.append(node4("h4", null, t("account.delete.title")));
-    const deleteBtn = node4("button", "btn danger", t("account.delete.btn"));
+    const danger = node5("div", "profile-form");
+    danger.append(node5("h4", null, t("account.delete.title")));
+    const deleteBtn = node5("button", "btn danger", t("account.delete.btn"));
     deleteBtn.type = "button";
     deleteBtn.addEventListener("click", async () => {
       const ok = window.confirm(t("account.delete.confirm"));
@@ -9076,8 +9422,56 @@ class Account {
         this.callbacks.toast?.(e.message, "error");
       }
     });
-    danger.append(deleteBtn, node4("p", "muted small", t("account.delete.hint")));
-    wrap.append(user, avatarActions, stats, form, tfa, sess, pw, logout, danger);
+    danger.append(deleteBtn, node5("p", "muted small", t("account.delete.hint")));
+    const academic = node5("form", "profile-form");
+    academic.append(node5("h4", null, t("hub.profile.title")));
+    const orcidInput = node5("input", null);
+    orcidInput.value = this.user.orcid || "";
+    orcidInput.placeholder = "0000-0000-0000-0000";
+    orcidInput.maxLength = 19;
+    const affiliationInput = node5("input", null);
+    affiliationInput.value = this.user.affiliation || "";
+    affiliationInput.maxLength = 160;
+    const interestsInput = node5("input", null);
+    interestsInput.value = this.user.research_interests || "";
+    interestsInput.maxLength = 400;
+    const publicProfile = node5("input", null);
+    publicProfile.type = "checkbox";
+    publicProfile.checked = this.user.profile_public !== false;
+    const publicRow = node5("label", "field checkbox");
+    publicRow.append(publicProfile, node5("span", null, t("hub.profile.public")));
+    const verifiedNote = node5("p", this.user.is_verified_researcher ? "badge" : "muted small", this.user.is_verified_researcher ? t("hub.profile.verified") : t("hub.profile.notVerified"));
+    const academicSave = node5("button", "btn primary", t("action.save"));
+    academicSave.type = "submit";
+    const orcidField = node5("label", "field");
+    orcidField.append(node5("span", null, t("hub.profile.orcid")), orcidInput);
+    const affiliationField = node5("label", "field");
+    affiliationField.append(node5("span", null, t("hub.profile.affiliation")), affiliationInput);
+    const interestsField = node5("label", "field");
+    interestsField.append(node5("span", null, t("hub.profile.interests")), interestsInput);
+    academic.append(orcidField, affiliationField, interestsField, publicRow, verifiedNote, academicSave);
+    academic.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        const updated = await this.api("/api/hub/profile", {
+          method: "PATCH",
+          body: {
+            orcid: orcidInput.value.trim(),
+            affiliation: affiliationInput.value.trim(),
+            research_interests: interestsInput.value.trim(),
+            profile_public: publicProfile.checked
+          }
+        });
+        this.user = { ...this.user, ...updated };
+        this.updateHeader();
+        this.callbacks.onAuthChange?.(this.user);
+        this.callbacks.toast?.(t("account.profileSaved"), "success");
+        this.render();
+      } catch (error) {
+        this.callbacks.toast?.(error.message, "error");
+      }
+    });
+    wrap.append(user, avatarActions, stats, form, academic, tfa, sess, pw, logout, danger);
     this.el.body.append(wrap);
   }
   _renderLibrary() {
@@ -9085,20 +9479,20 @@ class Account {
       this._loadLibrary();
       return;
     }
-    const wrap = node4("div", "library-pane");
-    wrap.append(node4("p", "hint", t("account.publishedHint")));
+    const wrap = node5("div", "library-pane");
+    wrap.append(node5("p", "hint", this.showcase ? t("hub.showcaseHint") : t("account.publishedHint")));
     if (this.folders.length) {
-      const block = node4("section", "cabinet-folders-block");
-      block.append(node4("h4", null, `${t("library.foldersMenu")} · ${this.folders.length}`));
-      const list = node4("div", "cabinet-folders");
+      const block = node5("section", "cabinet-folders-block");
+      block.append(node5("h4", null, `${t("library.foldersMenu")} · ${this.folders.length}`));
+      const list = node5("div", "cabinet-folders");
       for (const folder of this.folders)
         list.append(this._folderCard(folder));
       block.append(list);
       wrap.append(block);
     }
-    const grid = node4("div", "library-grid");
+    const grid = node5("div", "library-grid");
     if (!this.library.length) {
-      grid.append(node4("p", "empty-note", t("account.empty.published")));
+      grid.append(node5("p", "empty-note", t("account.empty.published")));
     }
     for (const item of this.library)
       grid.append(this._libraryCard(item));
@@ -9106,42 +9500,39 @@ class Account {
     this.el.body.append(wrap);
   }
   _libraryCard(item) {
-    const card = node4("article", "library-card");
-    const thumb = node4("canvas", "library-thumb");
+    const card = node5("article", "library-card");
+    const thumb = node5("canvas", "library-thumb");
     thumb.width = 168;
     thumb.height = 112;
     this._paintThumb(thumb, item.thumb);
-    const body = node4("div", "library-card-body");
-    const title = node4("strong", "library-title", item.filename);
+    const body = node5("div", "library-card-body");
+    const title = node5("strong", "library-title", item.filename);
     title.title = item.filename;
-    const meta = node4("div", "library-meta");
-    meta.append(node4("span", null, `${item.rows}×${item.cols}`), node4("span", null, sizeText2(item.size_bytes)), node4("span", null, item.unit || ""));
+    const meta = node5("div", "library-meta");
+    meta.append(node5("span", null, `${item.rows}×${item.cols}`), node5("span", null, sizeText2(item.size_bytes)), node5("span", null, item.unit || ""));
     if (item.is_public) {
-      const badge = node4("span", "badge", t("account.public"));
+      const badge = node5("span", "badge", t("account.public"));
       meta.append(badge);
     }
     if (item.owner_name && item.owner_id !== this.user?.id) {
-      meta.append(node4("span", "muted", item.owner_name));
+      meta.append(node5("span", "muted", item.owner_name));
     }
     body.append(title, meta);
-    const actions = node4("div", "card-actions");
-    const open = node4("button", "btn small primary", t("account.open"));
+    const actions = node5("div", "card-actions");
+    const open = node5("button", "btn small primary", t("account.open"));
     open.type = "button";
     open.addEventListener("click", () => this.callbacks.onOpenLibrary?.(item));
     actions.append(open);
+    const isPublic = item.visibility === "public" || item.is_public;
     if (item.owner_id === this.user?.id) {
-      const pub = iconButton("btn small icon", item.is_public ? "eye" : "eyeOff");
+      const pub = iconButton("btn small icon", isPublic ? "eye" : "eyeOff");
       pub.type = "button";
-      pub.title = t(item.is_public ? "account.makePrivate" : "account.makePublic");
-      pub.addEventListener("click", async () => {
-        try {
-          await this.api(`/api/library/${item.id}`, {
-            method: "PATCH",
-            body: { is_public: !item.is_public }
-          });
-          this._loadLibrary();
-        } catch (error) {
-          this.callbacks.toast?.(error.message, "error");
+      pub.title = t(isPublic ? "account.makePrivate" : "account.makePublic");
+      pub.addEventListener("click", () => {
+        if (isPublic) {
+          unpublishFile({ api: (path, options) => this.api(path, options), item, toast: this.callbacks.toast, onDone: () => this._loadLibrary() });
+        } else {
+          openPassport({ api: (path, options) => this.api(path, options), item, toast: this.callbacks.toast, onDone: () => this._loadLibrary() });
         }
       });
       actions.append(pub);
@@ -9159,27 +9550,36 @@ class Account {
         }
       });
       actions.append(remove);
+    } else if (isPublic && item.allow_fork) {
+      const clone = iconButton("btn small icon", "copy");
+      clone.type = "button";
+      clone.title = t("hub.fork");
+      clone.addEventListener("click", () => forkPublicFile({
+        api: (path, options) => this.api(path, options),
+        item,
+        toast: this.callbacks.toast,
+        onDone: () => {
+          this.refresh();
+        }
+      }));
+      actions.append(clone);
     }
     body.append(actions);
     card.append(thumb, body);
     return card;
   }
   _folderCard(folder) {
-    const card = node4("article", "library-card folder-card static");
-    const thumb = node4("div", "library-thumb folder-thumb");
+    const card = node5("article", "library-card folder-card static");
+    const thumb = node5("div", "library-thumb folder-thumb");
     thumb.innerHTML = folderGlyph();
-    const body = node4("div", "library-card-body");
-    const title = node4("strong", "library-title", folder.path);
+    const body = node5("div", "library-card-body");
+    const title = node5("strong", "library-title", folder.path);
     title.title = folder.path;
-    const meta = node4("div", "library-meta");
-    meta.append(node4("span", null, t("library.folderFiles", { n: folder.files || 0 })));
-    meta.append(folder.is_public ? node4("span", "badge", t("account.public")) : node4("span", "muted", t("account.folderPrivate")));
-    const actions = node4("div", "card-actions");
-    const pub = iconButton("btn small icon", folder.is_public ? "eye" : "eyeOff");
-    pub.type = "button";
-    pub.title = t(folder.is_public ? "account.makePrivate" : "account.makePublic");
-    pub.addEventListener("click", () => this.toggleFolder(folder));
-    actions.append(pub);
+    const meta = node5("div", "library-meta");
+    meta.append(node5("span", null, t("library.folderFiles", { n: folder.files || 0 })));
+    meta.append(folder.is_public ? node5("span", "badge", t("account.public")) : node5("span", "muted", t("account.folderPrivate")));
+    const actions = node5("div", "card-actions");
+    actions.append(node5("span", "muted small", t("hub.folder.publishHint")));
     body.append(title, meta, actions);
     card.append(thumb, body);
     return card;
@@ -9233,6 +9633,14 @@ class Account {
   }
   async _loadLibrary() {
     try {
+      if (this.showcase) {
+        const data = await this.api("/api/hub/public?limit=120");
+        this.library = data.items || [];
+        this.folders = [];
+        this._libraryLoaded = true;
+        this.render();
+        return;
+      }
       const [items, folders] = await Promise.all([
         this.api("/api/library?scope=public"),
         this.api("/api/folders?scope=mine")
@@ -9275,26 +9683,31 @@ class Account {
       this._renderClassDetail();
       return;
     }
-    const wrap = node4("div", "classes-pane");
+    const wrap = node5("div", "classes-pane");
     if (["teacher", "assistant", "admin"].includes(this.user.role)) {
-      const form = node4("form", "class-form");
-      const name = node4("input", null);
+      const form = node5("form", "class-form");
+      const name = node5("input", null);
       name.placeholder = t("class.name");
       name.required = true;
       name.minLength = 2;
-      const subject = node4("input", null);
+      const subject = node5("input", null);
       subject.placeholder = t("class.subject");
-      const kind = node4("select", null);
+      const kind = node5("select", null);
       kind.append(new Option(t("class.kind.educational"), "educational"), new Option(t("class.kind.research"), "research"));
-      const submit = node4("button", "btn primary", t("class.createBtn"));
+      const submit = node5("button", "btn primary", t("class.createBtn"));
       submit.type = "submit";
       form.append(name, subject, kind, submit);
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         try {
-          const created = await this.api("/api/classes", {
+          const created = await this.api("/api/hub/workspaces", {
             method: "POST",
-            body: { name: name.value.trim(), subject: subject.value.trim(), kind: kind.value }
+            body: {
+              name: name.value.trim(),
+              subject: subject.value.trim(),
+              group_type: kind.value === "research" ? "LAB" : "CLASS",
+              join_policy: kind.value === "research" ? "invite" : "code"
+            }
           });
           this.callbacks.toast?.(t("class.created", { name: created.name, code: created.code }), "success");
           name.value = "";
@@ -9307,21 +9720,19 @@ class Account {
       });
       wrap.append(form);
     }
-    const joinForm = node4("form", "class-form join");
-    const code = node4("input", "code-input");
-    code.placeholder = t("class.code");
-    code.maxLength = 12;
+    const joinForm = node5("form", "class-form join");
+    const code = node5("input", "code-input");
+    code.placeholder = t("hub.join.placeholder");
+    code.maxLength = 64;
     code.autocomplete = "off";
-    const join = node4("button", "btn", t("class.joinBtn"));
+    const join = node5("button", "btn", t("class.joinBtn"));
     join.type = "submit";
     joinForm.append(code, join);
     joinForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       try {
-        const joined = await this.api("/api/classes/join", {
-          method: "POST",
-          body: { code: code.value.trim() }
-        });
+        const value = code.value.trim();
+        const joined = value.length > 12 ? await this.api("/api/hub/invites/accept", { method: "POST", body: { token: value } }) : await this.api("/api/hub/join", { method: "POST", body: { code: value } });
         this.callbacks.toast?.(t("class.joined", { name: joined.name }), "success");
         code.value = "";
         await this.refresh();
@@ -9331,9 +9742,9 @@ class Account {
       }
     });
     wrap.append(joinForm);
-    const list = node4("div", "class-list");
+    const list = node5("div", "class-list");
     if (!this.classes.length) {
-      list.append(node4("p", "empty-note", t("account.empty.classes")));
+      list.append(node5("p", "empty-note", t("account.empty.classes")));
     }
     for (const item of this.classes)
       list.append(this._classCard(item));
@@ -9341,11 +9752,11 @@ class Account {
     this.el.body.append(wrap);
   }
   _classCard(item) {
-    const card = node4("article", "class-card");
-    const head = node4("div", "class-head");
-    const title = node4("div", "class-title");
-    title.append(node4("strong", null, item.name), node4("span", "muted", item.subject || t("class.myClasses")));
-    const code = node4("button", "code-chip", item.code);
+    const card = node5("article", "class-card");
+    const head = node5("div", "class-head");
+    const title = node5("div", "class-title");
+    title.append(node5("strong", null, item.name), node5("span", "muted", item.subject || t("class.myClasses")));
+    const code = node5("button", "code-chip", item.code);
     code.type = "button";
     code.title = t("account.copyCode");
     code.addEventListener("click", () => {
@@ -9353,10 +9764,10 @@ class Account {
     });
     head.append(title, code);
     card.append(head);
-    const meta = node4("div", "class-meta");
-    meta.append(node4("span", null, `${t("class.members")}: ${item.members}`), node4("span", null, `${t("class.files")}: ${item.files}`), node4("span", "badge", item.is_owner ? t("class.owner") : this.user.name), node4("span", "badge", t(`class.kind.${item.kind || "educational"}`)));
+    const meta = node5("div", "class-meta");
+    meta.append(node5("span", null, `${t("class.members")}: ${item.members}`), node5("span", null, `${t("class.files")}: ${item.files}`), node5("span", "badge", item.is_owner ? t("class.owner") : this.user.name), node5("span", "badge", t(`class.kind.${item.kind || "educational"}`)));
     card.append(meta);
-    const open = node4("button", "btn small", t("class.details"));
+    const open = node5("button", "btn small", t("class.details"));
     open.type = "button";
     open.addEventListener("click", () => this._openClass(item.id));
     card.append(open);
@@ -9375,8 +9786,8 @@ class Account {
     const detail = this.classDetail;
     if (!detail)
       return;
-    const wrap = node4("div", "class-detail");
-    const back = node4("button", "btn ghost small", `← ${t("class.back")}`);
+    const wrap = node5("div", "class-detail");
+    const back = node5("button", "btn ghost small", `← ${t("class.back")}`);
     back.type = "button";
     back.addEventListener("click", () => {
       this.classId = null;
@@ -9384,10 +9795,10 @@ class Account {
       this.render();
     });
     wrap.append(back);
-    const head = node4("div", "class-detail-head");
-    const title = node4("div");
-    title.append(node4("h3", null, detail.name), node4("p", "muted", detail.subject || ""), node4("span", "badge", t(`class.kind.${detail.kind || "educational"}`)));
-    const code = node4("button", "code-chip big", detail.code);
+    const head = node5("div", "class-detail-head");
+    const title = node5("div");
+    title.append(node5("h3", null, detail.name), node5("p", "muted", detail.subject || ""), node5("span", "badge", t(`class.kind.${detail.kind || "educational"}`)));
+    const code = node5("button", "code-chip big", detail.code);
     code.type = "button";
     code.title = t("account.copyCode");
     code.addEventListener("click", () => {
@@ -9395,22 +9806,22 @@ class Account {
     });
     head.append(title, code);
     wrap.append(head);
-    const filesBlock = node4("section", "class-section");
-    filesBlock.append(node4("h4", null, `${t("class.files")} · ${detail.files_detail.length}`));
-    const grid = node4("div", "library-grid compact");
+    const filesBlock = node5("section", "class-section");
+    filesBlock.append(node5("h4", null, `${t("class.files")} · ${detail.files_detail.length}`));
+    const grid = node5("div", "library-grid compact");
     if (!detail.files_detail.length)
-      grid.append(node4("p", "empty-note", t("class.emptyFiles")));
+      grid.append(node5("p", "empty-note", t("class.emptyFiles")));
     for (const file of detail.files_detail)
       grid.append(this._libraryCard(file));
     filesBlock.append(grid);
     wrap.append(filesBlock);
     if (detail.is_owner) {
-      const addForm = node4("form", "class-form");
-      const select = node4("select", null);
+      const addForm = node5("form", "class-form");
+      const select = node5("select", null);
       select.append(new Option(t("class.pickFile"), ""));
       for (const file of this._ownedLibrary)
         select.append(new Option(file.filename, String(file.id)));
-      const add = node4("button", "btn", t("class.addFile"));
+      const add = node5("button", "btn", t("class.addFile"));
       add.type = "submit";
       addForm.append(select, add);
       addForm.addEventListener("submit", async (event) => {
@@ -9430,15 +9841,15 @@ class Account {
       });
       wrap.append(addForm);
     }
-    const members = node4("section", "class-section");
-    members.append(node4("h4", null, `${t("class.members")} · ${detail.members_detail.length}`));
-    const list = node4("ul", "member-list");
+    const members = node5("section", "class-section");
+    members.append(node5("h4", null, `${t("class.members")} · ${detail.members_detail.length}`));
+    const list = node5("ul", "member-list");
     for (const member of detail.members_detail) {
-      const row = node4("li", "member");
-      const avatar = node4("span", "avatar small", initials(member.name));
+      const row = node5("li", "member");
+      const avatar = node5("span", "avatar small", initials(member.name));
       avatar.dataset.role = member.role;
-      const who = node4("span", "member-name", member.name);
-      const role = node4("span", "badge", t(`account.role.${member.role}`));
+      const who = node5("span", "member-name", member.name);
+      const role = node5("span", "badge", t(`account.role.${member.role}`));
       row.append(avatar, who, role);
       if (detail.is_owner && member.id !== this.user.id) {
         const remove = iconButton("btn small icon danger", "trash");
@@ -9461,9 +9872,9 @@ class Account {
     members.append(list);
     wrap.append(members);
     if (detail.is_owner) {
-      const logSection = node4("section", "class-section");
-      logSection.append(node4("h4", null, t("class.log")));
-      const logList = node4("ul", "member-list");
+      const logSection = node5("section", "class-section");
+      logSection.append(node5("h4", null, t("class.log")));
+      const logList = node5("ul", "member-list");
       logSection.append(logList);
       wrap.append(logSection);
       (async () => {
@@ -9471,27 +9882,27 @@ class Account {
           const entries = await this.api(`/api/audit?target_type=class&target_id=${detail.id}&limit=30`);
           logList.replaceChildren();
           if (!entries.length) {
-            logList.append(node4("li", "empty-note", t("class.logEmpty")));
+            logList.append(node5("li", "empty-note", t("class.logEmpty")));
             return;
           }
           for (const e of entries) {
-            const item = node4("li", "member");
-            const who = node4("span", "member-name", e.actor_name || "");
-            const action = node4("span", "muted", ` ${auditText(e.action)}`);
-            const when = node4("span", "muted small", ` · ${e.created_at}`);
+            const item = node5("li", "member");
+            const who = node5("span", "member-name", e.actor_name || "");
+            const action = node5("span", "muted", ` ${auditText(e.action)}`);
+            const when = node5("span", "muted small", ` · ${e.created_at}`);
             item.append(who, action, when);
             logList.append(item);
           }
         } catch (error) {
-          logList.replaceChildren(node4("li", "empty-note", error.message));
+          logList.replaceChildren(node5("li", "empty-note", error.message));
         }
       })();
     }
     if (detail.is_owner) {
-      const settings = node4("section", "class-section");
-      settings.append(node4("h4", null, t("class.settings")));
-      const settingsRow = node4("div", "pane-toolbar");
-      const archiveBtn = node4("button", "btn small", detail.status === "archived" ? t("class.unarchive") : t("class.archive"));
+      const settings = node5("section", "class-section");
+      settings.append(node5("h4", null, t("class.settings")));
+      const settingsRow = node5("div", "pane-toolbar");
+      const archiveBtn = node5("button", "btn small", detail.status === "archived" ? t("class.unarchive") : t("class.archive"));
       archiveBtn.type = "button";
       archiveBtn.addEventListener("click", async () => {
         try {
@@ -9505,7 +9916,7 @@ class Account {
           this.callbacks.toast?.(error.message, "error");
         }
       });
-      const regenBtn = node4("button", "btn small", t("class.regenerateCode"));
+      const regenBtn = node5("button", "btn small", t("class.regenerateCode"));
       regenBtn.type = "button";
       regenBtn.addEventListener("click", async () => {
         try {
@@ -9519,12 +9930,12 @@ class Account {
       settingsRow.append(archiveBtn, regenBtn);
       settings.append(settingsRow);
       wrap.append(settings);
-      const staffSection = node4("section", "class-section");
-      staffSection.append(node4("h4", null, `${t("class.staff")} · ${(detail.staff || []).length}`));
-      const staffList = node4("ul", "member-list");
+      const staffSection = node5("section", "class-section");
+      staffSection.append(node5("h4", null, `${t("class.staff")} · ${(detail.staff || []).length}`));
+      const staffList = node5("ul", "member-list");
       for (const s of detail.staff || []) {
-        const row = node4("li", "member");
-        row.append(node4("span", "member-name", s.name), node4("span", "badge", s.role));
+        const row = node5("li", "member");
+        row.append(node5("span", "member-name", s.name), node5("span", "badge", s.role));
         const remove = iconButton("btn small icon danger", "trash");
         remove.type = "button";
         remove.addEventListener("click", async () => {
@@ -9539,17 +9950,17 @@ class Account {
         staffList.append(row);
       }
       staffSection.append(staffList);
-      const addStaffForm = node4("form", "class-form");
-      const staffSelect = node4("select", null);
+      const addStaffForm = node5("form", "class-form");
+      const staffSelect = node5("select", null);
       staffSelect.append(new Option(t("class.pickFile"), ""));
       for (const m of detail.members_detail) {
         if (m.id === this.user.id)
           continue;
         staffSelect.append(new Option(m.name, String(m.id)));
       }
-      const staffRole = node4("select", null);
+      const staffRole = node5("select", null);
       staffRole.append(new Option("co_teacher", "co_teacher"), new Option("assistant", "assistant"), new Option("observer", "observer"));
-      const addStaffBtn = node4("button", "btn small", t("class.addStaff"));
+      const addStaffBtn = node5("button", "btn small", t("class.addStaff"));
       addStaffBtn.type = "submit";
       addStaffForm.append(staffSelect, staffRole, addStaffBtn);
       addStaffForm.addEventListener("submit", async (event) => {
@@ -9568,12 +9979,54 @@ class Account {
       });
       staffSection.append(addStaffForm);
       wrap.append(staffSection);
-      const groupsSection = node4("section", "class-section");
-      groupsSection.append(node4("h4", null, `${t("class.groups")} · ${(detail.groups || []).length}`));
-      const groupsList = node4("ul", "member-list");
+      const inviteSection = node5("section", "class-section");
+      inviteSection.append(node5("h4", null, t("hub.invite.title")));
+      const isLab = (detail.kind || "educational") === "research";
+      const inviteForm = node5("form", "class-form");
+      const inviteEmail = node5("input", null);
+      inviteEmail.type = "email";
+      inviteEmail.placeholder = t("hub.invite.email");
+      inviteEmail.required = true;
+      const inviteRole = node5("select", null);
+      for (const role of isLab ? ["researcher", "viewer"] : ["student", "viewer"]) {
+        inviteRole.append(new Option(t(`hub.role.${role}`), role));
+      }
+      const inviteDays = node5("input", null);
+      inviteDays.type = "number";
+      inviteDays.min = "1";
+      inviteDays.max = "60";
+      inviteDays.value = "7";
+      inviteDays.title = t("hub.invite.days");
+      const inviteBtn = node5("button", "btn small", t("hub.invite.create"));
+      inviteBtn.type = "submit";
+      const inviteOut = node5("p", "muted small", "");
+      inviteForm.append(inviteEmail, inviteRole, inviteDays, inviteBtn);
+      inviteForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        try {
+          const res = await this.api(`/api/hub/workspaces/${detail.id}/invites`, {
+            method: "POST",
+            body: {
+              email: inviteEmail.value.trim(),
+              role: inviteRole.value,
+              days: Number(inviteDays.value) || 7,
+              max_uses: 1
+            }
+          });
+          inviteOut.textContent = `${t("hub.invite.created", { email: res.email })} ${res.token}`;
+          inviteEmail.value = "";
+        } catch (error) {
+          this.callbacks.toast?.(error.message, "error");
+        }
+      });
+      inviteSection.append(inviteForm, inviteOut);
+      wrap.append(inviteSection);
+      const groupsSection = node5("section", "class-section");
+      groupsSection.append(node5("h4", null, `${t("class.groups")} · ${(detail.groups || []).length}`));
+      const groupsList = node5("ul", "member-list");
       for (const g of detail.groups || []) {
-        const row = node4("li", "member");
-        row.append(node4("span", "member-name", g.name), node4("span", "muted", `${g.members}`));
+        const row = node5("li", "member");
+        row.append(node5("span", "member-name", g.name), node5("span", "muted", `${g.members}`));
         const del = iconButton("btn small icon danger", "trash");
         del.type = "button";
         del.addEventListener("click", async () => {
@@ -9589,10 +10042,10 @@ class Account {
         groupsList.append(row);
       }
       groupsSection.append(groupsList);
-      const addGroupForm = node4("form", "class-form");
-      const groupName = node4("input", null);
+      const addGroupForm = node5("form", "class-form");
+      const groupName = node5("input", null);
       groupName.placeholder = t("class.createGroup");
-      const addGroupBtn = node4("button", "btn small", t("class.createGroup"));
+      const addGroupBtn = node5("button", "btn small", t("class.createGroup"));
       addGroupBtn.type = "submit";
       addGroupForm.append(groupName, addGroupBtn);
       addGroupForm.addEventListener("submit", async (event) => {
@@ -9613,20 +10066,20 @@ class Account {
       });
       groupsSection.append(addGroupForm);
       wrap.append(groupsSection);
-      const links = node4("div", "pane-toolbar");
-      const assignLink = node4("button", "btn small", t("class.assignments"));
+      const links = node5("div", "pane-toolbar");
+      const assignLink = node5("button", "btn small", t("class.assignments"));
       assignLink.type = "button";
       assignLink.addEventListener("click", () => {
         this._assignClassId = detail.id;
         this.setTab("assignments");
       });
-      const annLink = node4("button", "btn small", t("class.announcements"));
+      const annLink = node5("button", "btn small", t("class.announcements"));
       annLink.type = "button";
       annLink.addEventListener("click", () => {
         this._annClassId = detail.id;
         this.setTab("announcements");
       });
-      const progressLink = node4("button", "btn small", t("class.progress"));
+      const progressLink = node5("button", "btn small", t("class.progress"));
       progressLink.type = "button";
       progressLink.addEventListener("click", () => {
         this._progressClassId = detail.id;
@@ -9634,7 +10087,7 @@ class Account {
       });
       links.append(assignLink, annLink, progressLink);
       wrap.append(links);
-      const remove = node4("button", "btn danger wide", t("class.delete"));
+      const remove = node5("button", "btn danger wide", t("class.delete"));
       remove.type = "button";
       remove.addEventListener("click", async () => {
         if (!window.confirm(t("class.deleteConfirm", { name: detail.name })))
@@ -9662,31 +10115,31 @@ class Account {
     }
   }
   _renderMarks() {
-    const wrap = node4("div", "marks-pane");
+    const wrap = node5("div", "marks-pane");
     const file = this.currentFile;
     if (!file || !file.libraryId) {
-      wrap.append(node4("p", "empty-note", t("marks.openFile")));
+      wrap.append(node5("p", "empty-note", t("marks.openFile")));
       this.el.body.append(wrap);
       return;
     }
-    const head = node4("div", "marks-head");
-    head.append(node4("strong", null, file.filename || t("account.currentFile")), node4("span", "muted", t("marks.by", { name: this.user.name })));
-    const add = node4("button", "btn primary", this.user.role === "teacher" ? t("marks.add") : t("marks.teacherOnly"));
+    const head = node5("div", "marks-head");
+    head.append(node5("strong", null, file.filename || t("account.currentFile")), node5("span", "muted", t("marks.by", { name: this.user.name })));
+    const add = node5("button", "btn primary", this.user.role === "teacher" ? t("marks.add") : t("marks.teacherOnly"));
     add.type = "button";
     add.disabled = this.user.role !== "teacher";
     add.addEventListener("click", () => this.callbacks.onRequestAnnotate?.());
     head.append(add);
     wrap.append(head);
-    const list = node4("div", "marks-list");
+    const list = node5("div", "marks-list");
     const annotations = file.annotations || [];
     if (!annotations.length)
-      list.append(node4("p", "empty-note", t("account.empty.marks")));
+      list.append(node5("p", "empty-note", t("account.empty.marks")));
     annotations.forEach((mark, index) => {
-      const card = node4("article", "mark");
-      const indexBadge = node4("span", "mark-index", String(index + 1));
-      const body = node4("div", "mark-body");
+      const card = node5("article", "mark");
+      const indexBadge = node5("span", "mark-index", String(index + 1));
+      const body = node5("div", "mark-body");
       const area = Number(mark.width) > 0 && Number(mark.height) > 0;
-      body.append(node4("strong", null, mark.title), node4("span", "mark-coord", area ? t("marks.area", {
+      body.append(node5("strong", null, mark.title), node5("span", "mark-coord", area ? t("marks.area", {
         w: formatValue(mark.width),
         h: formatValue(mark.height),
         col: formatValue(mark.col),
@@ -9694,7 +10147,7 @@ class Account {
       }) : t("marks.point", {
         col: formatValue(mark.col),
         row: formatValue(mark.row)
-      })), ...mark.body ? [node4("p", null, mark.body)] : [], node4("span", "muted", t("marks.by", { name: mark.author_name })));
+      })), ...mark.body ? [node5("p", null, mark.body)] : [], node5("span", "muted", t("marks.by", { name: mark.author_name })));
       card.append(indexBadge, body);
       if (mark.author_id === this.user.id || file.ownerId === this.user.id) {
         const remove = iconButton("btn small icon danger", "trash");
@@ -9713,13 +10166,13 @@ class Account {
       list.append(card);
     });
     wrap.append(list);
-    wrap.append(node4("p", "hint", t("marks.hint")));
+    wrap.append(node5("p", "hint", t("marks.hint")));
     this.el.body.append(wrap);
   }
   async _renderNotifications() {
-    const wrap = node4("div", "notifications-pane");
-    const toolbar = node4("div", "pane-toolbar");
-    const readAll = node4("button", "btn small", t("notification.readAll"));
+    const wrap = node5("div", "notifications-pane");
+    const toolbar = node5("div", "pane-toolbar");
+    const readAll = node5("button", "btn small", t("notification.readAll"));
     readAll.type = "button";
     readAll.addEventListener("click", async () => {
       try {
@@ -9738,15 +10191,15 @@ class Account {
       this.callbacks.toast?.(error.message, "error");
     }
     if (!items.length) {
-      wrap.append(node4("p", "empty-note", t("notification.empty")));
+      wrap.append(node5("p", "empty-note", t("notification.empty")));
       this.el.body.append(wrap);
       return;
     }
-    const list = node4("div", "marks-list");
+    const list = node5("div", "marks-list");
     for (const n of items) {
-      const card = node4("article", `mark${n.read ? "" : " unread"}`);
-      const body = node4("div", "mark-body");
-      body.append(node4("strong", null, n.title), ...n.body ? [node4("p", null, n.body)] : [], node4("span", "muted", n.created_at));
+      const card = node5("article", `mark${n.read ? "" : " unread"}`);
+      const body = node5("div", "mark-body");
+      body.append(node5("strong", null, n.title), ...n.body ? [node5("p", null, n.body)] : [], node5("span", "muted", n.created_at));
       card.append(body);
       if (!n.read) {
         const btn = iconButton("btn small icon", "check");
@@ -9768,13 +10221,13 @@ class Account {
     this.el.body.append(wrap);
   }
   async _renderProgress() {
-    const wrap = node4("div", "progress-pane");
+    const wrap = node5("div", "progress-pane");
     if (!this.classes.length) {
-      wrap.append(node4("p", "empty-note", t("account.empty.classes")));
+      wrap.append(node5("p", "empty-note", t("account.empty.classes")));
       this.el.body.append(wrap);
       return;
     }
-    const select = node4("select", null);
+    const select = node5("select", null);
     for (const c of this.classes) {
       select.append(new Option(c.name, String(c.id)));
     }
@@ -9786,16 +10239,16 @@ class Account {
       this._progressClassId = Number(select.value);
       this.render();
     });
-    const toolbar = node4("div", "pane-toolbar");
+    const toolbar = node5("div", "pane-toolbar");
     toolbar.append(select);
-    const scenario = node4("button", "btn small", t("task.load"));
+    const scenario = node5("button", "btn small", t("task.load"));
     scenario.type = "button";
     scenario.title = t("task.intro");
     scenario.addEventListener("click", () => this.callbacks.onTaskScenario?.());
     toolbar.append(scenario);
     const cls = this.classes.find((c) => c.id === this._progressClassId);
     if (canManageClass(cls)) {
-      const exportBtn = node4("button", "btn small", t("class.exportCsv"));
+      const exportBtn = node5("button", "btn small", t("class.exportCsv"));
       exportBtn.type = "button";
       exportBtn.addEventListener("click", async () => {
         try {
@@ -9830,22 +10283,22 @@ class Account {
         this.callbacks.toast?.(error.message, "error");
       }
       if (data) {
-        const table = node4("table", "progress-table");
-        const thead = node4("thead");
-        const headRow = node4("tr");
-        headRow.append(node4("th", null, t("account.name")));
+        const table = node5("table", "progress-table");
+        const thead = node5("thead");
+        const headRow = node5("tr");
+        headRow.append(node5("th", null, t("account.name")));
         for (const a of data.assignments) {
-          headRow.append(node4("th", null, a.title));
+          headRow.append(node5("th", null, a.title));
         }
         thead.append(headRow);
         table.append(thead);
-        const tbody = node4("tbody");
+        const tbody = node5("tbody");
         for (const s of data.students) {
-          const row = node4("tr");
-          row.append(node4("td", null, s.student_name));
+          const row = node5("tr");
+          row.append(node5("td", null, s.student_name));
           for (const a of data.assignments) {
             const task = s.tasks[a.id] || {};
-            const cell = node4("td", null, statusText(task.status || "not_started"));
+            const cell = node5("td", null, statusText(task.status || "not_started"));
             if (task.grade != null)
               cell.textContent += ` (${task.grade})`;
             row.append(cell);
@@ -9862,13 +10315,13 @@ class Account {
       } catch (error) {
         this.callbacks.toast?.(error.message, "error");
       }
-      const list = node4("div", "marks-list");
+      const list = node5("div", "marks-list");
       if (!data.length)
-        list.append(node4("p", "empty-note", t("account.empty.marks")));
+        list.append(node5("p", "empty-note", t("account.empty.marks")));
       for (const item of data) {
-        const card = node4("article", "mark");
-        const body = node4("div", "mark-body");
-        body.append(node4("strong", null, item.title), node4("span", null, `${t("progress.status")}: ${statusText(item.status)}${item.overdue ? " (" + t("assignment.overdue") + ")" : ""}`), ...item.grade != null ? [node4("span", null, `${t("progress.grade")}: ${item.grade}`)] : [], ...item.deadline ? [node4("span", "muted", item.deadline)] : []);
+        const card = node5("article", "mark");
+        const body = node5("div", "mark-body");
+        body.append(node5("strong", null, item.title), node5("span", null, `${t("progress.status")}: ${statusText(item.status)}${item.overdue ? " (" + t("assignment.overdue") + ")" : ""}`), ...item.grade != null ? [node5("span", null, `${t("progress.grade")}: ${item.grade}`)] : [], ...item.deadline ? [node5("span", "muted", item.deadline)] : []);
         card.append(body);
         list.append(card);
       }
@@ -9877,33 +10330,33 @@ class Account {
     this.el.body.append(wrap);
   }
   async _renderAudit() {
-    const wrap = node4("div", "audit-pane");
-    wrap.append(node4("h3", null, t("account.tab.audit")));
+    const wrap = node5("div", "audit-pane");
+    wrap.append(node5("h3", null, t("account.tab.audit")));
     let entries = [];
     try {
       entries = await this.api("/api/audit?limit=200");
     } catch (err) {
-      wrap.append(node4("p", "empty-note", err?.message || "error"));
+      wrap.append(node5("p", "empty-note", err?.message || "error"));
       this.el.body.append(wrap);
       return;
     }
     if (!Array.isArray(entries) || !entries.length) {
-      wrap.append(node4("p", "empty-note", t("account.empty.audit") || "Логов пока нет"));
+      wrap.append(node5("p", "empty-note", t("account.empty.audit") || "Логов пока нет"));
       this.el.body.append(wrap);
       return;
     }
-    const list = node4("div", "audit-list");
+    const list = node5("div", "audit-list");
     entries.forEach((e) => {
-      const card = node4("article", "audit-entry");
-      const head = node4("div", "audit-head");
-      head.append(node4("strong", null, e.actor_name || (e.actor_id != null ? `#${e.actor_id}` : "—")), node4("span", "muted", ` ${auditText(e.action)}`));
-      const meta = node4("div", "audit-meta muted");
-      meta.append(node4("span", null, `${e.target_type || ""}${e.target_id != null ? " #" + e.target_id : ""}`), node4("span", null, ` · ${e.created_at || ""}`));
+      const card = node5("article", "audit-entry");
+      const head = node5("div", "audit-head");
+      head.append(node5("strong", null, e.actor_name || (e.actor_id != null ? `#${e.actor_id}` : "—")), node5("span", "muted", ` ${auditText(e.action)}`));
+      const meta = node5("div", "audit-meta muted");
+      meta.append(node5("span", null, `${e.target_type || ""}${e.target_id != null ? " #" + e.target_id : ""}`), node5("span", null, ` · ${e.created_at || ""}`));
       card.append(head, meta);
       if (e.details && e.details !== "{}") {
         try {
           const d = JSON.parse(e.details);
-          const pre = node4("pre", "audit-details", JSON.stringify(d, null, 2));
+          const pre = node5("pre", "audit-details", JSON.stringify(d, null, 2));
           card.append(pre);
         } catch (err) {}
       }
@@ -9913,13 +10366,13 @@ class Account {
     this.el.body.append(wrap);
   }
   async _renderAssignments() {
-    const wrap = node4("div", "assignments-pane");
+    const wrap = node5("div", "assignments-pane");
     if (!this.classes.length) {
-      wrap.append(node4("p", "empty-note", t("account.empty.classes")));
+      wrap.append(node5("p", "empty-note", t("account.empty.classes")));
       this.el.body.append(wrap);
       return;
     }
-    const select = node4("select", null);
+    const select = node5("select", null);
     for (const c of this.classes)
       select.append(new Option(c.name, String(c.id)));
     if (this._assignClassId)
@@ -9930,12 +10383,12 @@ class Account {
       this._assignClassId = Number(select.value);
       this.render();
     });
-    const toolbar = node4("div", "pane-toolbar");
+    const toolbar = node5("div", "pane-toolbar");
     toolbar.append(select);
     const cls = this.classes.find((c) => c.id === this._assignClassId);
     const manager = canManageClass(cls);
     if (manager) {
-      const createBtn = node4("button", "btn primary small", t("assignment.create"));
+      const createBtn = node5("button", "btn primary small", t("assignment.create"));
       createBtn.type = "button";
       createBtn.addEventListener("click", () => this._createAssignmentDialog());
       toolbar.append(createBtn);
@@ -9947,20 +10400,20 @@ class Account {
     } catch (error) {
       this.callbacks.toast?.(error.message, "error");
     }
-    const list = node4("div", "marks-list");
+    const list = node5("div", "marks-list");
     if (!items.length)
-      list.append(node4("p", "empty-note", t("account.empty.marks")));
+      list.append(node5("p", "empty-note", t("account.empty.marks")));
     for (const a of items) {
-      const card = node4("article", "mark");
-      const body = node4("div", "mark-body");
-      body.append(node4("strong", null, a.title), ...a.description ? [node4("p", null, a.description)] : [], node4("span", "muted", `${statusText(a.status)}${a.deadline ? " · " + a.deadline : ""}`));
+      const card = node5("article", "mark");
+      const body = node5("div", "mark-body");
+      body.append(node5("strong", null, a.title), ...a.description ? [node5("p", null, a.description)] : [], node5("span", "muted", `${statusText(a.status)}${a.deadline ? " · " + a.deadline : ""}`));
       card.append(body);
-      const open = node4("button", "btn small", t("account.open"));
+      const open = node5("button", "btn small", t("account.open"));
       open.type = "button";
       open.addEventListener("click", () => this._openAssignment(a.id));
       card.append(open);
       if (manager) {
-        const pub = node4("button", "btn small", a.status === "draft" ? t("assignment.publish") : t("assignment.close"));
+        const pub = node5("button", "btn small", a.status === "draft" ? t("assignment.publish") : t("assignment.close"));
         pub.type = "button";
         pub.addEventListener("click", async () => {
           try {
@@ -9988,18 +10441,18 @@ class Account {
       this.callbacks.toast?.(error.message, "error");
       return;
     }
-    const wrap = node4("div", "assignment-detail");
-    const back = node4("button", "btn ghost small", `← ${t("class.back")}`);
+    const wrap = node5("div", "assignment-detail");
+    const back = node5("button", "btn ghost small", `← ${t("class.back")}`);
     back.type = "button";
     back.addEventListener("click", () => this.render());
     wrap.append(back);
-    wrap.append(node4("h3", null, a.title));
+    wrap.append(node5("h3", null, a.title));
     if (a.description)
-      wrap.append(node4("p", null, a.description));
+      wrap.append(node5("p", null, a.description));
     if (a.instructions)
-      wrap.append(node4("p", "hint", a.instructions));
+      wrap.append(node5("p", "hint", a.instructions));
     if (a.materials?.length) {
-      const mats = node4("div", "library-grid compact");
+      const mats = node5("div", "library-grid compact");
       for (const m of a.materials)
         mats.append(this._libraryCard(m));
       wrap.append(mats);
@@ -10007,7 +10460,7 @@ class Account {
     const cls = this.classes.find((c) => c.id === a.class_id);
     const manager = canManageClass(cls);
     if (!manager) {
-      const submitBtn = node4("button", "btn primary", t("assignment.submit"));
+      const submitBtn = node5("button", "btn primary", t("assignment.submit"));
       submitBtn.type = "button";
       submitBtn.addEventListener("click", async () => {
         try {
@@ -10024,13 +10477,13 @@ class Account {
       wrap.append(submitBtn);
     }
     if (manager && a.submissions?.length) {
-      const list = node4("div", "marks-list");
+      const list = node5("div", "marks-list");
       for (const s of a.submissions) {
-        const card = node4("article", "mark");
-        const body = node4("div", "mark-body");
-        body.append(node4("strong", null, s.student_name), node4("span", null, `${statusText(s.status)}${s.grade != null ? " · " + s.grade : ""}`), ...s.feedback ? [node4("p", null, s.feedback)] : []);
+        const card = node5("article", "mark");
+        const body = node5("div", "mark-body");
+        body.append(node5("strong", null, s.student_name), node5("span", null, `${statusText(s.status)}${s.grade != null ? " · " + s.grade : ""}`), ...s.feedback ? [node5("p", null, s.feedback)] : []);
         card.append(body);
-        const gradeBtn = node4("button", "btn small", t("assignment.grade"));
+        const gradeBtn = node5("button", "btn small", t("assignment.grade"));
         gradeBtn.type = "button";
         gradeBtn.addEventListener("click", async () => {
           const grade = window.prompt(t("progress.grade"), s.grade ?? "");
@@ -10070,13 +10523,13 @@ class Account {
     }).catch((e) => this.callbacks.toast?.(e.message, "error"));
   }
   async _renderAnnouncements() {
-    const wrap = node4("div", "announcements-pane");
+    const wrap = node5("div", "announcements-pane");
     if (!this.classes.length) {
-      wrap.append(node4("p", "empty-note", t("account.empty.classes")));
+      wrap.append(node5("p", "empty-note", t("account.empty.classes")));
       this.el.body.append(wrap);
       return;
     }
-    const select = node4("select", null);
+    const select = node5("select", null);
     for (const c of this.classes)
       select.append(new Option(c.name, String(c.id)));
     if (this._annClassId)
@@ -10087,12 +10540,12 @@ class Account {
       this._annClassId = Number(select.value);
       this.render();
     });
-    const toolbar = node4("div", "pane-toolbar");
+    const toolbar = node5("div", "pane-toolbar");
     toolbar.append(select);
     const cls = this.classes.find((c) => c.id === this._annClassId);
     const manager = canManageClass(cls);
     if (manager) {
-      const createBtn = node4("button", "btn primary small", t("announcement.create"));
+      const createBtn = node5("button", "btn primary small", t("announcement.create"));
       createBtn.type = "button";
       createBtn.addEventListener("click", async () => {
         const title = window.prompt(t("announcement.title"), "");
@@ -10118,13 +10571,13 @@ class Account {
     } catch (error) {
       this.callbacks.toast?.(error.message, "error");
     }
-    const list = node4("div", "marks-list");
+    const list = node5("div", "marks-list");
     if (!items.length)
-      list.append(node4("p", "empty-note", t("account.empty.marks")));
+      list.append(node5("p", "empty-note", t("account.empty.marks")));
     for (const a of items) {
-      const card = node4("article", "mark");
-      const body = node4("div", "mark-body");
-      body.append(node4("strong", null, a.title), ...a.body ? [node4("p", null, a.body)] : [], node4("span", "muted", `${a.author_name} · ${a.created_at}`));
+      const card = node5("article", "mark");
+      const body = node5("div", "mark-body");
+      body.append(node5("strong", null, a.title), ...a.body ? [node5("p", null, a.body)] : [], node5("span", "muted", `${a.author_name} · ${a.created_at}`));
       card.append(body);
       if (manager) {
         const del = iconButton("btn small icon danger", "trash");
@@ -11647,7 +12100,7 @@ function applyTheme(theme) {
   if (!el.colorDialog.hidden)
     drawHistogram();
 }
-function node5(tag, className, text) {
+function node6(tag, className, text) {
   const element = document.createElement(tag);
   if (className)
     element.className = className;
@@ -11682,25 +12135,25 @@ function renderTask() {
   el.taskContent.replaceChildren();
   if (!taskScenario)
     return;
-  const title = node5("h3", null, taskScenario.title || t("task.title"));
+  const title = node6("h3", null, taskScenario.title || t("task.title"));
   el.taskContent.append(title);
   if (taskScenario.description)
-    el.taskContent.append(node5("p", "muted", taskScenario.description));
+    el.taskContent.append(node6("p", "muted", taskScenario.description));
   const steps = Array.isArray(taskScenario.steps) ? taskScenario.steps : [];
   const step = steps[taskStep];
   if (!step) {
-    el.taskContent.append(node5("p", null, t("task.done")));
+    el.taskContent.append(node6("p", null, t("task.done")));
     return;
   }
-  el.taskContent.append(node5("p", null, `${taskStep + 1}/${steps.length}: ${step.instruction || ""}`));
-  const check = node5("button", "btn", t("task.check"));
+  el.taskContent.append(node6("p", null, `${taskStep + 1}/${steps.length}: ${step.instruction || ""}`));
+  const check = node6("button", "btn", t("task.check"));
   check.type = "button";
   check.addEventListener("click", () => checkTaskStep(step));
   el.taskContent.append(check);
-  const result = node5("p", "muted", "");
+  const result = node6("p", "muted", "");
   result.id = "task-result";
   el.taskContent.append(result);
-  const next = node5("button", "btn ghost", t("task.next"));
+  const next = node6("button", "btn ghost", t("task.next"));
   next.type = "button";
   next.addEventListener("click", () => {
     if (taskStep < steps.length - 1) {
@@ -12866,7 +13319,7 @@ async function boot() {
           el.taskDialog.hidden = false;
       },
       cmap: () => state.cmap,
-      getFile: () => ({ sessionId: state.sessionId, filename: state.filename }),
+      getFile: () => ({ sessionId: state.sessionId, filename: state.filename, libraryId: state.libraryId }),
       onWorkspace: (workspace) => {
         document.body.dataset.workspaceKind = workspace?.kind || "personal";
       },
