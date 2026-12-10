@@ -1,7 +1,7 @@
 # Аккаунты: научно-образовательный хаб
 
-Документ описывает новую систему аккаунтов. Код: `backend/accounts/hub.py`,
-`backend/api/hub_routes.py`, `frontend/js/hub.js`, правки в `frontend/js/account.js`.
+Документ описывает систему аккаунтов. Код: `backend/accounts/core.py`,
+`backend/api/account_routes.py`, `frontend/js/account.js`.
 
 Глобальная роль аккаунта (`users.role`) больше не даёт прав. Права считаются от
 контекста: `personal` (личная библиотека), `lab` (лаборатория), `class`
@@ -179,22 +179,12 @@ stateDiagram-v2
 | `GET|POST /collections`, `POST /collections/{id}/items` | вход | Коллекции ссылок на публичные файлы. |
 | `POST /guest/claim` | вход | Сохранить открытый гостем файл. |
 
-### Middleware
+### Контекст и права
 
-`HubContextMiddleware` (`backend/api/hub_routes.py`) на каждом запросе к
-`/api/hub`:
-
-1. Читает `Authorization: Bearer`, находит аккаунт по SHA-256 токена.
-2. Разбирает `X-StarView-Context` в `(kind, workspace_id)`.
-3. Кладёт в `request.state`: `actor`, `context_kind`, `context_id`.
-4. Не отказывает сама: отказ формирует маршрут через `hub.context()` и
-   `hub.require_cap()`.
-
-`hub.context()` проверяет тип пространства (`LAB`/`CLASS`), участие аккаунта и
-возвращает роль и набор возможностей. `hub.require_cap()` сравнивает
-возможность с `ROLE_MATRIX`. Видимость конкретных файлов дополнительно
-проверяет `hub.can_read_file()` / SQL в `hub.list_files()`: студент CLASS не
-получает чужих строк вообще, а не получает отказ после выборки.
+Права считаются от контекста через `backend/accounts/core.py`:
+`context()` возвращает роль и набор возможностей, `require_cap()` сравнивает
+возможность с `ROLE_MATRIX`. Видимость файлов проверяет SQL в `list_files()`:
+студент CLASS не получает чужих строк вообще, а не получает отказ после выборки.
 
 Коды ответов: `401` — нет входа, `404` — пространство или файл недоступны
 (намеренно не `403`, чтобы не раскрывать существование), `400` — нет
