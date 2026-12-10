@@ -29,7 +29,6 @@ async function ensureSurfaceModule() {
 }
 import { MapView } from "./map.js";
 import { Gallery } from "./gallery.js";
-import { LibraryDialog } from "./library.js";
 import { AnalysisPanel } from "./analysis.js";
 import { SurfaceAnalysisPanel } from "./surface-analysis.js";
 import { ProfilePanel, formatLength, formatValue } from "./profile.js";
@@ -366,7 +365,6 @@ const APP_VERSION = "1.1-edu";
 let surface = null;
 let map = null;
 let gallery = null;
-let libraryDialog = null;
 let analysisPanel = null;
 let surfacePanel = null;
 let profilePanel = null;
@@ -700,17 +698,15 @@ function annotationFile() {
 
 function updateAccountContext() {
   if (!account) return;
-  const canAnnotate = Boolean(
-    account.user && account.user.role === "teacher" && state.libraryId,
-  );
+  const canAnnotate = Boolean(account.user && state.libraryId);
   el.annotateBtn.hidden = !canAnnotate;
-  el.saveLibraryBtn.hidden = !account.user || !state.sessionId;
+  el.saveLibraryBtn.hidden = !state.sessionId || Boolean(state.libraryId);
   account.setFile(annotationFile());
 }
 
 function startAnnotation() {
-  if (!account?.user || account.user.role !== "teacher") {
-    showToast(t("marks.teacherOnly"), "error");
+  if (!account?.user) {
+    account?.openAuth("login");
     return;
   }
   if (!state.libraryId) {
@@ -966,7 +962,15 @@ async function applyUpload(result, options = {}) {
   state.geometryChannel = result.default_channel;
   state.overlayChannel = null;
   state.libraryId = result.library_id || null;
-  state.annotations = result.annotations || [];
+  // Пины хранятся в координатах поверхности X/Y; карта рисует col/row.
+  state.annotations = (result.annotations || []).map((pin) => ({
+    ...pin,
+    col: pin.col ?? pin.x ?? 0,
+    row: pin.row ?? pin.y ?? 0,
+    width: pin.width || 0,
+    height: pin.height || 0,
+    author_name: pin.author_name || "",
+  }));
   state.libraryOwnerId = result.library ? result.library.owner_id : null;
 
   renderChannels();
@@ -1158,7 +1162,6 @@ function openMarkDialog(mark) {
   const user = account?.user;
   const canManage = Boolean(
     user &&
-      user.role === "teacher" &&
       state.libraryId &&
       (user.is_admin || mark.author_id === user.id || state.libraryOwnerId === user.id),
   );
@@ -1177,7 +1180,7 @@ async function deleteCurrentMark() {
   if (!currentMark) return;
   if (!window.confirm(t("marks.deleteConfirm", { title: currentMark.title || "" }))) return;
   try {
-    await account.api(`/api/annotations/${currentMark.id}`, { method: "DELETE" });
+    await account.api(`/api/pins/${currentMark.id}`, { method: "DELETE" });
     state.annotations = state.annotations.filter((mark) => mark.id !== currentMark.id);
     map.setAnnotations(state.annotations);
     if (surface) surface.setAnnotations(state.annotations);
@@ -1518,7 +1521,7 @@ function showHelpArticle(id) {
 function renderHelp() {
   if (!el.helpNav || !el.helpArticle) return;
   const tree = helpFor(getLang());
-  if (el.helpIntro) el.helpIntro.textContent = tree.intro;
+  if (el.helpIntro) { el.helpIntro.textContent = tree.intro || ""; el.helpIntro.hidden = !tree.intro; }
   el.helpNav.replaceChildren();
   for (const group of tree.groups) {
     const box = document.createElement("div");
@@ -1585,7 +1588,6 @@ function applyLanguage(code) {
   if (!el.commandPalette.hidden) renderCommands(el.commandInput.value);
   renderParameters(state.lastParams, state.paramsScope);
   if (account && account.user) account.render();
-  if (libraryDialog?.isOpen) libraryDialog.render();
   el.gallerySearch.placeholder = t("gallery.search");
   el.commandInput.placeholder = t("command.placeholder");
 }
@@ -1986,20 +1988,14 @@ function openFolderPicker() {
 
 /** Открыть окно библиотеки: файлы на сервере, загрузка и публикация. */
 function openLibrary() {
-  if (!account?.user) {
-    showToast(t("library.authRequired"), "error");
-    account?.open("profile");
-    return;
-  }
-  libraryDialog?.show();
+  account?.openLibrary();
 }
 
 /** Показать файл из библиотеки в сцене (из кабинета или из диалога). */
 async function openLibraryItem(item) {
   try {
-    const result = await account.api(`/api/library/${item.id}/open`);
+    const result = await account.api(`/api/files/${item.id}/open`);
     applyUpload(result);
-    libraryDialog?.close();
     account.close();
     setStatus("status.opened", { name: result.filename }, "ok");
     showToast(t("status.opened", { name: result.filename }), "success");
@@ -2297,7 +2293,7 @@ function bindEvents() {
     el.colorDialog.hidden = true;
   });
 
-  el.btnSettings.addEventListener("click", () => {
+  el.btnSettings?.addEventListener("click", () => {
     el.settingsDialog.hidden = false;
     if (el.settingsApiBase) {
       el.settingsApiBase.value = localStorage.getItem("starviewApiBase") || document.querySelector('meta[name="starview-api-base"]')?.content?.trim() || "";
@@ -2429,7 +2425,6 @@ function bindEvents() {
       el.docsDialog.hidden = true;
       el.taskDialog.hidden = true;
       el.markDialog.hidden = true;
-      libraryDialog?.close();
       account?.close();
       account?.closeAnnotationDialog();
       closeCommands();
@@ -2843,14 +2838,27 @@ async function boot() {
       // libraryId показывает, что файл уже лежит в библиотеке: гостевое
       // сохранение такого файла создало бы лишнюю копию.
       getFile: () => ({ sessionId: state.sessionId, filename: state.filename, libraryId: state.libraryId }),
+      getMeasurements: () => state.lastParams || {},
+      onSaved: (record) => {
+        state.libraryId = record.id;
+        state.libraryOwnerId = record.owner_id;
+        account.setFile(annotationFile());
+        updateAccountContext();
+      },
+      onClaimed: (record) => {
+        state.libraryId = record.id;
+        state.libraryOwnerId = record.owner_id;
+        account.setFile(annotationFile());
+        updateAccountContext();
+      },
       onWorkspace: (workspace) => {
         document.body.dataset.workspaceKind = workspace?.kind || "personal";
       },
       onAuthChange: (user) => {
         state.user = user;
         updateAccountContext();
-        // После выхода серверные файлы недоступны — окно библиотеки закрываем.
-        if (!user) libraryDialog?.close();
+        // Гость открыл локальный скан и вошёл — сохраняем работу как v.0 Raw.
+        if (user && state.sessionId && !state.libraryId) account.claimSession?.(state.sessionId);
       },
       onOpenLibrary: (item) => openLibraryItem(item),
       onRequestAnnotate: () => startAnnotation(),
@@ -2877,35 +2885,8 @@ async function boot() {
         surface.setAnnotations(state.annotations);
         account.setFile(annotationFile());
         account.render();
-        if (libraryDialog?.isOpen) libraryDialog.load();
       },
     },
-  });
-
-  libraryDialog = new LibraryDialog({
-    dialog: el.libraryDialog,
-    grid: el.libraryGrid,
-    empty: el.libraryEmpty,
-    count: el.libraryCount,
-    search: el.librarySearch,
-    sort: el.librarySort,
-    addBtn: el.libraryAdd,
-    localBtn: el.libraryLocal,
-    folderBtn: el.librarySaveFolder,
-    folderInput: el.libraryFolderInput,
-    foldersEl: el.libraryFolders,
-    foldersList: el.libraryFoldersList,
-    foldersCount: el.libraryFoldersCount,
-    crumbsEl: el.libraryCrumbs,
-    barEl: el.libraryBar,
-    closeBtn: el.libraryClose,
-    input: el.libraryInput,
-    status: el.libraryStatus,
-    request: (path, options) => account.api(path, options),
-    onOpen: (item) => openLibraryItem(item),
-    onLocal: openFolderWithSave,
-    toast: showToast,
-    getColor: () => palette(state.cmap),
   });
 
   analysisPanel = new AnalysisPanel({

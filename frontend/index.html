@@ -50,54 +50,46 @@
       <span class="brand-name">StarView<span class="brand-suffix">Studio</span></span>
     </div>
 
-    <div class="workspace-switcher" id="workspace-bar" hidden>
-      <button type="button" class="workspace-current" id="workspace-current" data-i18n-title="workspace.switch" aria-haspopup="menu" aria-expanded="false">
-        <span class="workspace-icon" aria-hidden="true">●</span>
-        <span class="workspace-text"><span class="workspace-name">—</span><span class="workspace-role"></span></span>
-        <span class="workspace-caret" aria-hidden="true">▾</span>
-      </button>
-      <div class="workspace-menu" id="workspace-menu" role="menu" hidden></div>
-    </div>
-
     <div class="crumb" id="crumb">
       <span class="crumb-file">—</span>
     </div>
 
     <div class="topbar-actions">
       <button class="btn primary" id="btn-open"><span data-i18n="app.open">Открыть .spm</span></button>
-
       <span class="topbar-sep" aria-hidden="true"></span>
+
+      <div class="ws-switch" id="hub-workspace" hidden>
+        <button type="button" class="ws-current" id="hub-workspace-button" aria-haspopup="menu" aria-expanded="false">
+          <span class="ws-label" id="hub-workspace-label">Личная библиотека</span>
+          <span class="ws-kind hub-mono" id="hub-workspace-kind" hidden></span>
+          <span class="ws-caret" aria-hidden="true">▾</span>
+        </button>
+      </div>
+
+      <button class="btn icon" id="btn-library" data-i18n-title="library.title" data-i18n-aria="library.title" title="Библиотека" aria-label="Библиотека">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+          <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.25 1.6.7L11.5 7H18a3 3 0 0 1 3 3v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          <path d="M9.2 12.4h5.6M12 9.6v5.6"></path>
+        </svg>
+      </button>
+      <button class="btn icon" id="hub-globe" title="Публичный репозиторий" aria-label="Публичный репозиторий">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="8.4"></circle>
+          <path d="M3.6 12h16.8M12 3.6c2.2 2.3 3.3 5.2 3.3 8.4S14.2 18.1 12 20.4C9.8 18.1 8.7 15.2 8.7 12S9.8 5.9 12 3.6z"></path>
+        </svg>
+      </button>
+      <button class="btn icon" id="btn-help" data-i18n-title="app.help" data-i18n-aria="app.help">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"></circle><path d="M9.3 9.3a2.7 2.7 0 1 1 4 2.4c-.8.5-1.3 1.1-1.3 2.1"></path><path d="M12 17.1h.01"></path></svg>
+      </button>
+      <button class="btn icon" id="btn-task" data-i18n-title="app.task" data-i18n-aria="app.task" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.6" y="4.4" width="14.8" height="15.2" rx="2.2"></rect><path d="m8.6 12.2 2.5 2.5 4.3-4.4"></path></svg>
+      </button>
 
       <button class="btn account-btn" id="btn-account" data-i18n-title="account.title">
         <span class="avatar" id="account-avatar" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8.4" r="3.5"></circle><path d="M4.8 19.6a7.2 7.2 0 0 1 14.4 0"></path></svg>
         </span>
         <span id="account-name" data-i18n="account.signin">Войти</span>
-      </button>
-
-      <button class="btn icon" id="btn-task" data-i18n-title="app.task" data-i18n-aria="app.task" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.6" y="4.4" width="14.8" height="15.2" rx="2.2"></rect><path d="m8.6 12.2 2.5 2.5 4.3-4.4"></path></svg>
-      </button>
-      <button class="btn icon" id="btn-help" data-i18n-title="app.help" data-i18n-aria="app.help">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"></circle><path d="M9.3 9.3a2.7 2.7 0 1 1 4 2.4c-.8.5-1.3 1.1-1.3 2.1"></path><path d="M12 17.1h.01"></path></svg>
-      </button>
-      <button class="btn icon" id="btn-library" data-i18n-title="library.title" data-i18n-aria="library.title">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
-          <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.25 1.6.7L11.5 7H18a3 3 0 0 1 3 3v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-          <path d="M9.2 12.4h5.6M12 9.6v5.6"></path>
-        </svg>
-      </button>
-      <button class="btn icon" id="btn-analysis" data-i18n-title="analysis.title" data-i18n-aria="analysis.title">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
-          <path d="M9.2 3.8c2.6 0 4.6 1.7 4.6 3.9s-2 3.9-4.6 3.9S4.6 9.9 4.6 7.7 6.6 3.8 9.2 3.8z"></path>
-          <path d="M16.4 12.6c2 0 3.6 1.4 3.6 3.3s-1.6 3.3-3.6 3.3-3.6-1.4-3.6-3.3 1.6-3.3 3.6-3.3z"></path>
-          <path d="M7.2 13.8c1.7 0 3.1 1.3 3.1 2.9s-1.4 2.9-3.1 2.9S4.1 18.3 4.1 16.7s1.4-2.9 3.1-2.9z"></path>
-        </svg>
-      </button>
-      <button class="btn icon" id="btn-settings" data-i18n-title="app.settings" data-i18n-aria="app.settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3.6 9h8.9M16.9 9h3.5M3.6 15h3.5M11.4 15h9"></path><circle cx="14.7" cy="9" r="2.2"></circle><circle cx="8.8" cy="15" r="2.2"></circle>
-        </svg>
       </button>
     </div>
   </header>
@@ -176,6 +168,7 @@
     <div class="resizer" data-resize="sidebar" role="separator" aria-orientation="vertical" tabindex="0"></div>
 
     <section class="stage" id="stage" data-view="split" tabindex="-1" aria-label="Сцена 3D/2D" data-i18n-aria="a11y.scene">
+      <div class="class-bar" id="class-bar" hidden></div>
       <div class="stage-drop-hint" data-i18n="stage.drop" aria-hidden="true">Отпустите, чтобы открыть</div>
       <header class="stage-readout">
         <div class="readout-left">
@@ -629,58 +622,6 @@
     </div>
   </div>
 
-  <div class="dialog" id="library-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="library-title">
-    <div class="dialog-box gallery-box movable">
-      <header class="dialog-head library-resizer">
-        <div class="dialog-head-text">
-          <h2 class="dialog-title" id="library-title" data-i18n="library.title">Библиотека</h2>
-          <p class="dialog-sub" id="library-count" data-i18n="library.subtitle">Файлы на сервере: открыть и опубликовать</p>
-        </div>
-        <div class="dialog-head-actions">
-          <label class="search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-              <circle cx="11" cy="11" r="6"></circle>
-              <path d="M20 20l-4.2-4.2"></path>
-            </svg>
-            <input id="library-search" type="search" data-i18n-placeholder="library.search" placeholder="Поиск по имени" autocomplete="off">
-          </label>
-          <label class="sort">
-            <span data-i18n="gallery.sort">Сортировка</span>
-            <select id="library-sort">
-              <option value="date" data-i18n="library.sort.date">Сначала новые</option>
-              <option value="name" data-i18n="library.sort.name">По имени</option>
-              <option value="size" data-i18n="library.sort.size">По размеру</option>
-            </select>
-          </label>
-          <button class="btn primary" id="library-add"><span data-i18n="library.add">Добавить файл</span></button>
-          <button class="btn ghost" id="library-save-folder"><span data-i18n="library.saveFolder">Сохранить папку</span></button>
-          <button class="btn ghost" id="library-local"><span data-i18n="library.local">Локальная папка</span></button>
-          <button class="btn icon" id="library-close" data-i18n-aria="app.close" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg></button>
-        </div>
-      </header>
-      <div class="library-layout">
-        <aside class="library-folders" id="library-folders" hidden>
-          <div class="library-folders-head">
-            <span data-i18n="library.foldersMenu">Папки</span>
-            <span class="library-folders-count" id="library-folders-count"></span>
-          </div>
-          <div class="library-folders-list" id="library-folders-list"></div>
-        </aside>
-        <div class="library-main">
-          <div class="library-bar" id="library-bar" hidden>
-            <div class="library-crumbs" id="library-crumbs"></div>
-          </div>
-          <div class="library-grid" id="library-grid"></div>
-          <div class="gallery-empty" id="library-empty" data-i18n="library.empty">Библиотека пуста — добавьте файл .spm</div>
-        </div>
-      </div>
-      <footer class="dialog-foot">
-        <span id="library-status"></span>
-        <span class="hint" data-i18n="library.footerHint">Кнопка с глазом публикует файл — его увидят другие пользователи.</span>
-      </footer>
-    </div>
-  </div>
-
   <div class="palette" id="command-palette" hidden role="dialog" aria-modal="true" data-i18n-aria="command.title">
     <div class="palette-box movable movable-header">
       <input id="command-input" class="palette-input" data-i18n-placeholder="command.placeholder" placeholder="Команда или палитра…" autocomplete="off">
@@ -835,33 +776,6 @@
     </div>
   </div>
 
-  <div class="dialog" id="account-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="account-title">
-    <div class="dialog-box cabinet-box movable">
-      <header class="dialog-head">
-        <div class="dialog-head-text">
-          <h2 class="dialog-title" data-i18n="account.title">Личный кабинет</h2>
-          <p class="dialog-sub" data-i18n="account.subtitle">Библиотека, классы и пометки преподавателя</p>
-        </div>
-        <div class="dialog-head-actions">
-          <button class="btn icon" id="account-close" data-i18n-aria="app.close" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg></button>
-        </div>
-      </header>
-      <nav class="cabinet-tabs" id="cabinet-tabs">
-        <button data-tab="activity" data-i18n="account.tab.activity">Активность</button>
-        <button data-tab="profile" class="active" data-i18n="account.tab.profile">Профиль</button>
-        <button data-tab="published" data-i18n="account.tab.published">Файлы</button>
-        <button data-tab="classes" data-i18n="account.tab.classes">Классы</button>
-        <button data-tab="assignments" data-i18n="account.tab.assignments">Задания</button>
-        <button data-tab="announcements" data-i18n="account.tab.announcements">Объявления</button>
-        <button data-tab="notifications" data-i18n="account.tab.notifications">Уведомления</button>
-        <button data-tab="progress" data-i18n="account.tab.progress">Прогресс</button>
-        <button data-tab="marks" data-i18n="account.tab.marks">Пометки</button>
-        <button data-tab="audit" data-i18n="account.tab.audit" hidden>Логи аккаунтов</button>
-      </nav>
-      <div class="cabinet-body" id="cabinet-body"></div>
-    </div>
-  </div>
-
   <div class="dialog" id="annotation-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="annotation-title">
     <div class="dialog-box narrow-box sheet-box">
       <header class="dialog-head">
@@ -900,6 +814,8 @@
     <span id="offline-banner-text"></span>
     <button class="btn icon tiny" id="offline-banner-close" aria-label="Закрыть" data-i18n-aria="app.close" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg></button>
   </div>
+
+  <div id="hub-root"></div>
 
   <script type="module" src="/js/app.js"></script>
 </body>

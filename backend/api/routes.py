@@ -61,7 +61,7 @@ from backend.api.schemas import (
     RoughnessResponse,
     UploadResponse,
 )
-from backend.accounts import store as accounts
+from backend.accounts import core as accounts
 from backend.config import DATA_DIR, MAX_UPLOAD_BYTES
 
 router = APIRouter(prefix="/api", tags=["afm"])

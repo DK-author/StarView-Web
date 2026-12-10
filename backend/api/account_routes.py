@@ -1,59 +1,25 @@
-"""Маршруты аккаунтов, классов, библиотеки и пометок."""
+"""Маршруты системы аккаунтов: вход, пространства, файлы, публикации, классы."""
 
 from __future__ import annotations
 
-import base64
-import binascii
-import csv
-import io
-import re
 import shutil
 import uuid
-from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response
-from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
-from backend.accounts import store as accounts
-from backend.accounts.store import AccountError
+from backend.accounts import core
+from backend.accounts.core import AccountError
 from backend.afm.channels import channel_unit
 from backend.afm.reader import SpmError
 from backend.afm.service import channel_payload, document_thumb, open_document
 from backend.api.routes import store as documents
 from backend.api.schemas import UploadResponse
-from backend.config import AVATAR_DIR, LIBRARY_DIR, MAX_LIBRARY_BYTES
+from backend.config import LIBRARY_DIR, MAX_LIBRARY_BYTES
 
 router = APIRouter(prefix="/api", tags=["accounts"])
-
 REFRESH_COOKIE = "starview-refresh"
-
-
-def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
-    # Secure выставляем только на HTTPS: локальный HTTP-сервер иначе не примет cookie.
-    response.set_cookie(
-        REFRESH_COOKIE,
-        refresh_token,
-        max_age=30 * 24 * 3600,
-        path="/api/auth",
-        httponly=True,
-        secure=False,
-        samesite="strict",
-    )
-
-
-def _clear_refresh_cookie(response: Response) -> None:
-    response.delete_cookie(REFRESH_COOKIE, path="/api/auth")
-
-
-def _issue_tokens(user: dict, response: Response, request: Request | None = None) -> dict:
-    ua = request.headers.get("user-agent", "") if request else ""
-    ip = request.client.host if request and request.client else ""
-    access = accounts.create_session(user["id"], ua, ip)
-    refresh = accounts.create_refresh_token(user["id"])
-    _set_refresh_cookie(response, refresh)
-    return {"token": access, "user": user}
 
 
 # ------------------------------- схемы -------------------------------
@@ -61,159 +27,149 @@ def _issue_tokens(user: dict, response: Response, request: Request | None = None
 
 class RegisterIn(BaseModel):
     email: str = Field(min_length=3, max_length=160)
-    name: str = Field(min_length=2, max_length=60)
-    surname: str = Field(default="", max_length=60)
+    name: str = Field(min_length=1, max_length=80)
+    surname: str = Field(default="", max_length=80)
     password: str = Field(min_length=6, max_length=200)
-    role: Literal["student", "assistant", "teacher", "observer", "admin"] = "student"
+    institution: str = Field(default="", max_length=160)
+    orcid_id: str = Field(default="", max_length=24)
 
 
 class LoginIn(BaseModel):
     email: str = Field(min_length=3, max_length=160)
     password: str = Field(min_length=1, max_length=200)
-    totp_code: str = Field(default="", max_length=12)
 
 
 class ProfileIn(BaseModel):
-    name: str | None = Field(default=None, min_length=2, max_length=60)
-    surname: str | None = Field(default=None, max_length=60)
-    role: Literal["student", "assistant", "teacher", "observer", "admin"] | None = None
-    bio: str | None = Field(default=None, max_length=500)
-    group_name: str | None = Field(default=None, max_length=80)
-    avatar_color: str | None = Field(default=None, max_length=20)
+    display_name: str | None = Field(default=None, min_length=2, max_length=80)
+    institution: str | None = Field(default=None, max_length=160)
+    orcid_id: str | None = Field(default=None, max_length=24)
+    bio: str | None = Field(default=None, max_length=1000)
     locale: Literal["ru", "be", "en"] | None = None
-    status: Literal["active", "disabled"] | None = None
 
 
-class ClassIn(BaseModel):
+class PasswordIn(BaseModel):
+    old_password: str = Field(default="", max_length=200)
+    new_password: str = Field(min_length=6, max_length=200)
+
+
+class WorkspaceIn(BaseModel):
+    kind: Literal["LAB", "CLASS"]
     name: str = Field(min_length=2, max_length=80)
-    subject: str = Field(default="", max_length=80)
-    description: str = Field(default="", max_length=2000)
-    semester: str = Field(default="", max_length=80)
-    group_name: str = Field(default="", max_length=80)
-    color: str = Field(default="", max_length=20)
-    starts_at: str = Field(default="", max_length=40)
-    ends_at: str = Field(default="", max_length=40)
-    allow_student_files: bool = False
-    default_deadline_days: int = Field(default=7, ge=1, le=60)
-    kind: Literal["educational", "research"] = "educational"
-
-
-class ClassUpdateIn(BaseModel):
-    name: str | None = Field(default=None, min_length=2, max_length=80)
-    subject: str | None = Field(default=None, max_length=80)
-    description: str | None = Field(default=None, max_length=2000)
-    semester: str | None = Field(default=None, max_length=80)
-    group_name: str | None = Field(default=None, max_length=80)
-    status: Literal["active", "archived"] | None = None
-    color: str | None = Field(default=None, max_length=20)
-    starts_at: str | None = Field(default=None, max_length=40)
-    ends_at: str | None = Field(default=None, max_length=40)
-    allow_student_files: bool | None = None
-    default_deadline_days: int | None = Field(default=None, ge=1, le=60)
-
-
-class JoinIn(BaseModel):
-    code: str = Field(min_length=4, max_length=12)
-
-
-class ClassFileIn(BaseModel):
-    library_id: int
-
-
-class LibrarySaveIn(BaseModel):
     is_public: bool = False
-    # Путь папки внутри библиотеки: «Клетки/Серия 1». Пусто — корень.
+
+
+class WorkspacePatch(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=80)
+    is_public: bool | None = None
+    join_policy: Literal["invite", "code", "request", "open"] | None = None
+
+
+class InviteIn(BaseModel):
+    email: str = Field(min_length=3, max_length=160)
+    role: str = Field(default="researcher", max_length=20)
+
+
+class TokenIn(BaseModel):
+    token: str = Field(min_length=4, max_length=120)
+
+
+class CodeIn(BaseModel):
+    code: str = Field(min_length=3, max_length=12)
+
+
+class CodeRotateIn(BaseModel):
+    ttl_hours: int = Field(default=2, ge=1, le=720)
+    limit: int = Field(default=0, ge=0, le=10000)
+
+
+class RequestIn(BaseModel):
+    message: str = Field(default="", max_length=500)
+
+
+class DecideIn(BaseModel):
+    approve: bool = True
+    role: str = Field(default="researcher", max_length=20)
+
+
+class RoleIn(BaseModel):
+    role: str = Field(min_length=3, max_length=20)
+
+
+class FileSaveIn(BaseModel):
+    workspace_kind: Literal["personal", "lab", "class"] = "personal"
+    workspace_id: int | None = None
+    folder: str = Field(default="", max_length=300)
+    processing: dict = Field(default_factory=dict)
+    is_template: bool = False
+
+
+class MoveIn(BaseModel):
     folder: str = Field(default="", max_length=300)
 
 
-class PublicIn(BaseModel):
-    is_public: bool
+class PassportIn(BaseModel):
+    title: str = Field(default="", max_length=200)
+    description: str = Field(default="", max_length=4000)
+    material: str = Field(default="", max_length=200)
+    scan_mode: str = Field(default="", max_length=200)
+    medium: str = Field(default="", max_length=40)
+    probe: str = Field(default="", max_length=200)
+    license: str = Field(default="", max_length=80)
+    allow_raw_download: bool = True
+    allow_fork: bool = True
+    allow_comments: bool = True
 
 
-class AnnotationIn(BaseModel):
-    col: float = Field(ge=0)
-    row: float = Field(ge=0)
-    # 0 — точечная пометка, иначе прямоугольная область с центром в col/row.
-    width: float = Field(default=0, ge=0)
-    height: float = Field(default=0, ge=0)
+class ForkIn(BaseModel):
+    workspace_kind: Literal["personal", "lab", "class"] = "personal"
+    workspace_id: int | None = None
+    folder: str = Field(default="", max_length=300)
+
+
+class VersionIn(BaseModel):
+    label: str = Field(default="", max_length=80)
+    pipeline: dict = Field(default_factory=dict)
+
+
+class PinIn(BaseModel):
+    x: float = 0
+    y: float = 0
+    z: float = 0
     title: str = Field(min_length=1, max_length=160)
     body: str = Field(default="", max_length=2000)
-    channel: str = Field(default="", max_length=80)
-    class_id: int | None = None
-    status: Literal["open", "resolved"] | None = None
-    priority: Literal["low", "normal", "high"] | None = None
+    version: int = 0
+    camera: dict = Field(default_factory=dict)
+    resolved: bool | None = None
 
 
-class LibraryOpenResponse(UploadResponse):
-    library_id: int
-    annotations: list[dict] = []
-    library: dict | None = None
+class CollectionIn(BaseModel):
+    title: str = Field(min_length=2, max_length=120)
+    description: str = Field(default="", max_length=1000)
+    is_public: bool = False
 
 
-class StaffIn(BaseModel):
-    user_id: int
-    role: Literal["co_teacher", "assistant", "observer"] = "co_teacher"
+class CollectionItemIn(BaseModel):
+    file_id: int
 
 
-class GroupIn(BaseModel):
-    name: str = Field(min_length=2, max_length=80)
-
-
-class GroupMemberIn(BaseModel):
-    user_id: int
-
-
-class AssignmentIn(BaseModel):
+class AssessmentIn(BaseModel):
     title: str = Field(min_length=2, max_length=200)
     description: str = Field(default="", max_length=4000)
-    instructions: str = Field(default="", max_length=8000)
-    kind: Literal["report", "measurement", "annotation", "file", "quiz"] = "report"
+    template_file_id: int | None = None
+    ground_truth: dict = Field(default_factory=dict)
+    tolerance_pct: float = Field(default=5, ge=0, le=100)
     deadline: str = Field(default="", max_length=40)
-    max_points: int = Field(default=100, ge=1, le=1000)
-    rubric: list[dict] = Field(default_factory=list)
-    target: Literal["all", "group", "selected"] = "all"
-    target_group_id: int | None = None
-    target_user_ids: list[int] = Field(default_factory=list)
-    materials: list[int] = Field(default_factory=list)
-    status: Literal["draft", "published", "closed"] | None = None
 
 
-class AssignmentUpdateIn(BaseModel):
-    title: str | None = Field(default=None, min_length=2, max_length=200)
-    description: str | None = Field(default=None, max_length=4000)
-    instructions: str | None = Field(default=None, max_length=8000)
-    kind: Literal["report", "measurement", "annotation", "file", "quiz"] | None = None
-    deadline: str | None = Field(default=None, max_length=40)
-    max_points: int | None = Field(default=None, ge=1, le=1000)
-    rubric: list[dict] | None = None
-    target: Literal["all", "group", "selected"] | None = None
-    target_group_id: int | None = None
-    target_user_ids: list[int] | None = None
-    materials: list[int] | None = None
-    status: Literal["draft", "published", "closed"] | None = None
+class SubmitIn(BaseModel):
+    file_id: int
+    measurements: dict = Field(default_factory=dict)
 
 
-class SubmissionIn(BaseModel):
-    content: dict = Field(default_factory=dict)
-    file_library_id: int | None = None
-    as_draft: bool = False
-
-
-class GradeIn(BaseModel):
+class ReviewIn(BaseModel):
+    status: Literal["accepted", "revision"]
     grade: float | None = None
-    feedback: str = Field(default="", max_length=4000)
-    status: Literal["graded", "returned"] = "graded"
-
-
-class CommentIn(BaseModel):
-    body: str = Field(min_length=1, max_length=4000)
-
-
-class AnnouncementIn(BaseModel):
-    title: str = Field(min_length=2, max_length=200)
-    body: str = Field(default="", max_length=8000)
-    pinned: bool = False
-    target: Literal["all", "students", "staff"] = "all"
+    feedback: str = Field(default="", max_length=2000)
 
 
 # ----------------------------- зависимости -----------------------------
@@ -229,7 +185,7 @@ def _bearer(authorization: str | None) -> str | None:
 
 
 def current_user(authorization: str | None = Header(default=None)) -> dict | None:
-    return accounts.user_by_token(_bearer(authorization))
+    return core.user_by_token(_bearer(authorization))
 
 
 def require_user(user: dict | None = Depends(current_user)) -> dict:
@@ -242,683 +198,245 @@ def _fail(exc: Exception, status: int = 400) -> HTTPException:
     return HTTPException(status_code=status, detail=str(exc))
 
 
+def _set_refresh_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        REFRESH_COOKIE, token, max_age=core.REFRESH_TTL_DAYS * 24 * 3600,
+        path="/api/auth", httponly=True, secure=False, samesite="strict",
+    )
+
+
+def _issue(user: dict, response: Response, request: Request | None) -> dict:
+    ua = request.headers.get("user-agent", "") if request else ""
+    ip = request.client.host if request and request.client else ""
+    access = core.create_session(user["id"], ua, ip)
+    refresh = core.create_refresh_token(user["id"])
+    _set_refresh_cookie(response, refresh)
+    return {"token": access, "user": user}
+
+
 # -------------------------------- аккаунт --------------------------------
 
 
 @router.post("/auth/register")
 def register(payload: RegisterIn, response: Response, request: Request = None):
     try:
-        user = accounts.register(
-            payload.email, payload.name, payload.password, payload.role, payload.surname
-        )
+        user = core.register(payload.email, payload.name, payload.password,
+                             payload.surname, payload.institution, payload.orcid_id)
     except AccountError as exc:
         raise _fail(exc) from exc
-    return _issue_tokens(user, response, request)
+    return _issue(user, response, request)
 
 
 @router.post("/auth/login")
 def login(payload: LoginIn, response: Response, request: Request = None):
     try:
-        user = accounts.authenticate(payload.email, payload.password, payload.totp_code)
+        user = core.authenticate(payload.email, payload.password)
     except AccountError as exc:
         raise _fail(exc, status=401) from exc
-    return _issue_tokens(user, response, request)
+    return _issue(user, response, request)
 
 
 @router.post("/auth/refresh")
-def refresh(response: Response, request: Request = None, starview_refresh: str | None = Cookie(default=None, alias=REFRESH_COOKIE)):
-    rotated = accounts.rotate_refresh_token(starview_refresh)
+def refresh(response: Response, request: Request = None,
+            starview_refresh: str | None = Cookie(default=None, alias=REFRESH_COOKIE)):
+    rotated = core.rotate_refresh_token(starview_refresh)
     if rotated is None:
         raise HTTPException(status_code=401, detail="Сессия истекла. Войдите снова.")
     _set_refresh_cookie(response, rotated["refresh"])
     return {"token": rotated["access"], "user": rotated["user"]}
 
 
-@router.delete("/auth/me")
-def delete_me(payload: PasswordIn, response: Response, user: dict = Depends(require_user), authorization: str | None = Header(default=None), starview_refresh: str | None = Cookie(default=None, alias=REFRESH_COOKIE)):
-    try:
-        accounts.delete_account(user, payload.password)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-    accounts.delete_session(_bearer(authorization))
-    accounts.revoke_refresh_token(starview_refresh)
-    _clear_refresh_cookie(response)
-    return {"success": True}
-
-
-@router.post("/auth/password")
-def change_password(payload: PasswordChangeIn, user: dict = Depends(require_user)):
-    try:
-        accounts.change_password(user, payload.old_password, payload.new_password)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-    return {"success": True}
-
-
 @router.post("/auth/logout")
-def logout(response: Response, authorization: str | None = Header(default=None), starview_refresh: str | None = Cookie(default=None, alias=REFRESH_COOKIE)):
-    accounts.delete_session(_bearer(authorization))
-    accounts.revoke_refresh_token(starview_refresh)
-    _clear_refresh_cookie(response)
+def logout(response: Response, authorization: str | None = Header(default=None),
+           starview_refresh: str | None = Cookie(default=None, alias=REFRESH_COOKIE)):
+    core.delete_session(_bearer(authorization))
+    core.revoke_refresh_token(starview_refresh)
+    response.delete_cookie(REFRESH_COOKIE, path="/api/auth")
     return {"success": True}
-
-
-@router.get("/auth/sessions")
-def list_sessions(user: dict = Depends(require_user), authorization: str | None = Header(default=None)):
-    return {"sessions": accounts.list_sessions(user, _bearer(authorization))}
-
-
-@router.delete("/auth/sessions/{token_hash}")
-def revoke_session(token_hash: str, user: dict = Depends(require_user)):
-    accounts.revoke_session(user, token_hash)
-    return {"success": True}
-
-
-@router.post("/auth/sessions/revoke-others")
-def revoke_other_sessions(user: dict = Depends(require_user), authorization: str | None = Header(default=None)):
-    n = accounts.revoke_other_sessions(user, _bearer(authorization))
-    return {"revoked": n}
-
-
-class TwoFactorIn(BaseModel):
-    code: str = Field(default="", max_length=12)
-    password: str = Field(default="", max_length=200)
-
-
-class PasswordIn(BaseModel):
-    password: str = Field(default="", max_length=200)
-
-
-class PasswordChangeIn(BaseModel):
-    old_password: str = Field(default="", max_length=200)
-    new_password: str = Field(min_length=6, max_length=200)
-
-
-@router.post("/auth/2fa/setup")
-def two_factor_setup(user: dict = Depends(require_user)):
-    try:
-        return accounts.setup_2fa(user)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.post("/auth/2fa/verify")
-def two_factor_verify(payload: TwoFactorIn, user: dict = Depends(require_user)):
-    try:
-        result = accounts.verify_2fa(user, payload.code)
-        return {"user": result["user"], "recovery_codes": result.get("recovery_codes", [])}
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.post("/auth/2fa/disable")
-def two_factor_disable(payload: TwoFactorIn, user: dict = Depends(require_user)):
-    try:
-        return {"user": accounts.disable_2fa(user, payload.password)}
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.post("/auth/2fa/recovery/regenerate")
-def recovery_regenerate(payload: TwoFactorIn, user: dict = Depends(require_user)):
-    try:
-        codes = accounts.regenerate_recovery_codes(user, payload.password)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-    return {"recovery_codes": codes}
 
 
 @router.get("/auth/me")
 def me(user: dict | None = Depends(current_user)):
     if user is None:
-        return {"user": None, "classes": [], "counts": {"library": 0, "favorites": 0}}
-    try:
-        accounts.touch_last_seen(user["id"])
-    except Exception:
-        pass
-    classes = accounts.list_classes(user)
-    library = accounts.list_library(user, "mine")
-    favorites = accounts.list_library(user, "favorites")
-    notifications = accounts.list_notifications(user, unread_only=True, limit=5)
-    return {
-        "user": user,
-        "classes": classes,
-        "counts": {
-            "library": len(library),
-            "favorites": len(favorites),
-            "classes": len(classes),
-            "notifications": len(notifications),
-        },
-    }
+        return {"user": None, "contexts": core.contexts(None), "tasks": []}
+    return {"user": user, "contexts": core.contexts(user), "tasks": core.student_assessments(user)["tasks"]}
 
 
 @router.patch("/auth/me")
 def patch_me(payload: ProfileIn, user: dict = Depends(require_user)):
-    # Себе роль администратора не выдать: роль меняет только администратор.
-    if payload.role == "admin" and not user.get("is_admin"):
-        raise HTTPException(status_code=403, detail="Роль администратора назначает только администратор")
     try:
-        return accounts.update_profile(
-            user["id"],
-            name=payload.name,
-            surname=payload.surname,
-            role=payload.role,
-            bio=payload.bio,
-            group_name=payload.group_name,
-            avatar_color=payload.avatar_color,
-            locale=payload.locale,
-            status=payload.status,
-        )
+        return core.update_account(user["id"], **payload.model_dump(exclude_none=True))
     except AccountError as exc:
         raise _fail(exc) from exc
 
 
-# -------------------------------- аватар --------------------------------
-
-# Аватар готовит браузер: он вырезает квадрат 256×256 и отдаёт JPEG data-URL.
-# Сервер только проверяет формат и размер, поэтому обходимся без Pillow.
-AVATAR_NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
-AVATAR_MAX_BYTES = 400 * 1024
-
-
-class AvatarIn(BaseModel):
-    image: str = Field(min_length=32, max_length=AVATAR_MAX_BYTES * 2)
-
-
-def _avatar_bytes(image: str) -> tuple[bytes, str]:
-    data = image.strip()
-    if data.startswith("data:"):
-        data = data.split(",", 1)[-1]
+@router.post("/auth/password")
+def change_password(payload: PasswordIn, user: dict = Depends(require_user)):
     try:
-        raw = base64.b64decode(data, validate=True)
-    except (binascii.Error, ValueError) as exc:
-        raise HTTPException(status_code=400, detail="Не удалось прочитать изображение") from exc
-    if len(raw) > AVATAR_MAX_BYTES:
-        raise HTTPException(status_code=413, detail="Файл больше 400 КБ")
-    if raw.startswith(b"\xff\xd8\xff"):
-        return raw, ".jpg"
-    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
-        return raw, ".png"
-    raise HTTPException(status_code=400, detail="Поддерживаются JPEG и PNG")
-
-
-def _avatar_file(name: str):
-    if not name or not AVATAR_NAME_RE.fullmatch(name):
-        return None
-    path = AVATAR_DIR / name
-    return path if path.is_file() else None
-
-
-@router.post("/account/avatar")
-def upload_avatar(payload: AvatarIn, user: dict = Depends(require_user)):
-    raw, ext = _avatar_bytes(payload.image)
-    previous = (user.get("avatar") or "").strip()
-    name = f"{int(user['id'])}-{uuid.uuid4().hex[:10]}{ext}"
-    AVATAR_DIR.mkdir(parents=True, exist_ok=True)
-    (AVATAR_DIR / name).write_bytes(raw)
-    try:
-        updated = accounts.update_profile(int(user["id"]), avatar=name)
+        core.change_password(user["id"], payload.old_password, payload.new_password)
     except AccountError as exc:
-        (AVATAR_DIR / name).unlink(missing_ok=True)
         raise _fail(exc) from exc
-    old = _avatar_file(previous)
-    if old is not None and previous != name:
-        try:
-            old.unlink(missing_ok=True)
-        except OSError:
-            pass
-    return updated
-
-
-@router.delete("/account/avatar")
-def remove_avatar(user: dict = Depends(require_user)):
-    previous = (user.get("avatar") or "").strip()
-    updated = accounts.update_profile(int(user["id"]), avatar="")
-    old = _avatar_file(previous)
-    if old is not None:
-        try:
-            old.unlink(missing_ok=True)
-        except OSError:
-            pass
-    return updated
-
-
-@router.get("/account/avatar/{filename}")
-def get_avatar(filename: str):
-    path = _avatar_file(filename)
-    if path is None:
-        raise HTTPException(status_code=404, detail="Аватар не найден")
-    media = "image/png" if path.suffix == ".png" else "image/jpeg"
-    # Имя файла уникально для каждой загрузки, поэтому кеш можно держать долго.
-    return FileResponse(path, media_type=media, headers={"Cache-Control": "public, max-age=2592000"})
-
-
-# -------------------------------- уведомления --------------------------------
-
-
-@router.get("/notifications")
-def list_notifications(unread: bool = False, user: dict = Depends(require_user)):
-    return accounts.list_notifications(user, unread_only=unread)
-
-
-@router.post("/notifications/{notification_id}/read")
-def read_notification(notification_id: int, user: dict = Depends(require_user)):
-    accounts.mark_notification_read(notification_id, user)
     return {"success": True}
 
 
-@router.post("/notifications/read-all")
-def read_all_notifications(user: dict = Depends(require_user)):
-    accounts.mark_all_notifications_read(user)
-    return {"success": True}
-
-
-# -------------------------------- классы --------------------------------
-
-
-@router.get("/classes")
-def list_classes(user: dict = Depends(require_user)):
-    return accounts.list_classes(user)
-
-
-@router.post("/classes")
-def create_class(payload: ClassIn, user: dict = Depends(require_user)):
+@router.get("/public/researchers/{user_id}")
+def researcher(user_id: str):
     try:
-        return accounts.create_class(
-            user,
-            payload.name,
-            payload.subject,
-            payload.description,
-            payload.semester,
-            payload.group_name,
-            payload.color,
-            payload.starts_at,
-            payload.ends_at,
-            payload.allow_student_files,
-            payload.default_deadline_days,
-            payload.kind,
-        )
+        return core.public_researcher(user_id)
     except AccountError as exc:
-        raise _fail(exc) from exc
+        raise _fail(exc, status=404) from exc
 
 
-@router.post("/classes/join")
-def join_class(payload: JoinIn, request: Request = None, user: dict = Depends(require_user)):
-    ip = request.client.host if request and request.client else ""
-    try:
-        return accounts.join_class(user, payload.code, ip)
-    except AccountError as exc:
-        raise _fail(exc) from exc
+# ------------------------------ пространства ------------------------------
 
 
 @router.get("/workspaces")
-def list_workspaces(user: dict = Depends(require_user)):
-    return accounts.list_workspaces(user)
+def workspaces(user: dict = Depends(require_user)):
+    return core.contexts(user)
 
 
-@router.get("/activity")
-def activity(user: dict = Depends(require_user)):
-    tasks = accounts.my_assignments(user)
-    notes = accounts.list_notifications(user, unread_only=False, limit=20)
-    classes = accounts.list_classes(user)
-    return {"tasks": tasks, "notifications": notes, "counts": {"classes": len(classes)}}
-
-
-@router.get("/classes/{class_id}")
-def class_detail(class_id: int, user: dict = Depends(require_user)):
+@router.post("/workspaces")
+def create_workspace(payload: WorkspaceIn, user: dict = Depends(require_user)):
     try:
-        return accounts.class_detail(class_id, user)
+        return core.create_workspace(user, payload.kind, payload.name, payload.is_public)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.get("/workspaces/{workspace_id}")
+def workspace_detail(workspace_id: int, user: dict = Depends(require_user)):
+    try:
+        return core.workspace_detail(workspace_id, user)
     except AccountError as exc:
         raise _fail(exc, status=404) from exc
 
 
-@router.patch("/classes/{class_id}")
-def update_class(class_id: int, payload: ClassUpdateIn, user: dict = Depends(require_user)):
+@router.patch("/workspaces/{workspace_id}")
+def patch_workspace(workspace_id: int, payload: WorkspacePatch, user: dict = Depends(require_user)):
     try:
-        fields = payload.model_dump(exclude_none=True)
-        return accounts.update_class(class_id, user, **fields)
+        return core.update_workspace(workspace_id, user, **payload.model_dump(exclude_none=True))
     except AccountError as exc:
         raise _fail(exc) from exc
 
 
-@router.post("/classes/{class_id}/archive")
-def archive_class(class_id: int, user: dict = Depends(require_user)):
+@router.delete("/workspaces/{workspace_id}")
+def remove_workspace(workspace_id: int, user: dict = Depends(require_user)):
     try:
-        return accounts.archive_class(class_id, user, True)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.post("/classes/{class_id}/unarchive")
-def unarchive_class(class_id: int, user: dict = Depends(require_user)):
-    try:
-        return accounts.archive_class(class_id, user, False)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.post("/classes/{class_id}/regenerate-code")
-def regenerate_code(class_id: int, user: dict = Depends(require_user)):
-    try:
-        return accounts.regenerate_code(class_id, user)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.post("/classes/{class_id}/invite-expiry")
-def set_invite_expiry(class_id: int, expires_at: str = "", user: dict = Depends(require_user)):
-    try:
-        return accounts.set_invite_expiry(class_id, user, expires_at)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.delete("/classes/{class_id}")
-def delete_class(class_id: int, user: dict = Depends(require_user)):
-    try:
-        accounts.delete_class(class_id, user)
+        core.delete_workspace(workspace_id, user)
     except AccountError as exc:
         raise _fail(exc) from exc
     return {"success": True}
 
 
-# staff
-@router.post("/classes/{class_id}/staff")
-def add_staff(class_id: int, payload: StaffIn, user: dict = Depends(require_user)):
+@router.post("/workspaces/{workspace_id}/invites")
+def invite(workspace_id: int, payload: InviteIn, user: dict = Depends(require_user)):
     try:
-        accounts.add_staff(class_id, user, payload.user_id, payload.role)
-        return accounts.class_detail(class_id, user)
+        return core.invite_member(workspace_id, user, payload.email, payload.role)
     except AccountError as exc:
         raise _fail(exc) from exc
 
 
-@router.delete("/classes/{class_id}/staff/{member_id}")
-def remove_staff(class_id: int, member_id: int, user: dict = Depends(require_user)):
+@router.post("/workspaces/accept-invite")
+def accept_invite(payload: TokenIn, user: dict = Depends(require_user)):
     try:
-        accounts.remove_staff(class_id, user, member_id)
-        return accounts.class_detail(class_id, user)
+        return core.accept_invite(payload.token, user)
     except AccountError as exc:
         raise _fail(exc) from exc
 
 
-# groups
-@router.post("/classes/{class_id}/groups")
-def create_group(class_id: int, payload: GroupIn, user: dict = Depends(require_user)):
+@router.post("/workspaces/join")
+def join(payload: CodeIn, user: dict = Depends(require_user)):
     try:
-        result = accounts.create_group(class_id, user, payload.name)
-        return result
+        return core.join_by_code(payload.code, user)
     except AccountError as exc:
         raise _fail(exc) from exc
 
 
-@router.delete("/classes/{class_id}/groups/{group_id}")
-def delete_group(class_id: int, group_id: int, user: dict = Depends(require_user)):
+@router.post("/workspaces/{workspace_id}/requests")
+def request_join(workspace_id: int, payload: RequestIn, user: dict = Depends(require_user)):
     try:
-        accounts.delete_group(class_id, group_id, user)
-        return {"success": True}
+        return core.request_join(workspace_id, user, payload.message)
     except AccountError as exc:
         raise _fail(exc) from exc
 
 
-@router.post("/classes/{class_id}/groups/{group_id}/members")
-def add_group_member(class_id: int, group_id: int, payload: GroupMemberIn, user: dict = Depends(require_user)):
+@router.post("/workspaces/{workspace_id}/requests/{request_id}/decide")
+def decide(workspace_id: int, request_id: int, payload: DecideIn, user: dict = Depends(require_user)):
     try:
-        accounts.add_group_member(group_id, payload.user_id, user)
-        return {"success": True}
+        return core.decide_request(workspace_id, request_id, user, payload.approve, payload.role)
     except AccountError as exc:
         raise _fail(exc) from exc
 
 
-@router.delete("/classes/{class_id}/groups/{group_id}/members/{user_id}")
-def remove_group_member(class_id: int, group_id: int, user_id: int, user: dict = Depends(require_user)):
+@router.post("/workspaces/{workspace_id}/code")
+def rotate_code(workspace_id: int, payload: CodeRotateIn, user: dict = Depends(require_user)):
     try:
-        accounts.remove_group_member(group_id, user_id, user)
-        return {"success": True}
+        return core.rotate_code(workspace_id, user, payload.ttl_hours, payload.limit)
     except AccountError as exc:
         raise _fail(exc) from exc
 
 
-@router.post("/classes/{class_id}/files")
-def share_file(class_id: int, payload: ClassFileIn, user: dict = Depends(require_user)):
+@router.post("/workspaces/{workspace_id}/members/{member_id}/role")
+def member_role(workspace_id: int, member_id: str, payload: RoleIn, user: dict = Depends(require_user)):
     try:
-        accounts.add_class_file(class_id, payload.library_id, user)
-        return accounts.class_detail(class_id, user)
+        return core.set_member_role(workspace_id, user, member_id, payload.role)
     except AccountError as exc:
         raise _fail(exc) from exc
 
 
-@router.delete("/classes/{class_id}/files/{library_id}")
-def unshare_file(class_id: int, library_id: int, user: dict = Depends(require_user)):
+@router.delete("/workspaces/{workspace_id}/members/{member_id}")
+def member_remove(workspace_id: int, member_id: str, user: dict = Depends(require_user)):
     try:
-        accounts.remove_class_file(class_id, library_id, user)
-        return accounts.class_detail(class_id, user)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.delete("/classes/{class_id}/members/{member_id}")
-def remove_member(class_id: int, member_id: int, user: dict = Depends(require_user)):
-    try:
-        accounts.remove_member(class_id, member_id, user)
-        return accounts.class_detail(class_id, user)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-# ------------------------------ задания ------------------------------
-
-
-@router.get("/classes/{class_id}/assignments")
-def list_assignments(class_id: int, user: dict = Depends(require_user)):
-    try:
-        return accounts.list_assignments(class_id, user)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.get("/account/assignments")
-def my_assignments(user: dict = Depends(require_user)):
-    """Задания текущего пользователя — для кнопки «Задание» в шапке."""
-    try:
-        return {"tasks": accounts.my_assignments(user)}
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.post("/classes/{class_id}/assignments")
-def create_assignment(class_id: int, payload: AssignmentIn, user: dict = Depends(require_user)):
-    try:
-        fields = payload.model_dump()
-        return accounts.create_assignment(class_id, user, **fields)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.get("/assignments/{assignment_id}")
-def get_assignment(assignment_id: int, user: dict = Depends(require_user)):
-    try:
-        return accounts.get_assignment(assignment_id, user)
-    except AccountError as exc:
-        raise _fail(exc, status=404) from exc
-
-
-@router.patch("/assignments/{assignment_id}")
-def update_assignment(assignment_id: int, payload: AssignmentUpdateIn, user: dict = Depends(require_user)):
-    try:
-        fields = payload.model_dump(exclude_none=True)
-        return accounts.update_assignment(assignment_id, user, **fields)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.delete("/assignments/{assignment_id}")
-def delete_assignment(assignment_id: int, user: dict = Depends(require_user)):
-    try:
-        accounts.delete_assignment(assignment_id, user)
+        core.remove_member(workspace_id, user, member_id)
     except AccountError as exc:
         raise _fail(exc) from exc
     return {"success": True}
 
 
-@router.post("/assignments/{assignment_id}/submit")
-def submit_assignment(assignment_id: int, payload: SubmissionIn, user: dict = Depends(require_user)):
-    try:
-        return accounts.submit_assignment(
-            assignment_id,
-            user,
-            content=payload.content,
-            file_library_id=payload.file_library_id,
-            as_draft=payload.as_draft,
-        )
-    except AccountError as exc:
-        raise _fail(exc) from exc
+# -------------------------------- файлы --------------------------------
 
 
-@router.get("/submissions/{submission_id}")
-def get_submission(submission_id: int, user: dict = Depends(require_user)):
-    try:
-        return accounts.get_submission(submission_id, user)
-    except AccountError as exc:
-        raise _fail(exc, status=404) from exc
+def _kind(value: str) -> str:
+    return {"LAB": "lab", "CLASS": "class"}.get(value.upper(), value.lower())
 
 
-@router.post("/submissions/{submission_id}/grade")
-def grade_submission(submission_id: int, payload: GradeIn, user: dict = Depends(require_user)):
-    try:
-        return accounts.grade_submission(submission_id, user, payload.grade, payload.feedback, payload.status)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.post("/submissions/{submission_id}/comments")
-def add_comment(submission_id: int, payload: CommentIn, user: dict = Depends(require_user)):
-    try:
-        return accounts.add_submission_comment(submission_id, user, payload.body)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-# ------------------------------ объявления ------------------------------
-
-
-@router.get("/classes/{class_id}/announcements")
-def list_announcements(class_id: int, user: dict = Depends(require_user)):
-    try:
-        return accounts.list_announcements(class_id, user)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.post("/classes/{class_id}/announcements")
-def create_announcement(class_id: int, payload: AnnouncementIn, user: dict = Depends(require_user)):
-    try:
-        return accounts.create_announcement(class_id, user, payload.title, payload.body, payload.pinned, payload.target)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.delete("/announcements/{announcement_id}")
-def delete_announcement(announcement_id: int, user: dict = Depends(require_user)):
-    try:
-        accounts.delete_announcement(announcement_id, user)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-    return {"success": True}
-
-
-@router.post("/announcements/{announcement_id}/read")
-def read_announcement(announcement_id: int, user: dict = Depends(require_user)):
-    try:
-        accounts.mark_announcement_read(announcement_id, user)
-    except Exception:
-        pass
-    return {"success": True}
-
-
-# ------------------------------ прогресс ------------------------------
-
-
-@router.get("/progress/me")
-def my_progress(class_id: int | None = None, user: dict = Depends(require_user)):
-    try:
-        return accounts.student_progress(user, class_id)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.get("/classes/{class_id}/progress")
-def class_progress(class_id: int, user: dict = Depends(require_user)):
-    try:
-        return accounts.class_progress(class_id, user)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.get("/classes/{class_id}/export.csv")
-def export_csv(class_id: int, user: dict = Depends(require_user)):
-    try:
-        csv_text = accounts.export_class_csv(class_id, user)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-    return PlainTextResponse(csv_text, media_type="text/csv; charset=utf-8")
-
-
-# ------------------------------ аудит ------------------------------
-
-
-@router.get("/audit")
-def list_audit(target_type: str = "", target_id: int | None = None, limit: int = 100, user: dict = Depends(require_user)):
-    try:
-        return accounts.list_audit(user, target_type, target_id, limit)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-# ------------------------------ библиотека ------------------------------
-
-
-@router.get("/library")
-def list_library(
-    scope: Literal["mine", "favorites", "public", "class"] = "mine",
-    class_id: int | None = None,
+@router.get("/files")
+def files(
+    workspace_kind: str = "personal",
+    workspace_id: int | None = None,
+    folder: str | None = None,
+    scope: Literal["all", "public", "forks"] = "all",
+    query: str = "",
     user: dict = Depends(require_user),
 ):
     try:
-        return accounts.list_library(user, scope, class_id)
+        return {"files": core.list_files(user, _kind(workspace_kind), workspace_id, folder, scope, query)}
     except AccountError as exc:
-        raise _fail(exc) from exc
+        raise _fail(exc, status=403) from exc
 
 
-@router.post("/library/from-session/{session_id}")
-def save_session(
-    session_id: str,
-    payload: LibrarySaveIn | None = None,
-    user: dict = Depends(require_user),
-):
+@router.post("/files/from-session/{session_id}")
+def save_session(session_id: str, payload: FileSaveIn = FileSaveIn(), user: dict = Depends(require_user)):
     try:
         document = documents.get(session_id)
     except SpmError as exc:
         raise _fail(exc, status=404) from exc
-
     if document.size_bytes > MAX_LIBRARY_BYTES:
         raise HTTPException(status_code=413, detail="Файл слишком велик для библиотеки")
-
     LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
-    stored_name = f"{uuid.uuid4().hex}.spm"
-    destination = LIBRARY_DIR / stored_name
+    stored = f"{uuid.uuid4().hex}.spm"
+    destination = LIBRARY_DIR / stored
     shutil.copyfile(document.path, destination)
-
     primary = document.get(None)
     try:
         thumb = document_thumb(document)
     except Exception:
         thumb = None
-
     try:
-        return accounts.add_library(
-            owner=user,
+        record = core.add_library(
+            user,
             filename=document.filename,
-            stored_name=stored_name,
+            stored_name=stored,
             size_bytes=document.size_bytes,
             rows=int(primary.array.shape[0]),
             cols=int(primary.array.shape[1]),
@@ -927,38 +445,61 @@ def save_session(
             unit=channel_unit(primary.name),
             scale=float(primary.scale or 0),
             thumb=thumb,
-            is_public=bool(payload.is_public) if payload else False,
-            folder=(payload.folder if payload else ""),
+            workspace_kind=payload.workspace_kind,
+            workspace_id=payload.workspace_id,
+            folder=payload.folder,
+            processing=payload.processing,
+            is_template=payload.is_template,
         )
     except Exception:
         destination.unlink(missing_ok=True)
         raise
+    return record
 
 
-@router.get("/library/{library_id}/open", response_model=LibraryOpenResponse)
-def open_library(library_id: int, user: dict = Depends(require_user)):
+@router.get("/files/{file_id}")
+def get_file(file_id: int, user: dict | None = Depends(current_user)):
     try:
-        record = accounts.get_library(library_id, user)
+        record = core.get_file(file_id, user)
+        if record["visibility"] == "public":
+            core.increment_views(file_id)
+        record["pins"] = core.list_pins(file_id, user)
+        record["versions"] = core.list_versions(file_id, user)
+        return record
     except AccountError as exc:
         raise _fail(exc, status=404) from exc
 
+
+class FileOpenResponse(UploadResponse):
+    library_id: int
+    annotations: list[dict] = []
+    library: dict | None = None
+    versions: list[dict] = []
+
+
+@router.get("/files/{file_id}/open", response_model=FileOpenResponse)
+def open_file(file_id: int, user: dict | None = Depends(current_user)):
+    try:
+        record = core.get_file(file_id, user)
+    except AccountError as exc:
+        raise _fail(exc, status=404) from exc
     path = LIBRARY_DIR / record["stored_name"]
     if not path.is_file():
-        raise HTTPException(status_code=410, detail="Файл библиотеки потерян на диске")
-
+        raise HTTPException(status_code=410, detail="Файл потерян на диске")
     try:
         document = open_document(record["filename"], path.read_bytes())
     except SpmError as exc:
         raise _fail(exc, status=422) from exc
-
     documents.add(document)
     summary = document.summary()
-    annotations = accounts.list_annotations(library_id, user)
     try:
-        accounts.touch_last_seen(user["id"])
-    except Exception:
-        pass
-    return LibraryOpenResponse(
+        pins = core.list_pins(file_id, user)
+        versions = core.list_versions(file_id, user)
+    except AccountError:
+        pins, versions = [], []
+    if record["visibility"] == "public":
+        core.increment_views(file_id)
+    return FileOpenResponse(
         session_id=summary["session_id"],
         filename=summary["filename"],
         size_bytes=summary["size_bytes"],
@@ -972,116 +513,216 @@ def open_library(library_id: int, user: dict = Depends(require_user)):
         max=summary["max"],
         errors=summary["errors"],
         data=channel_payload(document.get(None)),
-        library_id=library_id,
-        annotations=annotations,
+        library_id=file_id,
+        annotations=pins,
         library=record,
+        versions=versions,
     )
 
 
-@router.post("/library/{library_id}/favorite")
-def favorite(library_id: int, user: dict = Depends(require_user)):
+@router.patch("/files/{file_id}/folder")
+def move_file(file_id: int, payload: MoveIn, user: dict = Depends(require_user)):
     try:
-        value = accounts.toggle_favorite(library_id, user)
-    except AccountError as exc:
-        raise _fail(exc, status=404) from exc
-    return {"favorite": value}
-
-
-@router.patch("/library/{library_id}")
-def patch_library(library_id: int, payload: PublicIn, user: dict = Depends(require_user)):
-    try:
-        return accounts.set_public(library_id, user, payload.is_public)
+        return core.move_file(file_id, user, payload.folder)
     except AccountError as exc:
         raise _fail(exc) from exc
 
 
-@router.delete("/library/{library_id}")
-def delete_library(library_id: int, user: dict = Depends(require_user)):
+@router.delete("/files/{file_id}")
+def delete_file(file_id: int, user: dict = Depends(require_user)):
     try:
-        stored_name = accounts.delete_library(library_id, user)
+        stored = core.delete_file(file_id, user)
     except AccountError as exc:
         raise _fail(exc) from exc
-    (LIBRARY_DIR / stored_name).unlink(missing_ok=True)
+    (LIBRARY_DIR / stored).unlink(missing_ok=True)
     return {"success": True}
 
 
-# -------------------------- папки библиотеки --------------------------
-
-
-@router.get("/folders")
-def list_folders(
-    scope: Literal["mine", "public"] = "mine",
-    user: dict = Depends(require_user),
-):
+@router.post("/files/{file_id}/publish")
+def publish(file_id: int, payload: PassportIn, user: dict = Depends(require_user)):
     try:
-        return accounts.list_folders(user, scope)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.patch("/folders/{folder_id}")
-def patch_folder(folder_id: int, payload: PublicIn, user: dict = Depends(require_user)):
-    try:
-        return accounts.set_folder_public(folder_id, user, payload.is_public)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-# -------------------------------- пометки --------------------------------
-
-
-@router.get("/library/{library_id}/annotations")
-def list_annotations(library_id: int, user: dict = Depends(require_user)):
-    try:
-        return accounts.list_annotations(library_id, user)
-    except AccountError as exc:
-        raise _fail(exc, status=404) from exc
-
-
-@router.post("/library/{library_id}/annotations")
-def add_annotation(library_id: int, payload: AnnotationIn, user: dict = Depends(require_user)):
-    try:
-        return accounts.add_annotation(
-            library_id,
-            user,
-            payload.col,
-            payload.row,
-            payload.title,
-            payload.body,
-            payload.channel,
-            payload.class_id,
-            payload.width,
-            payload.height,
+        return core.publish_file(
+            file_id, user, payload.model_dump(exclude={"allow_raw_download", "allow_fork", "allow_comments"}),
+            payload.allow_raw_download, payload.allow_fork, payload.allow_comments,
         )
     except AccountError as exc:
         raise _fail(exc) from exc
 
 
-@router.patch("/annotations/{annotation_id}")
-def patch_annotation(annotation_id: int, payload: AnnotationIn, user: dict = Depends(require_user)):
-    # обновление статуса/приоритета
+@router.post("/files/{file_id}/unpublish")
+def unpublish(file_id: int, user: dict = Depends(require_user)):
     try:
-        return accounts.update_annotation(
-            annotation_id,
-            user,
-            title=payload.title,
-            body=payload.body,
-            status=payload.status,
-            priority=payload.priority,
-            col=payload.col,
-            row=payload.row,
-            width=payload.width,
-            height=payload.height,
-            channel=payload.channel,
-        )
+        return core.unpublish_file(file_id, user)
     except AccountError as exc:
         raise _fail(exc) from exc
 
 
-@router.delete("/annotations/{annotation_id}")
-def delete_annotation(annotation_id: int, user: dict = Depends(require_user)):
+@router.post("/files/{file_id}/fork")
+def fork(file_id: int, payload: ForkIn = ForkIn(), user: dict = Depends(require_user)):
     try:
-        accounts.delete_annotation(annotation_id, user)
+        return core.fork_file(file_id, user, payload.workspace_kind, payload.workspace_id, payload.folder)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.get("/files/{file_id}/versions")
+def versions(file_id: int, user: dict | None = Depends(current_user)):
+    try:
+        return {"versions": core.list_versions(file_id, user)}
+    except AccountError as exc:
+        raise _fail(exc, status=404) from exc
+
+
+@router.post("/files/{file_id}/versions")
+def add_version(file_id: int, payload: VersionIn, user: dict = Depends(require_user)):
+    try:
+        return core.add_version(file_id, user, payload.label, payload.pipeline)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+# --------------------------------- пины ---------------------------------
+
+
+@router.get("/files/{file_id}/pins")
+def pins(file_id: int, user: dict | None = Depends(current_user)):
+    try:
+        return {"pins": core.list_pins(file_id, user)}
+    except AccountError as exc:
+        raise _fail(exc, status=404) from exc
+
+
+@router.post("/files/{file_id}/pins")
+def add_pin(file_id: int, payload: PinIn, user: dict = Depends(require_user)):
+    try:
+        return core.add_pin(file_id, user, payload.x, payload.y, payload.z, payload.title,
+                            payload.body, payload.version, payload.camera)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.patch("/pins/{pin_id}")
+def patch_pin(pin_id: int, payload: PinIn, user: dict = Depends(require_user)):
+    try:
+        return core.update_pin(pin_id, user, title=payload.title, body=payload.body,
+                               resolved=payload.resolved)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.delete("/pins/{pin_id}")
+def delete_pin(pin_id: int, user: dict = Depends(require_user)):
+    try:
+        core.delete_pin(pin_id, user)
     except AccountError as exc:
         raise _fail(exc) from exc
     return {"success": True}
+
+
+# ---------------------------- публичный каталог ----------------------------
+
+
+@router.get("/public/files")
+def public_files(query: str = "", medium: str = "", verified: bool = False,
+                 raw_only: bool = False, scan_mode: str = ""):
+    return {"files": core.public_files(query, medium, verified, raw_only, scan_mode)}
+
+
+@router.get("/public/files/{file_id}")
+def public_file(file_id: int):
+    try:
+        record = core.get_file(file_id, None, public_only=True)
+        record["pins"] = core.list_pins(file_id, None)
+        record["versions"] = core.list_versions(file_id, None)
+        core.increment_views(file_id)
+        return record
+    except AccountError as exc:
+        raise _fail(exc, status=404) from exc
+
+
+# ------------------------------- коллекции -------------------------------
+
+
+@router.get("/collections")
+def collections(public: bool = False, user: dict | None = Depends(current_user)):
+    return {"collections": core.list_collections(user, public and not user)}
+
+
+@router.post("/collections")
+def create_collection(payload: CollectionIn, user: dict = Depends(require_user)):
+    try:
+        return core.create_collection(user, payload.title, payload.description, payload.is_public)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.get("/collections/{collection_id}")
+def collection_files(collection_id: int, user: dict | None = Depends(current_user)):
+    try:
+        return {"files": core.collection_files(collection_id, user)}
+    except AccountError as exc:
+        raise _fail(exc, status=404) from exc
+
+
+@router.post("/collections/{collection_id}/items")
+def add_item(collection_id: int, payload: CollectionItemIn, user: dict = Depends(require_user)):
+    try:
+        return core.add_collection_item(collection_id, user, payload.file_id)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.delete("/collections/{collection_id}/items/{file_id}")
+def remove_item(collection_id: int, file_id: int, user: dict = Depends(require_user)):
+    try:
+        core.remove_collection_item(collection_id, user, file_id)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+    return {"success": True}
+
+
+# ------------------------------ учебный класс ------------------------------
+
+
+@router.get("/class/tasks")
+def my_tasks(workspace_id: int | None = None, user: dict = Depends(require_user)):
+    return core.student_assessments(user, workspace_id)
+
+
+@router.post("/workspaces/{workspace_id}/assessments")
+def create_assessment(workspace_id: int, payload: AssessmentIn, user: dict = Depends(require_user)):
+    try:
+        return core.create_assessment(workspace_id, user, payload.title, payload.description,
+                                      payload.template_file_id, payload.ground_truth,
+                                      payload.tolerance_pct, payload.deadline)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.post("/assessments/{assessment_id}/submit")
+def submit(assessment_id: int, payload: SubmitIn, user: dict = Depends(require_user)):
+    try:
+        return core.submit_work(assessment_id, user, payload.file_id, payload.measurements)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.post("/submissions/{submission_id}/review")
+def review(submission_id: int, payload: ReviewIn, user: dict = Depends(require_user)):
+    try:
+        return core.review_submission(submission_id, user, payload.status, payload.grade, payload.feedback)
+    except AccountError as exc:
+        raise _fail(exc) from exc
+
+
+@router.get("/workspaces/{workspace_id}/submissions")
+def submissions(workspace_id: int, user: dict = Depends(require_user)):
+    try:
+        return {"submissions": core.submissions_for(workspace_id, user)}
+    except AccountError as exc:
+        raise _fail(exc, status=403) from exc
+
+
+@router.get("/health/accounts")
+def health():
+    return {"status": "ok", "db": str(core.DB_FILE)}

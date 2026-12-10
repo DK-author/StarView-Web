@@ -1,6 +1,6 @@
 // Help (English): section tree and expanded articles. Part one.
 export const EN = {
-  intro: "A guide by section: pick an item on the left and the article opens on the right.",
+  intro: "",
   groups: [
     {
       id: "start",

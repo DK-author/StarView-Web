@@ -5,106 +5,122 @@ import uuid
 
 os.environ.setdefault("STARVIEW_DATA_DIR", tempfile.mkdtemp())
 
-from fastapi.testclient import TestClient
+from backend.accounts import core
+from backend.config import LIBRARY_DIR
 
-from backend.main import app
+
+def make_user(prefix="user"):
+    email = f"{prefix}-{uuid.uuid4().hex[:8]}@university.edu"
+    user = core.register(email, f"{prefix.title()} Test", "password123")
+    return user
 
 
-class AccountSecurityTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.client = TestClient(app)
+def fake_file(user, workspace_kind="personal", workspace_id=None, folder="", is_template=False):
+    stored = f"{uuid.uuid4().hex}.spm"
+    (LIBRARY_DIR / stored).write_bytes(b"fake spm")
+    return core.add_library(
+        user, filename=f"{uuid.uuid4().hex[:6]}.spm", stored_name=stored, size_bytes=4,
+        rows=64, cols=64, channel="Height", channels=["Height"], unit="nm", scale=1.0,
+        thumb={"rows": 1, "cols": 1, "min": 0, "max": 1, "data_b64": ""},
+        workspace_kind=workspace_kind, workspace_id=workspace_id, folder=folder,
+        is_template=is_template,
+    )
 
-    def _register(self, role="student"):
-        email = f"account-test-{uuid.uuid4().hex}@example.com"
-        response = self.client.post(
-            "/api/auth/register",
-            json={
-                "email": email,
-                "name": f"Test User {uuid.uuid4().hex[:6]}",
-                "password": "password123",
-                "role": role,
-            },
-        )
-        self.assertEqual(response.status_code, 200, response.text)
-        return response.json()
 
-    def _auth(self, token):
-        return {"Authorization": f"Bearer {token}"}
+class AccountTests(unittest.TestCase):
+    def test_register_login_and_session(self):
+        user = make_user("alice")
+        self.assertTrue(user["is_verified_researcher"])
+        token = core.create_session(user["id"])
+        self.assertEqual(core.user_by_token(token)["id"], user["id"])
+        self.assertEqual(core.authenticate(user["email"], "password123")["id"], user["id"])
+        with self.assertRaises(core.AccountError):
+            core.authenticate(user["email"], "wrong")
 
-    def test_register_login_and_profile(self):
-        data = self._register("student")
-        token = data["token"]
-        self.assertTrue(token)
+    def test_role_matrix(self):
+        owner = make_user("owner")
+        researcher = make_user("res")
+        workspace = core.create_workspace(owner, "LAB", "Nano Lab")
+        core.invite_member(workspace["id"], owner, researcher["email"], "researcher")
+        with core.db() as connection:
+            token = connection.execute(
+                "SELECT token FROM invites WHERE email = ?", (researcher["email"],)
+            ).fetchone()["token"]
+        core.accept_invite(token, researcher)
+        ctx = core.context(researcher["id"], "lab", workspace["id"])
+        self.assertEqual(ctx["role"], "researcher")
+        self.assertNotIn("file.publish", ctx["capabilities"])
+        self.assertIn("version.write", ctx["capabilities"])
 
-        me = self.client.get("/api/auth/me", headers=self._auth(token))
-        self.assertEqual(me.status_code, 200)
-        self.assertEqual(me.json()["user"]["email"], data["user"]["email"])
+    def test_class_isolation_and_submission(self):
+        teacher = make_user("teacher")
+        student_a = make_user("studenta")
+        student_b = make_user("studentb")
+        workspace = core.create_workspace(teacher, "CLASS", "AFM Course")
+        template = fake_file(teacher, "class", workspace["id"], "assignments", True)
+        core.create_assessment(workspace["id"], teacher, "Замер Ra", template_file_id=template["id"],
+                               ground_truth={"Ra": 10}, tolerance_pct=5)
+        core.join_by_code(workspace["code"], student_a)
+        core.join_by_code(workspace["code"], student_b)
+        file_a = fake_file(student_a, "class", workspace["id"], "works")
+        file_b = fake_file(student_b, "class", workspace["id"], "works")
 
-        updated = self.client.patch(
-            "/api/auth/me",
-            json={"bio": "bio text", "group_name": "G1", "locale": "en"},
-            headers=self._auth(token),
-        )
-        self.assertEqual(updated.status_code, 200)
-        self.assertEqual(updated.json()["bio"], "bio text")
-        self.assertEqual(updated.json()["group_name"], "G1")
+        visible = core.list_files(student_a, "class", workspace["id"])
+        ids = {item["id"] for item in visible}
+        self.assertIn(file_a["id"], ids)
+        self.assertIn(template["id"], ids)
+        self.assertNotIn(file_b["id"], ids)
+        with self.assertRaises(core.AccountError):
+            core.get_file(file_b["id"], student_a)
 
-    def test_class_owner_can_update_student_cannot(self):
-        teacher = self._register("teacher")
-        student = self._register("student")
-        teacher_headers = self._auth(teacher["token"])
-        student_headers = self._auth(student["token"])
+        assessment = core.list_assessments(workspace["id"])[0]
+        result = core.submit_work(assessment["id"], student_a, file_a["id"], {"Ra": 10.2})
+        self.assertTrue(result["deviation"]["Ra"]["ok"])
+        core.review_submission(result["submission_id"], teacher, "accepted", 5, "Хорошо")
 
-        created = self.client.post(
-            "/api/classes",
-            json={"name": "Security Class", "subject": "AFM"},
-            headers=teacher_headers,
-        )
-        self.assertEqual(created.status_code, 200, created.text)
-        class_id = created.json()["id"]
+    def test_publish_passport_and_fork(self):
+        user = make_user("author")
+        file = fake_file(user)
+        with self.assertRaises(core.AccountError):
+            core.publish_file(file["id"], user, {"title": "x"}, True, True, True)
+        published = core.publish_file(file["id"], user, {
+            "title": "Плёнка", "description": "Образец", "material": "Si",
+            "scan_mode": "Tapping", "medium": "air", "probe": "RTESPA",
+            "license": "CC BY 4.0",
+        }, True, True, True)
+        self.assertEqual(published["visibility"], "public")
+        public = core.public_files(query="Плёнка")
+        self.assertEqual(public[0]["id"], file["id"])
 
-        joined = self.client.post(
-            "/api/classes/join",
-            json={"code": created.json()["code"]},
-            headers=student_headers,
-        )
-        self.assertEqual(joined.status_code, 200, joined.text)
+        viewer = make_user("viewer")
+        copy = core.fork_file(file["id"], viewer)
+        self.assertEqual(copy["forked_from"], file["id"])
+        self.assertEqual(copy["owner_id"], viewer["id"])
 
-        forbidden_update = self.client.patch(
-            f"/api/classes/{class_id}",
-            json={"name": "Renamed Class"},
-            headers=student_headers,
-        )
-        self.assertEqual(forbidden_update.status_code, 400)
+    def test_versions_pins_and_collections(self):
+        user = make_user("versions")
+        file = fake_file(user)
+        core.add_version(file["id"], user, "Плоскость", {"plane": True})
+        versions = core.list_versions(file["id"], user)
+        self.assertEqual([item["version"] for item in versions], [0, 1])
+        pin = core.add_pin(file["id"], user, 10, 20, 0, "Пора", "Тут впадина")
+        self.assertEqual(len(core.list_pins(file["id"], user)), 1)
+        core.update_pin(pin["id"], user, resolved=True)
+        core.publish_file(file["id"], user, {
+            "title": "T", "description": "D", "material": "M", "scan_mode": "S",
+            "medium": "vacuum", "probe": "P", "license": "CC0 1.0",
+        }, True, True, True)
+        collection = core.create_collection(user, "Лекция 1", "Подборка", True)
+        core.add_collection_item(collection["id"], user, file["id"])
+        self.assertEqual(len(core.collection_files(collection["id"], None)), 1)
 
-        forbidden_delete = self.client.delete(
-            f"/api/classes/{class_id}",
-            headers=student_headers,
-        )
-        self.assertEqual(forbidden_delete.status_code, 400)
-
-        allowed_update = self.client.patch(
-            f"/api/classes/{class_id}",
-            json={"name": "Renamed Class"},
-            headers=teacher_headers,
-        )
-        self.assertEqual(allowed_update.status_code, 200)
-        self.assertEqual(allowed_update.json()["name"], "Renamed Class")
-
-        hidden = self.client.get(
-            f"/api/classes/{class_id}",
-            headers=self._auth(self._register("student")["token"]),
-        )
-        self.assertEqual(hidden.status_code, 404)
-
-    def test_invalid_login_rejected(self):
-        data = self._register("student")
-        response = self.client.post(
-            "/api/auth/login",
-            json={"email": data["user"]["email"], "password": "wrong-password"},
-        )
-        self.assertEqual(response.status_code, 401)
+    def test_profile_orcid(self):
+        user = make_user("orcid")
+        updated = core.update_account(user["id"], orcid_id="0000-0002-1825-0097", institution="МГУ")
+        self.assertEqual(updated["orcid_id"], "0000-0002-1825-0097")
+        self.assertTrue(updated["is_verified_researcher"])
+        with self.assertRaises(core.AccountError):
+            core.update_account(user["id"], orcid_id="bad-orcid")
 
 
 if __name__ == "__main__":
