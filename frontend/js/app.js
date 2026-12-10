@@ -1999,7 +1999,7 @@ function openLibrary() {
 /** Показать файл из библиотеки в сцене (из кабинета или из диалога). */
 async function openLibraryItem(item) {
   try {
-    const result = await account.api(`/api/files/${item.id}/open`);
+    const result = await account.api(`/api/library/${item.id}/open`);
     applyUpload(result);
     account.close();
     setStatus("status.opened", { name: result.filename }, "ok");

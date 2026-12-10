@@ -213,7 +213,7 @@ export class Account {
         const form = new FormData();
         form.append("file", file);
         const session = await this.api("/api/upload", { method: "POST", body: form });
-        await this.api(`/api/files/from-session/${session.session_id}`, {
+        await this.api(`/api/library/from-session/${session.session_id}`, {
           method: "POST",
           body: {
             workspace_kind: this.workspace.kind,
@@ -648,7 +648,7 @@ export class Account {
       workspace_kind: this.workspace.kind, scope: this.lib.scope, query: this.lib.query,
     });
     if (this.workspace.id) params.set("workspace_id", this.workspace.id);
-    const data = await this.api(`/api/files?${params}`);
+    const data = await this.api(`/api/library?${params}`);
     this.lib.files = data.files || [];
   }
 
@@ -883,7 +883,7 @@ export class Account {
     item("Опубликовать в сеть", () => this.openPublish(file), this.workspace.kind === "class");
     if (file.visibility === "public") item("Снять с публикации", async () => {
       try {
-        await this.api(`/api/files/${file.id}/unpublish`, { method: "POST" });
+        await this.api(`/api/library/${file.id}/unpublish`, { method: "POST" });
         this.callbacks.toast?.("Файл снят с публикации", "success");
         await this._reloadLibrary();
       } catch (error) { this.callbacks.toast?.(error.message, "error"); }
@@ -910,7 +910,7 @@ export class Account {
   async deleteFile(file) {
     if (!window.confirm(`Удалить «${file.filename}»? Это действие не отменить.`)) return;
     try {
-      await this.api(`/api/files/${file.id}`, { method: "DELETE" });
+      await this.api(`/api/library/${file.id}`, { method: "DELETE" });
       this.callbacks.toast?.("Файл удалён", "success");
       await this._reloadLibrary();
     } catch (error) { this.callbacks.toast?.(error.message, "error"); }
@@ -926,7 +926,7 @@ export class Account {
       return;
     }
     try {
-      const record = await this.api(`/api/files/from-session/${file.sessionId}`, {
+      const record = await this.api(`/api/library/from-session/${file.sessionId}`, {
         method: "POST",
         body: {
           workspace_kind: this.workspace.kind,
@@ -948,7 +948,7 @@ export class Account {
   async claimSession(sessionId) {
     if (!this.user || !sessionId || this.file?.libraryId) return;
     try {
-      const record = await this.api(`/api/files/from-session/${sessionId}`, {
+      const record = await this.api(`/api/library/from-session/${sessionId}`, {
         method: "POST",
         body: { workspace_kind: "personal", workspace_id: null, processing: {} },
       });
@@ -965,7 +965,7 @@ export class Account {
     if (!this.requireAuth("publish")) return;
     let versions = [];
     try {
-      versions = (await this.api(`/api/files/${file.id}/versions`)).versions || [];
+      versions = (await this.api(`/api/library/${file.id}/versions`)).versions || [];
     } catch { /* без версий */ }
     const { body } = this._modal({
       title: "Мастер публикации",
@@ -1011,7 +1011,7 @@ export class Account {
     );
     const submit = button("Опубликовать", "hub-btn primary wide", async () => {
       try {
-        const record = await this.api(`/api/files/${file.id}/publish`, {
+        const record = await this.api(`/api/library/${file.id}/publish`, {
           method: "POST",
           body: {
             title: title.value, description: description.value, material: material.value,
@@ -1053,7 +1053,7 @@ export class Account {
   async forkFile(file) {
     if (!this.requireAuth("fork")) return;
     try {
-      const copy = await this.api(`/api/files/${file.id}/fork`, {
+      const copy = await this.api(`/api/library/${file.id}/fork`, {
         method: "POST",
         body: { workspace_kind: this.workspace.kind, workspace_id: this.workspace.id },
       });
@@ -1439,7 +1439,7 @@ export class Account {
 
   async _openPublic(file) {
     try {
-      const result = await this.api(`/api/files/${file.id}/open`);
+      const result = await this.api(`/api/library/${file.id}/open`);
       this.close();
       this.callbacks.onOpenLibrary?.(result.library ? { ...result.library, id: file.id } : file);
     } catch (error) {
@@ -1633,7 +1633,7 @@ export class Account {
           const updated = { ...this._pinEdit, title, body };
           this.callbacks.onAnnotationUpdated?.(updated);
         } else {
-          const mark = await this.api(`/api/files/${this.file.libraryId}/pins`, {
+          const mark = await this.api(`/api/library/${this.file.libraryId}/pins`, {
             method: "POST",
             body: { x: this._pinPoint?.col || 0, y: this._pinPoint?.row || 0, z: 0,
                     title, body, version: 0, camera: {} },
@@ -1688,7 +1688,7 @@ export class Account {
       row.append(info);
       if (isStudent && item.submission?.file_id) {
         row.append(button("Открыть работу", "hub-btn small primary", async () => {
-          const record = await this.api(`/api/files/${item.submission.file_id}`);
+          const record = await this.api(`/api/library/${item.submission.file_id}`);
           this.close();
           this.callbacks.onOpenLibrary?.(record);
         }));

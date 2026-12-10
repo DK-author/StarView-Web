@@ -31,8 +31,8 @@ app.add_middleware(
     allow_private_network=True,
 )
 
-app.include_router(account_router)
 app.include_router(router)
+app.include_router(account_router)
 
 
 @app.on_event("startup")

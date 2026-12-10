@@ -400,7 +400,7 @@ def _kind(value: str) -> str:
     return {"LAB": "lab", "CLASS": "class"}.get(value.upper(), value.lower())
 
 
-@router.get("/files")
+@router.get("/library")
 def files(
     workspace_kind: str = "personal",
     workspace_id: int | None = None,
@@ -415,7 +415,7 @@ def files(
         raise _fail(exc, status=403) from exc
 
 
-@router.post("/files/from-session/{session_id}")
+@router.post("/library/from-session/{session_id}")
 def save_session(session_id: str, payload: FileSaveIn = FileSaveIn(), user: dict = Depends(require_user)):
     try:
         document = documents.get(session_id)
@@ -457,7 +457,7 @@ def save_session(session_id: str, payload: FileSaveIn = FileSaveIn(), user: dict
     return record
 
 
-@router.get("/files/{file_id}")
+@router.get("/library/{file_id}")
 def get_file(file_id: int, user: dict | None = Depends(current_user)):
     try:
         record = core.get_file(file_id, user)
@@ -477,7 +477,7 @@ class FileOpenResponse(UploadResponse):
     versions: list[dict] = []
 
 
-@router.get("/files/{file_id}/open", response_model=FileOpenResponse)
+@router.get("/library/{file_id}/open", response_model=FileOpenResponse)
 def open_file(file_id: int, user: dict | None = Depends(current_user)):
     try:
         record = core.get_file(file_id, user)
@@ -520,7 +520,7 @@ def open_file(file_id: int, user: dict | None = Depends(current_user)):
     )
 
 
-@router.patch("/files/{file_id}/folder")
+@router.patch("/library/{file_id}/folder")
 def move_file(file_id: int, payload: MoveIn, user: dict = Depends(require_user)):
     try:
         return core.move_file(file_id, user, payload.folder)
@@ -528,7 +528,7 @@ def move_file(file_id: int, payload: MoveIn, user: dict = Depends(require_user))
         raise _fail(exc) from exc
 
 
-@router.delete("/files/{file_id}")
+@router.delete("/library/{file_id}")
 def delete_file(file_id: int, user: dict = Depends(require_user)):
     try:
         stored = core.delete_file(file_id, user)
@@ -538,7 +538,7 @@ def delete_file(file_id: int, user: dict = Depends(require_user)):
     return {"success": True}
 
 
-@router.post("/files/{file_id}/publish")
+@router.post("/library/{file_id}/publish")
 def publish(file_id: int, payload: PassportIn, user: dict = Depends(require_user)):
     try:
         return core.publish_file(
@@ -549,7 +549,7 @@ def publish(file_id: int, payload: PassportIn, user: dict = Depends(require_user
         raise _fail(exc) from exc
 
 
-@router.post("/files/{file_id}/unpublish")
+@router.post("/library/{file_id}/unpublish")
 def unpublish(file_id: int, user: dict = Depends(require_user)):
     try:
         return core.unpublish_file(file_id, user)
@@ -557,7 +557,7 @@ def unpublish(file_id: int, user: dict = Depends(require_user)):
         raise _fail(exc) from exc
 
 
-@router.post("/files/{file_id}/fork")
+@router.post("/library/{file_id}/fork")
 def fork(file_id: int, payload: ForkIn = ForkIn(), user: dict = Depends(require_user)):
     try:
         return core.fork_file(file_id, user, payload.workspace_kind, payload.workspace_id, payload.folder)
@@ -565,7 +565,7 @@ def fork(file_id: int, payload: ForkIn = ForkIn(), user: dict = Depends(require_
         raise _fail(exc) from exc
 
 
-@router.get("/files/{file_id}/versions")
+@router.get("/library/{file_id}/versions")
 def versions(file_id: int, user: dict | None = Depends(current_user)):
     try:
         return {"versions": core.list_versions(file_id, user)}
@@ -573,7 +573,7 @@ def versions(file_id: int, user: dict | None = Depends(current_user)):
         raise _fail(exc, status=404) from exc
 
 
-@router.post("/files/{file_id}/versions")
+@router.post("/library/{file_id}/versions")
 def add_version(file_id: int, payload: VersionIn, user: dict = Depends(require_user)):
     try:
         return core.add_version(file_id, user, payload.label, payload.pipeline)
@@ -584,7 +584,7 @@ def add_version(file_id: int, payload: VersionIn, user: dict = Depends(require_u
 # --------------------------------- пины ---------------------------------
 
 
-@router.get("/files/{file_id}/pins")
+@router.get("/library/{file_id}/pins")
 def pins(file_id: int, user: dict | None = Depends(current_user)):
     try:
         return {"pins": core.list_pins(file_id, user)}
@@ -592,7 +592,7 @@ def pins(file_id: int, user: dict | None = Depends(current_user)):
         raise _fail(exc, status=404) from exc
 
 
-@router.post("/files/{file_id}/pins")
+@router.post("/library/{file_id}/pins")
 def add_pin(file_id: int, payload: PinIn, user: dict = Depends(require_user)):
     try:
         return core.add_pin(file_id, user, payload.x, payload.y, payload.z, payload.title,
