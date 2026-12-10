@@ -698,7 +698,7 @@ def workspace_detail(workspace_id: int, user: dict) -> dict:
             (int(workspace_id),),
         ).fetchall()
         invites = connection.execute(
-            "SELECT * FROM invites WHERE workspace_id = ? AND accepted_at = '' ORDER BY created_at DESC",
+            "SELECT * FROM invites WHERE workspace_id = ? AND accepted_at = '' ORDER BY rowid DESC",
             (int(workspace_id),),
         ).fetchall()
     payload = workspace_payload(row)
