@@ -473,9 +473,20 @@ async def cells_analyze(request: CellAnalysisRequest):
     try:
         document = store.get(request.session_id)
         height = document.get(request.height_channel)
+        # Нейросеть анализирует все каналы сразу: если второй канал не задан,
+        # берём первый доступный канал, отличный от высоты, как сопровождающий.
         second = None
-        if request.second_channel and request.second_channel != height.name:
-            second = document.get(request.second_channel)
+        second_name = request.second_channel
+        if not second_name:
+            for name in document.channel_names:
+                if name != height.name:
+                    second_name = name
+                    break
+        if second_name and second_name != height.name:
+            try:
+                second = document.get(second_name)
+            except SpmError:
+                second = None
     except SpmError as exc:
         raise _http_error(exc, status=404) from exc
 

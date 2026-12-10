@@ -1499,7 +1499,7 @@ const EXTRA = {
     "analysis.second": "Второй канал",
     "analysis.none": "без второго канала",
 
-    "analysis.run": "Найти клетки",
+    "analysis.run": "ИИ-анализ",
          "analysis.export": "Экспорт CSV",
      "analysis.exportGeo": "Экспорт GeoJSON",
      "analysis.deleteCell": "Удалить клетку",
@@ -1952,7 +1952,7 @@ const EXTRA = {
     "analysis.second": "Другі канал",
     "analysis.none": "без другога канала",
 
-    "analysis.run": "Знайсці клеткі",
+    "analysis.run": "ІІ-аналіз",
          "analysis.export": "Экспарт CSV",
      "analysis.exportGeo": "Экспарт GeoJSON",
      "analysis.deleteCell": "Выдаліць клетку",
@@ -2405,7 +2405,7 @@ const EXTRA = {
     "analysis.second": "Second channel",
     "analysis.none": "no second channel",
 
-    "analysis.run": "Find cells",
+    "analysis.run": "AI analysis",
          "analysis.export": "Export CSV",
      "analysis.exportGeo": "Export GeoJSON",
      "analysis.deleteCell": "Delete cell",
