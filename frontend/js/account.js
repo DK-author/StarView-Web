@@ -153,6 +153,7 @@ export class Account {
   async init() {
     this.root = document.getElementById("hub-root");
     this._bindHeader();
+    this._bindLibraryUpload();
     if (this.token) {
       try {
         const data = await this.api("/api/auth/me");
@@ -182,6 +183,56 @@ export class Account {
     });
     document.getElementById("hub-globe")?.addEventListener("click", () => this.openShowcase());
     el.saveLibrary?.addEventListener("click", () => this.saveCurrentSession());
+  }
+
+  _bindLibraryUpload() {
+    const input = document.getElementById("library-input");
+    if (!input || this._libraryUploadBound) return;
+    this._libraryUploadBound = true;
+    input.addEventListener("change", () => {
+      const files = Array.from(input.files || []);
+      input.value = "";
+      if (files.length) this._uploadLibraryFiles(files);
+    });
+  }
+
+  async _uploadLibraryFiles(files) {
+    if (this._uploadBusy) return;
+    const spm = files.filter((file) => file.name.toLowerCase().endsWith(".spm"));
+    if (!spm.length) {
+      this.callbacks.toast?.("Только файлы .spm", "error");
+      return;
+    }
+    this._uploadBusy = true;
+    const uploadBtn = [...document.querySelectorAll("button")].find((btn) => btn.textContent?.trim() === "+ Загрузить .spm");
+    if (uploadBtn) uploadBtn.disabled = true;
+    let saved = 0;
+    try {
+      for (const [index, file] of spm.entries()) {
+        this.callbacks.toast?.(`Загрузка ${index + 1}/${spm.length}: ${file.name}`);
+        const form = new FormData();
+        form.append("file", file);
+        const session = await this.api("/api/upload", { method: "POST", body: form });
+        await this.api(`/api/files/from-session/${session.session_id}`, {
+          method: "POST",
+          body: {
+            workspace_kind: this.workspace.kind,
+            workspace_id: this.workspace.id,
+            folder: this.lib.folder && !["assignments", "works"].includes(this.lib.folder) ? this.lib.folder : "",
+            is_public: false,
+          },
+        });
+        saved += 1;
+      }
+      if (this._libMain) await this._reloadLibrary();
+      this.callbacks.toast?.(`Добавлено в библиотеку: ${saved}`, "success");
+    } catch (error) {
+      this.callbacks.toast?.(error.message, "error");
+      if (this._libMain) await this._reloadLibrary();
+    } finally {
+      this._uploadBusy = false;
+      if (uploadBtn) uploadBtn.disabled = false;
+    }
   }
 
   /* ------------------------------ шапка ------------------------------ */
