@@ -12,7 +12,7 @@ import { t } from "./i18n.js";
 import { formatLength, formatValue } from "./profile.js";
 
 const MAX_CANVAS_SIDE = 1024;
-const SELECT_MODES = ["rect", "lasso"];
+const SELECT_MODES = ["rect", "circle", "lasso"];
 
 export class MapView {
   constructor(canvas, overlay, emptyEl, wrap) {
@@ -43,6 +43,7 @@ export class MapView {
     this.rect = null;
     this.selecting = false;
     this.lasso = null;
+    this.circle = null;
 
     this.measure = null;
     this.measureResult = null;
@@ -642,6 +643,23 @@ export class MapView {
   }
 
   _drawSelection(ctx, accent) {
+    if (this.circle) {
+      const center = this._toCss(this.circle.cx, this.circle.cy);
+      const edge = this._toCss(this.circle.cx + this.circle.r, this.circle.cy);
+      const radius = Math.hypot(edge.x - center.x, edge.y - center.y);
+
+      ctx.save();
+      ctx.fillStyle = hexToRgba(accent, 0.14);
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([6, 4]);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     if (this.rect) {
       const { x1, y1, x2, y2 } = this.rect;
       const A = this._toCss(x1, y1);
@@ -893,11 +911,19 @@ export class MapView {
       if (this.selectShape === "lasso") {
         this.lasso = [this._toGrid(event, false)];
         this.rect = null;
+        this.circle = null;
+      } else if (this.selectShape === "circle") {
+        const anchor = this._toGrid(event);
+        this.anchor = anchor;
+        this.circle = { cx: anchor.col, cy: anchor.row, r: 0 };
+        this.rect = null;
+        this.lasso = null;
       } else {
         const anchor = this._toGrid(event);
         this.anchor = anchor;
         this.rect = { x1: anchor.col, y1: anchor.row, x2: anchor.col, y2: anchor.row };
         this.lasso = null;
+        this.circle = null;
       }
       try {
         this.canvas.setPointerCapture(event.pointerId);
@@ -955,6 +981,13 @@ export class MapView {
       if (this.selectShape === "lasso") {
         const last = this.lasso[this.lasso.length - 1];
         if (this._lengthPx(last, point) > 1.2) this.lasso.push(point);
+      } else if (this.selectShape === "circle") {
+        const anchor = this.anchor;
+        this.circle = {
+          cx: anchor.col,
+          cy: anchor.row,
+          r: Math.hypot(point.col - anchor.col, point.row - anchor.row),
+        };
       } else {
         const anchor = this.anchor;
         this.rect = {
@@ -991,6 +1024,19 @@ export class MapView {
 
     if (!this.selecting) return;
     this.selecting = false;
+
+    if (this.selectShape === "circle") {
+      const circle = this.circle;
+      if (!circle || circle.r < 2) {
+        this.onHint?.("small");
+        this.circle = null;
+        this.drawOverlay();
+        return;
+      }
+      // Бэкенд принимает многоугольник: круг переводим в 48 точек.
+      if (this.onRoughness) this.onRoughness({ polygon: this._circleToPolygon(circle) });
+      return;
+    }
 
     if (this.selectShape === "lasso") {
       const points = this.lasso || [];
@@ -1034,6 +1080,7 @@ export class MapView {
     if (mode !== "roughness") {
       this.rect = null;
       this.lasso = null;
+      this.circle = null;
       this.selecting = false;
     }
     if (mode !== "annotate") {
@@ -1064,8 +1111,22 @@ export class MapView {
     this.selectShape = SELECT_MODES.includes(shape) ? shape : "rect";
     this.rect = null;
     this.lasso = null;
+    this.circle = null;
     this.selecting = false;
     this.drawOverlay();
+  }
+
+  /** Круг → многоугольник для API (шероховатость и удаление области). */
+  _circleToPolygon({ cx, cy, r }) {
+    const steps = 48;
+    const points = [];
+    for (let i = 0; i < steps; i += 1) {
+      const angle = (i / steps) * Math.PI * 2;
+      const col = Math.min(this.cols - 1, Math.max(0, cx + Math.cos(angle) * r));
+      const row = Math.min(this.rows - 1, Math.max(0, cy + Math.sin(angle) * r));
+      points.push([Number(col.toFixed(2)), Number(row.toFixed(2))]);
+    }
+    return points;
   }
 
   setDistanceResult(result) {
@@ -1076,6 +1137,7 @@ export class MapView {
   clearSelection() {
     this.rect = null;
     this.lasso = null;
+    this.circle = null;
     this.selecting = false;
     this.drawOverlay();
   }
@@ -1098,6 +1160,7 @@ export class MapView {
     this.mousePos = null;
     this.rect = null;
     this.lasso = null;
+    this.circle = null;
     this.selecting = false;
     this.measure = null;
     this.measureResult = null;

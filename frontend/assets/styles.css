@@ -377,6 +377,51 @@ button[data-itab]:focus-visible { outline: 2px solid var(--moss); outline-offset
 .tool-rail .rail-btn.active .rail-label { color: var(--moss); }
 .tool-rail .rail-sep { height: 1px; flex: none; margin: 5px 12px; background: var(--line); }
 
+/* Выпадающий список форм выделения: живёт у кнопки, не занимает рейл. */
+.rail-slot { position: relative; flex: none; display: flex; flex-direction: column; }
+.rail-caret {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  font-size: 8px;
+  line-height: 1;
+  color: var(--muted);
+  pointer-events: none;
+}
+.rail-btn.active .rail-caret { color: var(--moss); }
+.rail-menu {
+  position: fixed;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 168px;
+  padding: 4px;
+  border: 1px solid var(--line-2, var(--line));
+  border-radius: 3px;
+  background: var(--paper);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.28);
+}
+.rail-menu[hidden] { display: none; }
+.rail-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+}
+.rail-menu button:hover { background: var(--paper-3); color: var(--ink); }
+.rail-menu button.active { color: var(--moss); }
+.rail-menu button svg { width: 14px; height: 14px; flex: none; }
+
 /* ------------------------------- панели ------------------------------- */
 
 .panel {

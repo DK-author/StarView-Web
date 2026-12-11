@@ -100,13 +100,39 @@
 
   <main class="layout" id="layout" data-mtab="dock">
     <aside class="tool-rail" id="tool-rail" aria-label="Инструменты" data-i18n-aria="a11y.tools">
-      <button class="rail-btn" id="cut-btn" data-i18n-title="tool.cut">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20 20 4" stroke-dasharray="4 3"></path></svg>
-        <span class="rail-label" data-i18n="rail.cut">Разрез</span>
-      </button>
+      <div class="rail-slot">
+        <button class="rail-btn" id="select-btn" aria-haspopup="menu" aria-expanded="false" data-i18n-title="tool.select">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="10.5" height="8" rx="1" stroke-dasharray="3 2.6"></rect><path d="M20.2 13.4a4.2 4.2 0 1 0-8.4 0 4.2 4.2 0 0 0 8.4 0z" stroke-dasharray="3 2.6"></path></svg>
+          <span class="rail-label" data-i18n="rail.select">Выделение</span>
+          <span class="rail-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="rail-menu" id="select-menu" role="menu" hidden>
+          <button type="button" role="menuitemradio" data-select="rect" aria-checked="true">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1"></rect></svg>
+            <span data-i18n="tool.shape.rect">Прямоугольник</span>
+          </button>
+          <button type="button" role="menuitemradio" data-select="circle" aria-checked="false">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="5.6"></circle></svg>
+            <span data-i18n="tool.shape.circle">Круг</span>
+          </button>
+          <button type="button" role="menuitemradio" data-select="lasso" aria-checked="false">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5c0-4 3-7 6-7s4 2.2 4 4.5c0 2.1-1.6 3.5-3.5 3.5H7"></path><circle cx="6" cy="12.4" r="1.6"></circle></svg>
+            <span data-i18n="tool.shape.lasso">Область</span>
+          </button>
+        </div>
+      </div>
       <button class="rail-btn" id="roughness-btn" data-i18n-title="tool.roughness">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 15c2.5 0 2.5-6 5-6s2.5 6 5 6 2.5-6 5-6 2.5 6 3 4"></path></svg>
         <span class="rail-label" data-i18n="rail.roughness">Ra / Rq</span>
+      </button>
+      <button class="rail-btn" id="remove-area-btn" data-i18n-title="tool.removeArea">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16M9 6.5V4.6h6v1.9M6.5 6.5l.9 13h9.2l.9-13"></path><path d="M10.2 10.2v6.2M13.8 10.2v6.2"></path></svg>
+        <span class="rail-label" data-i18n="rail.remove">Удалить</span>
+      </button>
+      <div class="rail-sep"></div>
+      <button class="rail-btn" id="cut-btn" data-i18n-title="tool.cut">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20 20 4" stroke-dasharray="4 3"></path></svg>
+        <span class="rail-label" data-i18n="rail.cut">Разрез</span>
       </button>
       <button class="rail-btn" id="distance-btn" data-i18n-title="tool.distance">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 18 20 6"></path><path d="M4 18v-3M4 18h3M20 6V9M20 6h-3"></path></svg>
@@ -411,11 +437,7 @@
               <span class="group-mark">04</span>
             </div>
             <div class="group-body">
-              <p class="hint" data-i18n="hint.toolsMoved">Инструменты перенесены на левую панель. Здесь — настройки выделения и обработка.</p>
-              <div class="segmented small" id="select-mode">
-                <button data-select="rect" class="active" data-i18n="tool.shape.rect">Прямоугольник</button>
-                <button data-select="lasso" data-i18n="tool.shape.lasso">Обводка</button>
-              </div>
+              <p class="hint" data-i18n="hint.toolsMoved">Инструменты перенесены на левую панель. Форма выделения — в рейле, здесь — обработка.</p>
               <p class="hint" id="mode-hint" data-i18n="hint.toolsIdle">Выберите инструмент и работайте на 2D-карте.</p>
             </div>
           </section>

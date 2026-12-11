@@ -109,7 +109,9 @@ const el = {
   roughnessBtn: $("roughness-btn"),
   distanceBtn: $("distance-btn"),
   btnResetCut: $("btn-reset-cut"),
-  selectMode: $("select-mode"),
+  selectBtn: $("select-btn"),
+  selectMenu: $("select-menu"),
+  removeAreaBtn: $("remove-area-btn"),
   modeHint: $("mode-hint"),
   btnResetView: $("btn-reset-view"),
   btnFly: $("btn-fly"),
@@ -781,6 +783,9 @@ async function presentSurface(payload, { keepCut = false } = {}) {
   surface.setZScale(prefs.zScale);
   surface.setAspect(prefs.aspect);
 
+  // Новый канал или файл — старое выделение к этим данным не относится.
+  state.lastSelection = null;
+  map.clearSelection();
   map.setData(state.colorValues, state.rows, state.cols);
   map.setScale(state.scale, state.unit);
   map.setPartVisibility(true, true);
@@ -1075,7 +1080,6 @@ async function activateFile(id) {
 
 const TOOL_BUTTONS = () => [
   ["cut", el.cutBtn],
-  ["roughness", el.roughnessBtn],
   ["distance", el.distanceBtn],
   ["annotate", el.annotateBtn],
 ];
@@ -1084,10 +1088,60 @@ function syncToolButtons() {
   for (const [mode, button] of TOOL_BUTTONS()) {
     button.classList.toggle("active", state.mode === mode);
   }
-  el.selectMode.hidden = state.mode !== "roughness";
-  el.selectMode.querySelectorAll("button").forEach((button) => {
-    button.classList.toggle("active", button.dataset.select === state.selectShape);
+  el.selectBtn?.classList.toggle("active", state.mode === "roughness");
+  el.selectMenu?.querySelectorAll("button[data-select]").forEach((button) => {
+    const active = button.dataset.select === state.selectShape;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-checked", active ? "true" : "false");
   });
+}
+
+/** Открыть или закрыть список форм выделения у кнопки в рейле. */
+function setSelectMenu(open) {
+  if (!el.selectMenu || !el.selectBtn) return;
+  el.selectMenu.hidden = !open;
+  el.selectBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  if (!open) return;
+  const rect = el.selectBtn.getBoundingClientRect();
+  el.selectMenu.style.left = `${Math.round(rect.right + 6)}px`;
+  el.selectMenu.style.top = `${Math.round(rect.top)}px`;
+}
+
+/** Выбрать форму выделения и включить инструмент. */
+function chooseSelection(shape) {
+  state.selectShape = shape;
+  map.setSelectShape(shape);
+  if (!state.heights) {
+    showToast(t("status.noFile"), "error");
+    setSelectMenu(false);
+    return;
+  }
+  if (state.mode !== "roughness") {
+    state.mode = "roughness";
+    map.setMode("roughness");
+    setStatus("status.roughOn");
+  }
+  setHint(hintKeyForMode());
+  syncToolButtons();
+  setSelectMenu(false);
+}
+
+/** Удалить область, выделенную на 2D-карте. */
+function removeSelectedArea() {
+  const selection = state.lastSelection;
+  if (!selection) {
+    showToast(t("hint.selectFirst"), "error");
+    return;
+  }
+  const extra = selection.polygon
+    ? { polygon: selection.polygon }
+    : {
+        x1: selection.rect.x1,
+        y1: selection.rect.y1,
+        x2: selection.rect.x2,
+        y2: selection.rect.y2,
+      };
+  applyProcessing("remove", extra);
 }
 
 function setHint(key) {
@@ -1112,7 +1166,13 @@ function setMode(mode) {
     setHint("hint.cutA");
     setStatus("status.cutOn");
   } else if (next === "roughness") {
-    setHint(state.selectShape === "lasso" ? "hint.lasso" : "hint.rect");
+    setHint(
+      state.selectShape === "lasso"
+        ? "hint.lasso"
+        : state.selectShape === "circle"
+          ? "hint.circle"
+          : "hint.rect",
+    );
     setStatus("status.roughOn");
   } else if (next === "distance") {
     setHint("hint.distance");
@@ -1566,7 +1626,13 @@ function openHelp() {
 function hintKeyForMode() {
   if (state.cutLine) return "hint.cutToggle";
   if (state.mode === "cut") return "hint.cutA";
-  if (state.mode === "roughness") return state.selectShape === "lasso" ? "hint.lasso" : "hint.rect";
+  if (state.mode === "roughness") {
+    return state.selectShape === "lasso"
+      ? "hint.lasso"
+      : state.selectShape === "circle"
+        ? "hint.circle"
+        : "hint.rect";
+  }
   if (state.mode === "distance") return "hint.distance";
   return "hint.toolsIdle";
 }
@@ -1808,7 +1874,9 @@ function commandItems() {
     { label: t("cmd.fly"), hint: "F", run: toggleFly },
     { label: t("cmd.screenshot"), run: takeScreenshot },
     { label: t("cmd.cut"), hint: "C", run: () => setMode("cut") },
-    { label: t("cmd.roughness"), hint: "M", run: () => setMode("roughness") },
+    { label: t("cmd.select"), hint: "M", run: () => chooseSelection(state.selectShape) },
+    { label: t("cmd.roughness"), run: () => { if (state.lastSelection) calculateRoughness(state.lastSelection); else setMode("roughness"); } },
+    { label: t("cmd.removeArea"), run: removeSelectedArea },
     { label: t("cmd.distance"), hint: "D", run: () => setMode("distance") },
     { label: t("cmd.annotate"), hint: "N", run: startAnnotation },
     { label: t("cmd.resetCut"), run: resetCut },
@@ -2145,18 +2213,29 @@ function bindEvents() {
   el.btnScreenshot.addEventListener("click", takeScreenshot);
 
   el.cutBtn.addEventListener("click", () => setMode("cut"));
-  el.roughnessBtn.addEventListener("click", () => setMode("roughness"));
+  el.roughnessBtn.addEventListener("click", () => {
+    // С выделением кнопка пересчитывает Ra/Rq, без него — включает выбор.
+    if (state.lastSelection) {
+      calculateRoughness(state.lastSelection);
+      return;
+    }
+    setMode("roughness");
+  });
   el.distanceBtn.addEventListener("click", () => setMode("distance"));
   el.btnResetCut.addEventListener("click", resetCut);
 
-  el.selectMode.addEventListener("click", (event) => {
+  el.selectBtn?.addEventListener("click", () => setSelectMenu(el.selectMenu.hidden));
+  el.selectMenu?.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-select]");
     if (!button) return;
-    state.selectShape = button.dataset.select;
-    map.setSelectShape(state.selectShape);
-    syncToolButtons();
-    setHint(state.mode === "roughness" ? hintKeyForMode() : "hint.toolsIdle");
+    chooseSelection(button.dataset.select);
   });
+  document.addEventListener("click", (event) => {
+    if (!el.selectMenu || el.selectMenu.hidden) return;
+    if (event.target.closest("#select-menu, #select-btn")) return;
+    setSelectMenu(false);
+  });
+  el.removeAreaBtn?.addEventListener("click", removeSelectedArea);
 
   el.procAlignApply?.addEventListener("click", () => {
     const mode = el.procAlignMode?.value === "flatten" ? "flatten" : "plane";
@@ -2187,22 +2266,7 @@ function bindEvents() {
   el.procCleanApply?.addEventListener("click", () =>
     applyProcessing("clean", { level: Number(el.procClean?.value || 3) }),
   );
-  el.procRemove?.addEventListener("click", () => {
-    const selection = state.lastSelection;
-    if (!selection) {
-      showToast("Сначала выделите область на 2D-карте инструментом Ra / Rq", "error");
-      return;
-    }
-    const extra = selection.polygon
-      ? { polygon: selection.polygon }
-      : {
-          x1: selection.rect.x1,
-          y1: selection.rect.y1,
-          x2: selection.rect.x2,
-          y2: selection.rect.y2,
-        };
-    applyProcessing("remove", extra);
-  });
+  el.procRemove?.addEventListener("click", removeSelectedArea);
 
   const lightInputs = [
     [el.lightAzimuth, "azimuth"],
@@ -2446,6 +2510,7 @@ function bindEvents() {
       el.docsDialog.hidden = true;
       el.taskDialog.hidden = true;
       el.markDialog.hidden = true;
+      setSelectMenu(false);
       account?.close();
       account?.closeAnnotationDialog();
       closeCommands();

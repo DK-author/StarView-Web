@@ -24,7 +24,7 @@ export const EN = {
           body: [
             "On the left is the Data panel: files of the current session, channels and palettes. The file list keeps thumbnails of opened scans, so switching between them never re-uploads anything.",
             "In the centre is the 3D/2D/Split scene. Above it sit the metrics: ISO parameters, Ra, Rq, ΔZ, scan size and pixel count. Clicking “Parameters” opens the inspector's Data tab and calculates whole-scan roughness when needed.",
-            "On the right is the inspector with three tabs. View covers layers, relief, light, detail, scales and axes. Analysis holds the selection shape and processing. Data shows the ISO table and file information.",
+            "On the right is the inspector with three tabs. View covers layers, relief, light, detail, scales and axes. Analysis holds processing; the selection shape sits in the left rail under Selection. Data shows the ISO table and file information.",
             "The left rail holds the tools: cut, Ra/Rq, distance, mark and reset. The active tool is highlighted and a second click turns it off. Everything is also reachable from the command palette with Ctrl+K, searchable by action name.",
             "The header contains Open .spm, the account, the assignment button (only when you have assignments), the library, Help and Settings. The bottom status bar shows hints, measurement results and errors.",
             "Panels resize by dragging the dividers; a double click restores the default width. “Reset layout” in Settings does that for all panels at once. On narrow screens Data and Properties become two tabs under the scene.",
