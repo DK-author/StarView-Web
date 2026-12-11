@@ -5,12 +5,14 @@ from __future__ import annotations
 import shutil
 import uuid
 from typing import Literal
+from urllib.parse import quote
 
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from backend.accounts import core
 from backend.accounts.core import AccountError
+from backend.afm import annotations as annotation_store
 from backend.afm.channels import channel_unit
 from backend.afm.reader import SpmError
 from backend.afm.service import channel_payload, document_thumb, open_document
@@ -464,8 +466,9 @@ def open_file(file_id: int, user: dict | None = Depends(current_user)):
     path = LIBRARY_DIR / record["stored_name"]
     if not path.is_file():
         raise HTTPException(status_code=410, detail="Файл потерян на диске")
+    raw = path.read_bytes()
     try:
-        document = open_document(record["filename"], path.read_bytes())
+        document = open_document(record["filename"], raw)
     except SpmError as exc:
         raise _fail(exc, status=422) from exc
     documents.add(document)
@@ -475,6 +478,21 @@ def open_file(file_id: int, user: dict | None = Depends(current_user)):
         versions = core.list_versions(file_id, user)
     except AccountError:
         pins, versions = [], []
+    # Пометки, встроенные в сам .spm, показываем вместе с серверными.
+    embedded = annotation_store.extract(raw) or {}
+    for index, mark in enumerate(embedded.get("annotations") or []):
+        if not isinstance(mark, dict):
+            continue
+        pins.append(
+            {
+                **mark,
+                "id": f"embedded-{index}",
+                "col": mark.get("col", mark.get("x", 0)),
+                "row": mark.get("row", mark.get("y", 0)),
+                "author_name": mark.get("author_name", "Из файла"),
+                "embedded": True,
+            }
+        )
     if record["visibility"] == "public":
         core.increment_views(file_id)
     return FileOpenResponse(
@@ -495,6 +513,37 @@ def open_file(file_id: int, user: dict | None = Depends(current_user)):
         annotations=pins,
         library=record,
         versions=versions,
+    )
+
+
+@router.post("/library/{file_id}/annotated")
+def export_annotated(file_id: int, user: dict | None = Depends(current_user)):
+    """Скачать .spm с пометками, встроенными в конец файла."""
+    try:
+        record = core.get_file(file_id, user)
+        pins = core.list_pins(file_id, user)
+    except AccountError as exc:
+        raise _fail(exc, status=404) from exc
+    path = LIBRARY_DIR / record["stored_name"]
+    if not path.is_file():
+        raise HTTPException(status_code=410, detail="Файл потерян на диске")
+    payload = {
+        "format": "starview-annotations-v1",
+        "file": record["filename"],
+        "annotations": [
+            {key: pin.get(key) for key in ("x", "y", "z", "width", "height", "title", "body", "author_name", "created_at")}
+            for pin in pins
+        ],
+    }
+    data = annotation_store.embed(path.read_bytes(), payload)
+    name = record["filename"]
+    if name.lower().endswith(".spm"):
+        name = name[:-4]
+    header_name = f"annotated-{name}.spm"
+    return Response(
+        content=data,
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(header_name)}"},
     )
 
 

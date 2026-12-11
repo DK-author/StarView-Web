@@ -6,8 +6,17 @@
  * разрешено набором capabilities.
  */
 import { apiBase, decodeFloat32 } from "./api.js";
+import { uiConfirm, uiPrompt } from "./ui-dialog.js";
 
 const TOKEN_KEY = "starview-token";
+const AVATAR_KEY = "starview-avatar";
+const COVER_KEY = "starview-cover";
+const COVERS = {
+  olive: "linear-gradient(120deg, #26301f, #4b5a34 55%, #9fce94)",
+  graphite: "linear-gradient(120deg, #1b1d1e, #3a3f42 60%, #8a9499)",
+  brass: "linear-gradient(120deg, #2a2417, #6b5430 55%, #e7bb70)",
+  sea: "linear-gradient(120deg, #152529, #2f5560 55%, #8fd0d8)",
+};
 const LICENSES = [
   ["CC BY 4.0", "CC BY 4.0 — свободное использование с указанием автора"],
   ["CC BY-NC 4.0", "CC BY-NC 4.0 — только некоммерческое использование"],
@@ -242,7 +251,9 @@ export class Account {
     if (el.name) el.name.textContent = name;
     if (el.avatar) {
       el.avatar.innerHTML = "";
-      if (this.user) el.avatar.textContent = this.user.avatar_initials || "?";
+      if (this.user) {
+        this._paintAvatar(el.avatar);
+      }
     }
     const label = document.getElementById("hub-workspace-label");
     const kind = document.getElementById("hub-workspace-kind");
@@ -306,7 +317,6 @@ export class Account {
       };
       item("Мой профиль и ORCID", () => this.openProfile("profile"));
       item("Настройки аккаунта", () => this.openProfile("settings"));
-      item("Сменить тему", () => this._toggleTheme());
       item("Выйти", () => this.logout());
     } else {
       menu.append(button("Войти", "hub-menu-item", () => { menu.remove(); this.openAuth("login"); }));
@@ -351,8 +361,9 @@ export class Account {
     const text = node("div", "hub-head-text");
     text.append(node("h2", "hub-title", title));
     if (subtitle) text.append(node("p", "hub-sub", subtitle));
-    const closeBtn = button("[ X ]", "hub-close", () => this.close());
+    const closeBtn = button("", "hub-close", () => this.close());
     closeBtn.setAttribute("aria-label", "Закрыть");
+    closeBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg>';
     head.append(text, closeBtn);
     const body = node("div", "hub-body");
     win.append(head, body);
@@ -690,8 +701,8 @@ export class Account {
         group.append(item);
       }
       if (!classNav) {
-        const newFolder = button("+ Новая папка", "hub-nav-item subtle", () => {
-          const name = window.prompt("Название папки");
+        const newFolder = button("+ Новая папка", "hub-nav-item subtle", async () => {
+          const name = await uiPrompt({ title: "Новая папка", label: "Название папки" });
           if (!name) return;
           this.lib.folder = name.trim();
           this._renderLibrary();
@@ -864,6 +875,7 @@ export class Account {
     });
     item("Копировать в группу", () => this.forkFile(file), file.visibility !== "public" || !file.allow_fork);
     item("В коллекцию", () => this.addToCollection(file), file.visibility !== "public");
+    item("Скачать .spm с пометками", () => this.exportAnnotated(file));
     if (file.workspace_kind !== "class" || this.workspace.role !== "student") {
       item("Удалить", () => this.deleteFile(file));
     }
@@ -881,8 +893,33 @@ export class Account {
     }, 0);
   }
 
+  async exportAnnotated(file) {
+    try {
+      const base = await apiBase();
+      const response = await fetch(`${base}/api/library/${file.id}/annotated`, {
+        method: "POST",
+        headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error("Не удалось собрать файл с пометками");
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `annotated-${file.filename || "scan.spm"}`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      this.callbacks.toast?.("Файл с пометками скачан", "success");
+    } catch (error) {
+      this.callbacks.toast?.(error.message, "error");
+    }
+  }
+
   async deleteFile(file) {
-    if (!window.confirm(`Удалить «${file.filename}»? Это действие не отменить.`)) return;
+    if (!(await uiConfirm({ title: "Удалить файл", text: `Удалить «${file.filename}»? Это действие не отменить.` }))) return;
     try {
       await this.api(`/api/library/${file.id}`, { method: "DELETE" });
       this.callbacks.toast?.("Файл удалён", "success");
@@ -1254,7 +1291,7 @@ export class Account {
       const actionCell = node("td");
       if (canManage && member.role !== "owner" && member.user_id !== this.user?.id) {
         actionCell.append(button("Исключить", "hub-btn small danger", async () => {
-          if (!window.confirm(`Исключить ${member.display_name}?`)) return;
+          if (!(await uiConfirm({ title: "Исключить участника", text: `Исключить ${member.display_name}?`, ok: "Исключить" }))) return;
           try {
             await this.api(`/api/workspaces/${workspace.id}/members/${member.user_id}`, { method: "DELETE" });
             this.openGroupSettings();
@@ -1295,7 +1332,7 @@ export class Account {
     main.append(form);
     if ((workspace.capabilities || []).includes("workspace.delete")) {
       main.append(button("Удалить группу", "hub-btn danger wide", async () => {
-        if (!window.confirm(`Удалить группу «${workspace.name}»?`)) return;
+        if (!(await uiConfirm({ title: "Удалить группу", text: `Удалить группу «${workspace.name}»?` }))) return;
         try {
           await this.api(`/api/workspaces/${workspace.id}`, { method: "DELETE" });
           await this._reload();
@@ -1318,7 +1355,8 @@ export class Account {
     const tabs = node("div", "hub-tabs");
     const filesTab = button("ВСЕ ПУБЛИКАЦИИ", "hub-tab", () => { state.tab = "files"; render(); });
     const collTab = button("КОЛЛЕКЦИИ", "hub-tab", () => { state.tab = "collections"; render(); });
-    tabs.append(filesTab, collTab);
+    const catalogTab = button("КАТАЛОГ AFM", "hub-tab", () => { state.tab = "catalog"; render(); });
+    tabs.append(filesTab, collTab, catalogTab);
     body.append(tabs);
     const bar = node("div", "hub-toolbar");
     const search = input("", "search", "Название, материал, автор или ORCID");
@@ -1338,7 +1376,12 @@ export class Account {
     const render = async () => {
       filesTab.classList.toggle("active", state.tab === "files");
       collTab.classList.toggle("active", state.tab === "collections");
+      catalogTab.classList.toggle("active", state.tab === "catalog");
       grid.innerHTML = "";
+      if (state.tab === "catalog") {
+        await this._catalogView(grid);
+        return;
+      }
       if (state.tab === "collections") {
         try {
           const data = await this.api("/api/collections?public=1");
@@ -1385,6 +1428,55 @@ export class Account {
       } catch (error) { grid.append(node("p", "hub-error", error.message)); }
     };
     render();
+  }
+
+  /** Репозитории каталога AFMcatalog: папки по типу клетки. */
+  async _catalogView(grid) {
+    try {
+      const data = await this.api("/api/catalog");
+      const repos = data.repositories || [];
+      if (!repos.length) {
+        grid.append(node("p", "hub-hint", "Каталог пуст: добавьте папки в AFMcatalog."));
+        return;
+      }
+      grid.append(node("p", "hub-hint", "Первый публичный репозиторий StarView: сканы клеток из папки AFMcatalog. Выберите репозиторий, чтобы открыть скан."));
+      for (const repo of repos) {
+        const card = node("div", "hub-list-row");
+        const info = node("div");
+        info.append(node("strong", null, repo.title));
+        info.append(node("span", "hub-hint", `${repo.note} · файлов: ${repo.files}`));
+        card.append(info);
+        const open = button("Открыть репозиторий", "hub-btn small", async () => {
+          grid.innerHTML = "";
+          const back = button("← Все репозитории", "hub-btn small", () => this._catalogView(grid));
+          grid.append(back);
+          try {
+            const listing = await this.api(`/api/catalog/${repo.slug}`);
+            const files = listing.files || [];
+            if (!files.length) grid.append(node("p", "hub-hint", "В репозитории нет .spm."));
+            for (const file of files) {
+              const row = node("div", "hub-list-row");
+              const text = node("div");
+              text.append(node("strong", null, file.name));
+              text.append(node("span", "hub-hint", `${(file.size_bytes / 1024 / 1024).toFixed(1)} МБ`));
+              row.append(text);
+              row.append(button("Открыть в сцене", "hub-btn small primary", async () => {
+                try {
+                  const result = await this.api(`/api/catalog/${repo.slug}/${encodeURIComponent(file.name)}/open`);
+                  this.close();
+                  this.callbacks.onOpenResult?.(result);
+                } catch (error) { this.callbacks.toast?.(error.message, "error"); }
+              }));
+              grid.append(row);
+            }
+          } catch (error) { grid.append(node("p", "hub-error", error.message)); }
+        });
+        card.append(open);
+        grid.append(card);
+      }
+    } catch (error) {
+      grid.append(node("p", "hub-error", error.message));
+    }
   }
 
   _publicCard(file) {
@@ -1443,7 +1535,9 @@ export class Account {
 
   _profileBody(body) {
     const head = node("div", "hub-profile-head");
-    const avatar = node("div", "hub-avatar", this.user.avatar_initials || "?");
+    head.style.background = COVERS[localStorage.getItem(COVER_KEY)] || COVERS.olive;
+    const avatar = node("div", "hub-avatar");
+    this._paintAvatar(avatar);
     const info = node("div");
     info.append(node("strong", null, this.user.display_name), node("span", "hub-hint", this.user.email));
     if (this.user.orcid_id) {
@@ -1497,29 +1591,104 @@ export class Account {
   }
 
   _settingsBody(body) {
-    const form = node("form", "hub-form");
-    const oldPassword = input("", "password", "Старый пароль");
-    const newPassword = input("", "password", "Новый пароль");
-    const submit = button("Сменить пароль", "hub-btn primary");
-    submit.type = "submit";
-    form.append(field("Старый пароль", oldPassword), field("Новый пароль", newPassword), submit);
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      try {
-        await this.api("/api/auth/password", {
-          method: "POST", body: { old_password: oldPassword.value, new_password: newPassword.value },
-        });
-        this.callbacks.toast?.("Пароль изменён", "success");
-        oldPassword.value = "";
-        newPassword.value = "";
-      } catch (error) { this.callbacks.toast?.(error.message, "error"); }
+    body.append(node("h4", "hub-section", "ВНЕШНИЙ ВИД ПРОФИЛЯ"));
+
+    const avatarRow = node("div", "hub-appearance-row");
+    const preview = node("div", "hub-avatar large");
+    this._paintAvatar(preview);
+    const avatarText = node("div", "hub-appearance-text");
+    avatarText.append(
+      node("strong", null, "Аватарка"),
+      node("span", "hub-hint", "Загрузите картинку — она видна в шапке и профиле."),
+    );
+    const avatarActions = node("div", "hub-inline-actions");
+    const avatarInput = document.createElement("input");
+    avatarInput.type = "file";
+    avatarInput.accept = "image/*";
+    avatarInput.hidden = true;
+    const pickAvatar = button("Загрузить", "hub-btn small", () => avatarInput.click());
+    const resetAvatar = button("Сбросить", "hub-btn small", () => {
+      localStorage.removeItem(AVATAR_KEY);
+      this._paintAvatar(preview);
+      this.render();
     });
-    body.append(form);
-    body.append(node("h4", "hub-section", "ТЕМА"));
-    const theme = button(document.body.classList.contains("dark-theme") ? "Светлая тема" : "Тёмная тема", "hub-btn", () => this._toggleTheme());
-    body.append(theme);
+    avatarActions.append(pickAvatar, resetAvatar, avatarInput);
+    avatarInput.addEventListener("change", () => {
+      const file = avatarInput.files?.[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        this.callbacks.toast?.("Картинка больше 2 МБ", "error");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        localStorage.setItem(AVATAR_KEY, String(reader.result));
+        this._paintAvatar(preview);
+        this.render();
+        this.callbacks.toast?.("Аватарка обновлена", "success");
+      };
+      reader.readAsDataURL(file);
+    });
+    avatarText.append(avatarActions);
+    avatarRow.append(preview, avatarText);
+    body.append(avatarRow);
+
+    body.append(node("h4", "hub-section", "ФОН ПРОФИЛЯ"));
+    const covers = [
+      ["olive", "linear-gradient(120deg, #26301f, #4b5a34 55%, #9fce94)"],
+      ["graphite", "linear-gradient(120deg, #1b1d1e, #3a3f42 60%, #8a9499)"],
+      ["brass", "linear-gradient(120deg, #2a2417, #6b5430 55%, #e7bb70)"],
+      ["sea", "linear-gradient(120deg, #152529, #2f5560 55%, #8fd0d8)"],
+    ];
+    const coverRow = node("div", "hub-cover-row");
+    const currentCover = localStorage.getItem(COVER_KEY) || "olive";
+    for (const [name, value] of covers) {
+      const swatch = node("button", "hub-cover-swatch");
+      swatch.type = "button";
+      swatch.title = name;
+      swatch.style.background = value;
+      swatch.classList.toggle("active", currentCover === name);
+      swatch.addEventListener("click", () => {
+        localStorage.setItem(COVER_KEY, name);
+        coverRow.querySelectorAll(".hub-cover-swatch").forEach((item) => item.classList.remove("active"));
+        swatch.classList.add("active");
+        this.callbacks.toast?.("Фон профиля обновлён", "success");
+      });
+      coverRow.append(swatch);
+    }
+    body.append(coverRow);
+
+    body.append(node("h4", "hub-section", "СТАТИСТИКА"));
+    const info = node("div", "hub-profile-stats");
+    const rows = [
+      ["Почта", this.user.email || "—"],
+      ["Имя", this.user.display_name || "—"],
+      ["Организация", this.user.institution || "—"],
+      ["Роль", this.user.is_admin ? "администратор" : "исследователь"],
+      ["ORCID", this.user.orcid_id || "не указан"],
+    ];
+    for (const [label, value] of rows) {
+      const line = node("div", "hub-stat");
+      line.append(node("span", "hub-hint", label), node("span", null, value));
+      info.append(line);
+    }
+    body.append(info);
+
     body.append(node("h4", "hub-section", "СЕССИЯ"));
     body.append(button("Выйти из аккаунта", "hub-btn danger", () => { this.close(); this.logout(); }));
+  }
+
+  _paintAvatar(element) {
+    const saved = localStorage.getItem(AVATAR_KEY);
+    if (saved) {
+      element.style.backgroundImage = `url("${saved}")`;
+      element.textContent = "";
+      element.classList.add("has-image");
+    } else {
+      element.style.backgroundImage = "";
+      element.textContent = this.user?.avatar_initials || "?";
+      element.classList.remove("has-image");
+    }
   }
 
   /* --------------------------- пины --------------------------- */
@@ -1590,6 +1759,7 @@ export class Account {
           const mark = await this.api(`/api/library/${this.file.libraryId}/pins`, {
             method: "POST",
             body: { x: this._pinPoint?.col || 0, y: this._pinPoint?.row || 0, z: 0,
+                    width: this._pinPoint?.width || 0, height: this._pinPoint?.height || 0,
                     title, body, version: 0, camera: {} },
           });
           this.callbacks.onAnnotationAdded?.(mark);

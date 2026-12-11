@@ -14,6 +14,7 @@ import { decodeFloat32, uploadSpm } from "./api.js";
 import { t } from "./i18n.js";
 import { palette, sampleColor } from "./palette.js";
 import { icon } from "./icons.js";
+import { uiConfirm } from "./ui-dialog.js";
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -465,7 +466,7 @@ export class LibraryDialog {
   }
 
   async remove(item) {
-    if (!window.confirm(t("library.deleteConfirm", { name: item.filename }))) return;
+    if (!(await uiConfirm({ title: "Удалить файл", text: t("library.deleteConfirm", { name: item.filename }) }))) return;
     try {
       await this.request(`/api/library/${item.id}`, { method: "DELETE" });
       await this.load();

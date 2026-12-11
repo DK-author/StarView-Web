@@ -7,6 +7,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
+from backend.afm import catalog
 from backend.afm.cells import analyze_cells
 from backend.afm.channels import channel_unit
 from backend.afm.processing import (
@@ -523,6 +524,58 @@ async def cells_cached(session_id: str):
     if document.last_analysis is None:
         return {"result": None, "params": None}
     return {"result": document.last_analysis, "params": list(document.last_analysis_params or ())}
+
+
+@router.get("/catalog")
+async def catalog_repositories():
+    """Публичные репозитории каталога AFMcatalog с числом сканов."""
+    return {"repositories": catalog.repositories()}
+
+
+@router.get("/catalog/{slug}")
+async def catalog_files(slug: str):
+    """Сканы одного репозитория каталога."""
+    try:
+        files = await run_in_threadpool(catalog.list_files, slug)
+    except catalog.CatalogError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {
+        "slug": slug,
+        "files": [
+            {"name": item["name"], "size_bytes": item["size_bytes"]}
+            for item in files
+        ],
+    }
+
+
+@router.get("/catalog/{slug}/{filename}/open", response_model=UploadResponse)
+async def catalog_open(slug: str, filename: str):
+    """Открыть скан из каталога в сцене (сессия как после загрузки)."""
+    try:
+        name, raw = await run_in_threadpool(catalog.read_file, slug, filename)
+    except catalog.CatalogError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    try:
+        document = await run_in_threadpool(open_document, name, raw)
+    except SpmError as exc:
+        raise _http_error(exc, status=422) from exc
+    store.add(document)
+    summary = document.summary()
+    return UploadResponse(
+        session_id=summary["session_id"],
+        filename=summary["filename"],
+        size_bytes=summary["size_bytes"],
+        channels=summary["channels"],
+        default_channel=summary["default_channel"],
+        labels=summary["labels"],
+        units=summary["units"],
+        rows=summary["rows"],
+        cols=summary["cols"],
+        min=summary["min"],
+        max=summary["max"],
+        errors=summary["errors"],
+        data=channel_payload(document.get(None)),
+    )
 
 
 @router.delete("/files/{session_id}")

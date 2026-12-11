@@ -421,6 +421,16 @@ button[data-itab]:focus-visible { outline: 2px solid var(--moss); outline-offset
 .rail-menu button:hover { background: var(--paper-3); color: var(--ink); }
 .rail-menu button.active { color: var(--moss); }
 .rail-menu button svg { width: 14px; height: 14px; flex: none; }
+.rail-menu-title {
+  padding: 5px 9px 6px;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 3px;
+}
 
 /* ------------------------------- панели ------------------------------- */
 
@@ -723,6 +733,9 @@ button[data-itab]:focus-visible { outline: 2px solid var(--moss); outline-offset
   background: transparent;
 }
 .metric:first-child { border-left: 0; }
+/* «Размер» не сжимается и не обрезается соседней панелью. */
+.metrics > .metric:last-child { flex: 0 0 auto; padding-right: 12px; }
+.metrics > .metric:last-child .metric-value { overflow: visible; text-overflow: clip; }
 .metric-label {
   font-size: 8px;
   font-weight: 600;
@@ -765,7 +778,11 @@ button[data-itab]:focus-visible { outline: 2px solid var(--moss); outline-offset
   .metric-btn { min-width: 68px; }
 }
 @container readout (max-width: 470px) {
-  .metrics > .metric:last-child { display: none; }
+  /* Сначала убираем ΔZ: «Размер» должен оставаться видимым. */
+  .metrics > .metric:nth-child(4) { display: none; }
+}
+@container readout (max-width: 390px) {
+  .metrics > .metric:nth-child(3) { display: none; }
 }
 
 .stage-views {
@@ -2885,7 +2902,7 @@ body[data-workspace-kind="personal"] .topbar { box-shadow: inset 0 -2px 0 var(--
   max-height: calc(100vh - 32px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   gap: 0;
   padding: 0;
   box-sizing: border-box;
@@ -2904,11 +2921,13 @@ body[data-workspace-kind="personal"] .topbar { box-shadow: inset 0 -2px 0 var(--
 .analysis-box .dialog-head-actions { grid: 1 / 2 / 2 / 2; align-self: center; }
 .analysis-controls {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 10px 18px;
   border-bottom: 1px solid var(--line);
 }
+.analysis-controls .btn { flex: 1 1 160px; }
 .analysis-box .dialog-foot { padding: 8px 18px; }
 .analysis-resizer { cursor: default; }
 @media (min-width: 900px) {
@@ -3280,7 +3299,8 @@ body.dark-theme .hub-modal {
   font-size: 11px;
   cursor: pointer;
 }
-.hub-close:hover { color: var(--hub-text); border-color: var(--hub-accent); }
+.hub-close:hover { color: var(--hub-text); border-color: var(--hub-accent); box-shadow: 0 0 0 1px var(--hub-accent), 0 0 14px rgba(159, 206, 148, 0.35); }
+.hub-close svg { width: 15px; height: 15px; }
 .hub-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 18px; }
 
 .hub-cols { display: flex; height: 100%; min-height: 0; }
@@ -3580,3 +3600,88 @@ body.dark-theme .hub-modal {
 }
 
 .dialog-box.movable { resize: both; overflow: auto; }
+
+/* ---------------------- ИИ-анализ: 2D-превью клеток ---------------------- */
+
+.analysis-preview {
+  position: relative;
+  padding: 8px 14px 0;
+  flex: none;
+}
+.analysis-preview canvas {
+  display: block;
+  width: 100%;
+  height: min(230px, 26vh);
+  border: 1px solid var(--line-2, var(--line));
+  background: #101512;
+  image-rendering: auto;
+  cursor: crosshair;
+}
+.analysis-preview-hint {
+  position: absolute;
+  left: 22px;
+  bottom: 8px;
+  padding: 3px 8px;
+  background: rgba(9, 12, 10, 0.72);
+  color: #dfe8da;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.05em;
+  pointer-events: none;
+}
+.analysis-card-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
+.analysis-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.analysis-foot .btn { margin-left: 0; }
+
+/* Крестик закрытия: общий рисунок и подсветка при наведении. */
+.dialog-head .btn.icon:hover,
+.dialog-head .btn.icon:focus-visible {
+  color: var(--brass);
+  border-color: var(--brass);
+  box-shadow: 0 0 0 1px var(--brass), 0 0 14px rgba(231, 187, 112, 0.35);
+}
+
+/* Окна подтверждения в стиле сайта */
+.dialog.ui-dialog { z-index: 140; }
+.ui-dialog-text { margin: 0 0 14px; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+
+/* Настройки аккаунта: аватарка, фон профиля, статистика */
+.hub-avatar.has-image {
+  background-size: cover;
+  background-position: center;
+  color: transparent;
+}
+.hub-avatar.large { width: 64px; height: 64px; font-size: 20px; }
+.hub-appearance-row { display: flex; align-items: center; gap: 14px; }
+.hub-appearance-text { display: flex; flex-direction: column; gap: 5px; }
+.hub-inline-actions { display: flex; gap: 6px; margin-top: 2px; }
+.hub-cover-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.hub-cover-swatch {
+  width: 58px;
+  height: 34px;
+  border: 1px solid var(--hub-line, var(--line));
+  border-radius: 3px;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.hub-cover-swatch:hover { opacity: 1; }
+.hub-cover-swatch.active { outline: 2px solid var(--hub-accent, var(--moss)); outline-offset: 2px; opacity: 1; }
+.hub-profile-stats { display: flex; flex-direction: column; gap: 1px; }
+.hub-stat {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--hub-line, var(--line));
+  font-size: 12px;
+}
+.hub-profile-head {
+  padding: 16px;
+  border: 1px solid var(--hub-line, var(--line));
+  background-size: cover;
+  background-position: center;
+}
+.hub-profile-head .hub-avatar { border-color: rgba(255, 255, 255, 0.5); background-color: rgba(9, 12, 10, 0.35); }
+.hub-profile-head strong { color: #f2f5ee; font-size: 15px; }
+.hub-profile-head .hub-hint,
+.hub-profile-head .hub-mono { color: rgba(242, 245, 238, 0.75); }

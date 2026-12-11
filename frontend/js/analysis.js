@@ -34,6 +34,10 @@ export class AnalysisPanel {
     geoBtn,
     deleteBtn,
     undoBtn,
+    transferBtn,
+    canvas,
+    getMapCanvas,
+    getDimensions,
     spinner,
     body,
     status,
@@ -49,6 +53,10 @@ export class AnalysisPanel {
     this.heightSelect = heightSelect;
     this.secondSelect = secondSelect;
     this.runBtn = runBtn;
+    this.transferBtn = transferBtn;
+    this.canvas = canvas;
+    this.getMapCanvas = getMapCanvas || (() => null);
+    this.getDimensions = getDimensions || (() => ({ cols: 0, rows: 0 }));
     this.exportBtn = exportBtn;
     this.geoBtn = geoBtn;
     this.deleteBtn = deleteBtn;
@@ -70,6 +78,7 @@ export class AnalysisPanel {
     this.onPointSelect = null;
     this.busy = false;
     this.deleted = [];
+    this.transferred = false;
 
     this.closeBtn?.addEventListener("click", () => this.close());
     this.dialog?.addEventListener("click", (event) => {
@@ -80,6 +89,9 @@ export class AnalysisPanel {
     this.geoBtn?.addEventListener("click", () => this.exportGeoJson());
     this.deleteBtn?.addEventListener("click", () => this.deleteSelected());
     this.undoBtn?.addEventListener("click", () => this.undoDelete());
+    this.transferBtn?.addEventListener("click", () => this.transfer());
+    this.canvas?.addEventListener("click", (event) => this._pickCell(event));
+    window.addEventListener("resize", () => this._drawPreview());
     this.heightSelect?.addEventListener("change", () => this.run());
     this.secondSelect?.addEventListener("change", () => this.run());
   }
@@ -166,8 +178,7 @@ export class AnalysisPanel {
       this.lastSessionId = context.sessionId;
       this.selected = 0;
       this.deleted = [];
-      this.onCells(result.cells || []);
-      this.onSelect(0);
+      this.transferred = false;
       return true;
     } catch (error) {
       return false;
@@ -179,6 +190,7 @@ export class AnalysisPanel {
     if (this.exportBtn) this.exportBtn.disabled = !has;
     if (this.geoBtn) this.geoBtn.disabled = !has;
     if (this.deleteBtn) this.deleteBtn.disabled = !has;
+    if (this.transferBtn) this.transferBtn.disabled = !has;
     if (this.undoBtn) this.undoBtn.hidden = !(this.deleted.length);
   }
 
@@ -207,8 +219,7 @@ export class AnalysisPanel {
       this.result = result;
       this.lastSessionId = context.sessionId;
       this.selected = 0;
-      this.onCells(result.cells || []);
-      this.onSelect(0);
+      this.transferred = false;
       this.render();
       this._syncButtons();
       if (this.statusEl) this.statusEl.textContent = t("analysis.done");
@@ -239,9 +250,7 @@ export class AnalysisPanel {
     if (!cells.length) return;
     this.selected = Math.max(0, Math.min(index, cells.length - 1));
     this.selectedPoint = -1;
-    const cell = cells[this.selected];
-    this.onPoints(cell.points || []);
-    this.onSelect(this.selected);
+    if (this.transferred) this.onSelect?.(this.selected);
     this.render();
   }
 
@@ -279,13 +288,11 @@ export class AnalysisPanel {
 
     if (!cells.length) {
       this.body.append(node("p", "analysis-empty", t("analysis.noCells")));
-      this.onPoints([]);
-      this.onCells([]);
+      this._drawPreview();
       return;
     }
 
     const cell = cells[Math.min(this.selected, cells.length - 1)];
-    this.onPoints(cell.points || []);
 
     // Карточка выбранной клетки.
     const card = node("div", "analysis-cell-card");
@@ -371,6 +378,12 @@ export class AnalysisPanel {
     if (report?.sections?.length || report?.narrative?.length) {
       card.append(this._renderReport(report));
     }
+    const footer = node("div", "analysis-card-actions");
+    const remove = node("button", "btn dangerous small", t("analysis.deleteCell"));
+    remove.type = "button";
+    remove.addEventListener("click", () => this.deleteSelected());
+    footer.append(remove);
+    card.append(footer);
     this.body.append(card);
 
     if (cells.length > 1) {
@@ -398,6 +411,119 @@ export class AnalysisPanel {
       });
       this.body.append(list);
     }
+    this._drawPreview();
+  }
+
+  /** 2D-снимок скана с контурами клеток — только внутри вкладки ИИ-анализа. */
+  _drawPreview() {
+    const canvas = this.canvas;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const width = Math.max(1, Math.round(rect.width * dpr));
+    const height = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, width, height);
+    const source = this.getMapCanvas?.();
+    if (source && source.width) {
+      ctx.drawImage(source, 0, 0, width, height);
+    } else {
+      ctx.fillStyle = "#101512";
+      ctx.fillRect(0, 0, width, height);
+    }
+    const cells = this.result?.cells || [];
+    const { cols, rows } = this.getDimensions();
+    if (!cells.length || !cols || !rows) return;
+    const sx = width / cols;
+    const sy = height / rows;
+    ctx.save();
+    ctx.lineWidth = Math.max(1.4, dpr * 1.3);
+    ctx.font = `600 ${Math.round(10 * dpr)}px ui-monospace, monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    cells.forEach((cell, index) => {
+      const contour = Array.isArray(cell.contour) ? cell.contour : [];
+      if (contour.length < 3) return;
+      const selected = index === Math.min(this.selected, cells.length - 1);
+      ctx.fillStyle = selected ? "rgba(159, 206, 148, 0.22)" : "rgba(231, 187, 112, 0.12)";
+      ctx.strokeStyle = selected ? "#9fce94" : "#e7bb70";
+      ctx.beginPath();
+      ctx.moveTo(contour[0][0] * sx, contour[0][1] * sy);
+      for (let i = 1; i < contour.length; i += 1) {
+        ctx.lineTo(contour[i][0] * sx, contour[i][1] * sy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      const centroid = Array.isArray(cell.centroid) ? cell.centroid : null;
+      if (centroid) {
+        const x = centroid[0] * sx;
+        const y = centroid[1] * sy;
+        ctx.fillStyle = selected ? "#9fce94" : "rgba(231, 187, 112, 0.9)";
+        ctx.beginPath();
+        ctx.arc(x, y, Math.round(9 * dpr), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#101512";
+        ctx.fillText(String(index + 1), x, y + 0.5);
+      }
+    });
+    ctx.restore();
+  }
+
+  _pickCell(event) {
+    const cells = this.result?.cells || [];
+    if (!cells.length) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const { cols, rows } = this.getDimensions();
+    if (!cols || !rows) return;
+    const point = {
+      col: ((event.clientX - rect.left) / rect.width) * cols,
+      row: ((event.clientY - rect.top) / rect.height) * rows,
+    };
+    for (let i = cells.length - 1; i >= 0; i -= 1) {
+      const contour = Array.isArray(cells[i].contour) ? cells[i].contour : [];
+      if (contour.length < 3) continue;
+      if (this._inside(point, contour)) {
+        this.selectCell(i);
+        return;
+      }
+    }
+  }
+
+  _inside(point, polygon) {
+    let inside = false;
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+      const xi = polygon[i][0], yi = polygon[i][1];
+      const xj = polygon[j][0], yj = polygon[j][1];
+      const intersect = ((yi > point.row) !== (yj > point.row))
+        && (point.col < ((xj - xi) * (point.row - yi)) / (yj - yi) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  /** Отправить контуры и точки на 2D-карту и в 3D-сцену. */
+  transfer() {
+    if (!this.result?.cells?.length) return;
+    this.transferred = true;
+    this._pushToScene();
+    this.toast?.(t("analysis.transferred"), "success");
+  }
+
+  _pushToScene() {
+    const cells = this.result?.cells || [];
+    this.onCells(cells);
+    const points = [];
+    for (const cell of cells) {
+      for (const point of cell.points || []) points.push(point);
+    }
+    this.onPoints(points);
+    this.onSelect?.(this.selected);
   }
 
   /** Полный отчёт ИИ: разделы по клетке, текст и ссылка на статью. */
@@ -490,9 +616,7 @@ export class AnalysisPanel {
     summary.types = types;
     this.result.summary = summary;
     this.selected = cells.length ? Math.min(index, cells.length - 1) : -1;
-    this.onCells(cells);
-    if (this.selected >= 0) this.onSelect(this.selected);
-    else this.onPoints([]);
+    if (this.transferred) this._pushToScene();
     this.render();
     this._syncButtons();
     this.toast?.(t("analysis.deleted"), "info");
@@ -513,8 +637,7 @@ export class AnalysisPanel {
     summary.types = types;
     this.result.summary = summary;
     this.selected = insertAt;
-    this.onCells(cells);
-    this.onSelect(this.selected);
+    if (this.transferred) this._pushToScene();
     this.render();
     this._syncButtons();
   }

@@ -35,6 +35,7 @@ import { ProfilePanel, formatLength, formatValue } from "./profile.js";
 import { applyStatic, getLang, setLang, t } from "./i18n.js";
 import { helpFor } from "./help.js";
 import { Account } from "./account.js";
+import { uiConfirm } from "./ui-dialog.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -103,7 +104,6 @@ const el = {
   roughnessBtn: $("roughness-btn"),
   distanceBtn: $("distance-btn"),
   btnResetCut: $("btn-reset-cut"),
-  selectBtn: $("select-btn"),
   selectMenu: $("select-menu"),
   removeAreaBtn: $("remove-area-btn"),
   modeHint: $("mode-hint"),
@@ -237,6 +237,8 @@ Object.assign(el, {
   analysisGeo: $("analysis-geo"),
   analysisDelete: $("analysis-delete"),
   analysisUndo: $("analysis-undo"),
+  analysisTransfer: $("analysis-transfer"),
+  analysisMap: $("analysis-map"),
   analysisSpinner: $("analysis-spinner"),
   analysisBody: $("analysis-body"),
   analysisStatus: $("analysis-status"),
@@ -347,6 +349,7 @@ const state = {
   contrast: 0,
   offset: 0,
   selectShape: "rect",
+  selectAction: null,
   lastSelection: null,
   cutLine: null,
   status: { key: "status.readyHint", vars: null, kind: "idle" },
@@ -1082,7 +1085,8 @@ function syncToolButtons() {
   for (const [mode, button] of TOOL_BUTTONS()) {
     button.classList.toggle("active", state.mode === mode);
   }
-  el.selectBtn?.classList.toggle("active", state.mode === "roughness");
+  el.roughnessBtn?.classList.toggle("active", state.mode === "roughness" && state.selectAction === "params");
+  el.removeAreaBtn?.classList.toggle("active", state.mode === "roughness" && state.selectAction === "remove");
   el.selectMenu?.querySelectorAll("button[data-select]").forEach((button) => {
     const active = button.dataset.select === state.selectShape;
     button.classList.toggle("active", active);
@@ -1090,15 +1094,19 @@ function syncToolButtons() {
   });
 }
 
-/** Открыть или закрыть список форм выделения у кнопки в рейле. */
-function setSelectMenu(open) {
-  if (!el.selectMenu || !el.selectBtn) return;
+/** Открыть или закрыть список форм у кнопки «Ra / Rq» или «Удалить». */
+function setSelectMenu(open, action = null, anchor = null) {
+  if (!el.selectMenu) return;
   el.selectMenu.hidden = !open;
-  el.selectBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  const button = anchor || el.roughnessBtn;
+  button?.setAttribute("aria-expanded", open ? "true" : "false");
   if (!open) return;
-  const rect = el.selectBtn.getBoundingClientRect();
-  el.selectMenu.style.left = `${Math.round(rect.right + 6)}px`;
+  state.selectAction = action || "params";
+  el.selectMenu.style.position = "fixed";
+  const rect = button.getBoundingClientRect();
+  el.selectMenu.style.left = `${Math.round(rect.right + 8)}px`;
   el.selectMenu.style.top = `${Math.round(rect.top)}px`;
+  syncToolButtons();
 }
 
 /** Выбрать форму выделения и включить инструмент. */
@@ -1178,6 +1186,7 @@ function setMode(mode) {
     setHint("hint.toolsIdle");
     setStatus("status.modeOff");
   }
+  if (next !== "roughness") state.selectAction = null;
   syncToolButtons();
 }
 
@@ -1234,7 +1243,7 @@ function editCurrentMark() {
 
 async function deleteCurrentMark() {
   if (!currentMark) return;
-  if (!window.confirm(t("marks.deleteConfirm", { title: currentMark.title || "" }))) return;
+  if (!(await uiConfirm({ title: "Удалить пометку", text: t("marks.deleteConfirm", { title: currentMark.title || "" }) }))) return;
   try {
     await account.api(`/api/pins/${currentMark.id}`, { method: "DELETE" });
     state.annotations = state.annotations.filter((mark) => mark.id !== currentMark.id);
@@ -1315,6 +1324,10 @@ async function calculateRoughness(selection) {
     const result = await requestRoughness(payload);
     setRoughness(result.Ra, result.Rq, result.unit);
     renderParameters(result.parameters, "selection");
+    // Режим шероховатости сразу открывает вкладку «Параметры» с ISO-таблицей.
+    setInspectorTab("data");
+    setMobileTab("inspector");
+    el.modeHint.textContent = t("hint.paramsShown");
     setStatus(
       "status.roughResult",
       { ra: result.Ra.toFixed(3), rq: result.Rq.toFixed(3), unit: result.unit },
@@ -1329,6 +1342,14 @@ async function calculateRoughness(selection) {
       t("status.roughResult", { ra: result.Ra.toFixed(3), rq: result.Rq.toFixed(3), unit: result.unit }),
       "success",
     );
+    const action = state.selectAction;
+    state.selectAction = null;
+    syncToolButtons();
+    if (action === "remove") {
+      state.mode = null;
+      map.setMode(null);
+      removeSelectedArea();
+    }
   } catch (error) {
     showToast(error.message, "error");
   } finally {
@@ -2104,7 +2125,9 @@ function bindEvents() {
   el.btnOpen.addEventListener("click", () => el.fileInput.click());
   el.emptyOpen.addEventListener("click", () => el.fileInput.click());
 
-  for (const button of [el.btnFolder, el.emptyFolder, el.galleryPick]) {
+  // «+» в панели «Файлы» открывает один файл; папка — отдельной кнопкой.
+  el.btnFolder?.addEventListener("click", () => el.fileInput.click());
+  for (const button of [el.emptyFolder, el.galleryPick]) {
     button.addEventListener("click", openFolderWithSave);
   }
 
@@ -2146,18 +2169,14 @@ function bindEvents() {
   el.btnScreenshot.addEventListener("click", takeScreenshot);
 
   el.cutBtn.addEventListener("click", () => setMode("cut"));
+  // Отдельной кнопки «Выделение» больше нет: и Ra/Rq, и «Удалить» сами
+  // открывают выбор формы и включают режим выделения на 2D-карте.
   el.roughnessBtn.addEventListener("click", () => {
-    // С выделением кнопка пересчитывает Ra/Rq, без него — включает выбор.
-    if (state.lastSelection) {
-      calculateRoughness(state.lastSelection);
-      return;
-    }
-    setMode("roughness");
+    setSelectMenu(el.selectMenu.hidden, "params", el.roughnessBtn);
   });
   el.distanceBtn.addEventListener("click", () => setMode("distance"));
   el.btnResetCut.addEventListener("click", resetCut);
 
-  el.selectBtn?.addEventListener("click", () => setSelectMenu(el.selectMenu.hidden));
   el.selectMenu?.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-select]");
     if (!button) return;
@@ -2165,10 +2184,12 @@ function bindEvents() {
   });
   document.addEventListener("click", (event) => {
     if (!el.selectMenu || el.selectMenu.hidden) return;
-    if (event.target.closest("#select-menu, #select-btn")) return;
+    if (event.target.closest("#select-menu, #roughness-btn, #remove-area-btn")) return;
     setSelectMenu(false);
   });
-  el.removeAreaBtn?.addEventListener("click", removeSelectedArea);
+  el.removeAreaBtn?.addEventListener("click", () => {
+    setSelectMenu(el.selectMenu.hidden, "remove", el.removeAreaBtn);
+  });
 
   el.procAlignApply?.addEventListener("click", () => {
     const mode = el.procAlignMode?.value === "flatten" ? "flatten" : "plane";
@@ -2866,18 +2887,27 @@ async function boot() {
         if (user && state.sessionId && !state.libraryId) account.claimSession?.(state.sessionId);
       },
       onOpenLibrary: (item) => openLibraryItem(item),
+      onOpenResult: (result) => {
+        account.close();
+        applyUpload(result);
+        setStatus("status.opened", { name: result.filename }, "ok");
+        showToast(t("status.opened", { name: result.filename }), "success");
+      },
       onRequestAnnotate: () => startAnnotation(),
       onStartAnnotate: () => startAnnotation(),
       onAnnotationAdded: (mark) => {
-        state.annotations = [...state.annotations, mark];
+        // Сервер хранит X/Y, карта рисует col/row — приводим к одному виду.
+        const normalized = { ...mark, col: mark.col ?? mark.x ?? 0, row: mark.row ?? mark.y ?? 0 };
+        state.annotations = [...state.annotations, normalized];
         map.setAnnotations(state.annotations);
         surface.setAnnotations(state.annotations);
         account.setFile(annotationFile());
         account.render();
       },
       onAnnotationUpdated: (mark) => {
+        const normalized = { ...mark, col: mark.col ?? mark.x ?? 0, row: mark.row ?? mark.y ?? 0 };
         state.annotations = state.annotations.map((entry) =>
-          entry.id === mark.id ? mark : entry,
+          entry.id === mark.id ? { ...entry, ...normalized } : entry,
         );
         map.setAnnotations(state.annotations);
         surface.setAnnotations(state.annotations);
@@ -2904,6 +2934,10 @@ async function boot() {
     geoBtn: el.analysisGeo,
     deleteBtn: el.analysisDelete,
     undoBtn: el.analysisUndo,
+    transferBtn: el.analysisTransfer,
+    canvas: el.analysisMap,
+    getMapCanvas: () => map?.canvas,
+    getDimensions: () => ({ cols: state.cols, rows: state.rows }),
     spinner: el.analysisSpinner,
     body: el.analysisBody,
     status: el.analysisStatus,

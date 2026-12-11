@@ -452,15 +452,16 @@ export class MapView {
         ctx.arc(point.x, point.y, 13, 0, Math.PI * 2);
         ctx.fill();
       }
+      // Точки нейросети — ромб, пометки пользователя — круг: их не спутать.
+      ctx.save();
+      ctx.translate(point.x, point.y);
+      ctx.rotate(Math.PI / 4);
       ctx.fillStyle = hexToRgba(color, 0.18);
-      ctx.beginPath();
-      ctx.arc(point.x, point.y, 9, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(-7, -7, 14, 14);
       ctx.strokeStyle = color;
       ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.arc(point.x, point.y, 7, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.strokeRect(-5.5, -5.5, 11, 11);
+      ctx.restore();
       ctx.fillStyle = color;
       ctx.fillText(String(index + 1), point.x, point.y + 0.5);
     });

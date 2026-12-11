@@ -965,6 +965,33 @@ def _interesting_points(
             }
         )
 
+        # Мелкие везикулы и поры: white/bottom-hat по сглаженной высоте
+        # находит выпуклости меньше тела клетки (разность гауссианов).
+        local = np.where(mask, height, np.nan)
+        if np.isfinite(local).any():
+            filled = np.where(mask, height, float(np.nanmedian(local)))
+            smooth = ndi.gaussian_filter(filled, 1.0)
+            bright = smooth - ndi.gaussian_filter(smooth, 4.0)
+            dark = ndi.gaussian_filter(smooth, 4.0) - smooth
+            for key, field, label in (
+                ("vesicle", bright, "Везикула / выступ"),
+                ("pore", dark, "Пора / впадина"),
+            ):
+                if not np.isfinite(field).any() or float(np.nanmax(field)) <= 1e-6:
+                    continue
+                spot = np.unravel_index(np.nanargmax(np.where(mask, field, np.nan)), field.shape)
+                if not mask[spot]:
+                    continue
+                points.append(
+                    {
+                        "key": key,
+                        "label": label,
+                        "col": float(spot[1]),
+                        "row": float(spot[0]),
+                        "value": round(float(field[spot]) / 1000.0, 4),
+                    }
+                )
+
     if cell.get("protrusion_tip"):
         col, row = cell["protrusion_tip"]
         points.append(

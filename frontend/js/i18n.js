@@ -66,6 +66,8 @@ const RU = {
   "cmd.removeArea": "Удалить выделенную область",
   "hint.circle": "Зажмите и протяните круг на 2D-карте",
   "hint.selectFirst": "Сначала выделите область на 2D-карте",
+  "hint.paramsShown": "Параметры ISO готовы: вкладка «Параметры» справа",
+  "tool.shape": "Форма выделения",
 
   "card.processing": "Обработка",
   "proc.plane": "Выровнять плоскость",
@@ -254,6 +256,8 @@ const RU = {
   "settings.apiFail": "Не удалось подключиться: {error}",
 
   "help.title": "Справка",
+  "help.prev": "Назад",
+  "help.next": "Далее",
   "help.intro": "Короткое руководство: что показывает программа и как получить корректные числа.",
   "help.basics.title": "Начало работы",
   "help.basics.body": "Нажмите «Открыть .spm» или перетащите файл в окно. «Папка» открывает сетку превью всех .spm в каталоге — карточка загружает файл в сцену. Слева список файлов текущей сессии, каналы и палитры, справа инспектор с инструментами. Ctrl+K открывает командную палитру.",
@@ -436,6 +440,8 @@ const BE = {
   "cmd.removeArea": "Выдаліць выдзеленую вобласць",
   "hint.circle": "Зацісніце і працягніце круг на 2D-карце",
   "hint.selectFirst": "Спачатку выдзеліце вобласць на 2D-карце",
+  "hint.paramsShown": "Параметры ISO гатовыя: укладка «Параметры» справа",
+  "tool.shape": "Форма выдзялення",
 
   "card.processing": "Апрацоўка",
   "proc.plane": "Выраўнаваць плоскасць",
@@ -624,6 +630,8 @@ const BE = {
   "settings.apiFail": "Не ўдалося падключыцца: {error}",
 
   "help.title": "Даведка",
+  "help.prev": "Назад",
+  "help.next": "Далей",
   "help.intro": "Кароткае кіраўніцтва: што паказвае праграма і як атрымаць слушныя лікі.",
   "help.basics.title": "Пачатак працы",
   "help.basics.body": "Націсніце «Адкрыць .spm» або перацягніце файл у акно. «Папка» адкрывае сетку прэв'ю ўсіх .spm у каталозе — картка загружае файл у сцэну. Злева спіс файлаў бягучай сесіі, каналы і палітры, справа інспектар з інструментамі. Ctrl+K адкрывае камандную палітру.",
@@ -808,6 +816,8 @@ const EN = {
   "cmd.removeArea": "Remove selected area",
   "hint.circle": "Press and drag a circle on the 2D map",
   "hint.selectFirst": "Select an area on the 2D map first",
+  "hint.paramsShown": "ISO parameters are ready in the Parameters tab",
+  "tool.shape": "Selection shape",
 
   "card.processing": "Processing",
   "proc.plane": "Level plane",
@@ -996,6 +1006,8 @@ const EN = {
   "settings.apiFail": "Connection failed: {error}",
 
   "help.title": "Help",
+  "help.prev": "Back",
+  "help.next": "Next",
   "help.intro": "A short guide: what the app shows and how to get valid numbers.",
   "help.basics.title": "Getting started",
   "help.basics.body": "Click “Open .spm” or drop a file into the window. “Folder” shows preview thumbnails of every .spm in a directory — a card loads the file into the scene. The left panel holds session files, channels and palettes; the inspector on the right holds the tools. Ctrl+K opens the command palette.",
@@ -1375,7 +1387,7 @@ const EXTRA = {
 
     "itab.view": "Вид",
     "itab.tools": "Анализ",
-    "itab.data": "Данные",
+    "itab.data": "Параметры",
     "dock.title": "Данные",
     "stage.tag": "Сцена",
     "stage.drop": "Отпустите, чтобы открыть",
@@ -1464,6 +1476,9 @@ const EXTRA = {
      "analysis.deleteCell": "Удалить клетку",
      "analysis.undoDelete": "Отменить удаление",
      "analysis.deleted": "Клетка удалена из разбора",
+     "analysis.transfer": "Перенести отметки на сцену",
+     "analysis.transferred": "Контуры и точки перенесены на сцену",
+     "analysis.previewHint": "Нажмите на клетку, чтобы увидеть её разбор",
 
     "analysis.running": "Анализ изображения…",
     "analysis.done": "Готово",
@@ -1814,7 +1829,7 @@ const EXTRA = {
 
     "itab.view": "Выгляд",
     "itab.tools": "Аналіз",
-    "itab.data": "Даныя",
+    "itab.data": "Параметры",
     "dock.title": "Даныя",
     "stage.tag": "Сцэна",
     "stage.drop": "Адпусціце, каб адкрыць",
@@ -1888,6 +1903,9 @@ const EXTRA = {
      "analysis.deleteCell": "Выдаліць клетку",
      "analysis.undoDelete": "Адмяніць выдаленне",
      "analysis.deleted": "Клетка выдалена з разбору",
+     "analysis.transfer": "Перанесьці адзнакі на сцэну",
+     "analysis.transferred": "Контуры і кропкі перанесены на сцэну",
+     "analysis.previewHint": "Націсніце на клетку, каб убачыць яе разбор",
 
     "analysis.running": "Аналіз выявы…",
     "analysis.done": "Гатова",
@@ -2238,7 +2256,7 @@ const EXTRA = {
 
     "itab.view": "View",
     "itab.tools": "Analysis",
-    "itab.data": "Data",
+    "itab.data": "Parameters",
     "dock.title": "Data",
     "stage.tag": "Scene",
     "stage.drop": "Drop to open",
@@ -2312,6 +2330,9 @@ const EXTRA = {
      "analysis.deleteCell": "Delete cell",
      "analysis.undoDelete": "Undo delete",
      "analysis.deleted": "Cell removed from analysis",
+     "analysis.transfer": "Send marks to the scene",
+     "analysis.transferred": "Contours and points moved to the scene",
+     "analysis.previewHint": "Click a cell to see its breakdown",
 
     "analysis.running": "Analysing image…",
     "analysis.done": "Done",
