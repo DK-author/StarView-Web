@@ -35,6 +35,7 @@ export class AnalysisPanel {
     deleteBtn,
     undoBtn,
     transferBtn,
+    clearBtn,
     canvas,
     getMapCanvas,
     getDimensions,
@@ -47,6 +48,7 @@ export class AnalysisPanel {
     onCells,
     onSelect,
     toast,
+    ...options
   }) {
     this.dialog = dialog;
     this.closeBtn = closeBtn;
@@ -54,6 +56,7 @@ export class AnalysisPanel {
     this.secondSelect = secondSelect;
     this.runBtn = runBtn;
     this.transferBtn = transferBtn;
+    this.clearBtn = clearBtn;
     this.canvas = canvas;
     this.getMapCanvas = getMapCanvas || (() => null);
     this.getDimensions = getDimensions || (() => ({ cols: 0, rows: 0 }));
@@ -69,6 +72,8 @@ export class AnalysisPanel {
     this.onPoints = onPoints || (() => {});
     this.onCells = onCells || (() => {});
     this.onSelect = onSelect || (() => {});
+    this.onResult = options.onResult || (() => {});
+    this.onClear = options.onClear || (() => {});
     this.toast = toast || (() => {});
 
     this.result = null;
@@ -90,6 +95,7 @@ export class AnalysisPanel {
     this.deleteBtn?.addEventListener("click", () => this.deleteSelected());
     this.undoBtn?.addEventListener("click", () => this.undoDelete());
     this.transferBtn?.addEventListener("click", () => this.transfer());
+    this.clearBtn?.addEventListener("click", () => this.clearScene());
     this.canvas?.addEventListener("click", (event) => this._pickCell(event));
     window.addEventListener("resize", () => this._drawPreview());
     this.heightSelect?.addEventListener("change", () => this.run());
@@ -142,6 +148,38 @@ export class AnalysisPanel {
     // Контуры остаются на карте, чтобы результат не пропадал при закрытии окна.
   }
 
+  /** Окно на весь экран и обратно. */
+  toggleMaximize() {
+    const box = this.dialog?.querySelector(".analysis-box");
+    if (!box) return;
+    const full = box.classList.toggle("maximized");
+    this.dialog.classList.toggle("maximized", full);
+    const button = this.dialog.querySelector("#analysis-maximize");
+    button?.classList.toggle("active", full);
+    button?.setAttribute("aria-pressed", String(full));
+    this._drawPreview();
+  }
+
+  /** Снять контуры, точки и размеры ИИ со сцены. */
+  clearScene() {
+    this.transferred = false;
+    this.onClear?.();
+    this._syncButtons();
+    this.toast?.(t("analysis.cleared"), "info");
+  }
+
+  /** Новый файл: старый результат к нему не относится. */
+  reset() {
+    this.result = null;
+    this.lastSessionId = null;
+    this.selected = 0;
+    this.selectedPoint = -1;
+    this.deleted = [];
+    this.transferred = false;
+    this._syncButtons();
+    this.onResult?.();
+  }
+
   _fillChannels(context) {
     const channels = context.channels || [];
     const labels = context.labels || {};
@@ -179,6 +217,7 @@ export class AnalysisPanel {
       this.selected = 0;
       this.deleted = [];
       this.transferred = false;
+      this.onResult?.();
       return true;
     } catch (error) {
       return false;
@@ -192,6 +231,7 @@ export class AnalysisPanel {
     if (this.deleteBtn) this.deleteBtn.disabled = !has;
     if (this.transferBtn) this.transferBtn.disabled = !has;
     if (this.undoBtn) this.undoBtn.hidden = !(this.deleted.length);
+    if (this.clearBtn) this.clearBtn.hidden = !this.transferred;
   }
 
   async run() {
@@ -222,6 +262,7 @@ export class AnalysisPanel {
       this.transferred = false;
       this.render();
       this._syncButtons();
+      this.onResult?.();
       if (this.statusEl) this.statusEl.textContent = t("analysis.done");
     } catch (error) {
       this._message(error.message || t("analysis.failed"));
@@ -429,18 +470,29 @@ export class AnalysisPanel {
     }
     const ctx = canvas.getContext("2d");
     ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = "#101512";
+    ctx.fillRect(0, 0, width, height);
     const source = this.getMapCanvas?.();
-    if (source && source.width) {
-      ctx.drawImage(source, 0, 0, width, height);
-    } else {
-      ctx.fillStyle = "#101512";
-      ctx.fillRect(0, 0, width, height);
-    }
-    const cells = this.result?.cells || [];
     const { cols, rows } = this.getDimensions();
+    // Карта квадратная, а окно — нет: вписываем по пропорциям с полями,
+    // иначе 2D-изображение клетки сплющивается.
+    let drawX = 0;
+    let drawY = 0;
+    let drawW = width;
+    let drawH = height;
+    if (source && source.width && source.height) {
+      const scale = Math.min(width / source.width, height / source.height);
+      drawW = Math.max(1, Math.round(source.width * scale));
+      drawH = Math.max(1, Math.round(source.height * scale));
+      drawX = Math.round((width - drawW) / 2);
+      drawY = Math.round((height - drawH) / 2);
+      ctx.drawImage(source, drawX, drawY, drawW, drawH);
+    }
+    this._previewBox = { x: drawX, y: drawY, width: drawW, height: drawH, dpr };
+    const cells = this.result?.cells || [];
     if (!cells.length || !cols || !rows) return;
-    const sx = width / cols;
-    const sy = height / rows;
+    const sx = drawW / cols;
+    const sy = drawH / rows;
     ctx.save();
     ctx.lineWidth = Math.max(1.4, dpr * 1.3);
     ctx.font = `600 ${Math.round(10 * dpr)}px ui-monospace, monospace`;
@@ -453,17 +505,17 @@ export class AnalysisPanel {
       ctx.fillStyle = selected ? "rgba(159, 206, 148, 0.22)" : "rgba(231, 187, 112, 0.12)";
       ctx.strokeStyle = selected ? "#9fce94" : "#e7bb70";
       ctx.beginPath();
-      ctx.moveTo(contour[0][0] * sx, contour[0][1] * sy);
+      ctx.moveTo(drawX + contour[0][0] * sx, drawY + contour[0][1] * sy);
       for (let i = 1; i < contour.length; i += 1) {
-        ctx.lineTo(contour[i][0] * sx, contour[i][1] * sy);
+        ctx.lineTo(drawX + contour[i][0] * sx, drawY + contour[i][1] * sy);
       }
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
       const centroid = Array.isArray(cell.centroid) ? cell.centroid : null;
       if (centroid) {
-        const x = centroid[0] * sx;
-        const y = centroid[1] * sy;
+        const x = drawX + centroid[0] * sx;
+        const y = drawY + centroid[1] * sy;
         ctx.fillStyle = selected ? "#9fce94" : "rgba(231, 187, 112, 0.9)";
         ctx.beginPath();
         ctx.arc(x, y, Math.round(9 * dpr), 0, Math.PI * 2);
@@ -481,9 +533,15 @@ export class AnalysisPanel {
     const rect = this.canvas.getBoundingClientRect();
     const { cols, rows } = this.getDimensions();
     if (!cols || !rows) return;
+    const box = this._previewBox;
+    if (!box) return;
+    // Переводим координаты окна в координаты карты с учётом полей вписывания.
+    const px = (event.clientX - rect.left) * (this.canvas.width / rect.width);
+    const py = (event.clientY - rect.top) * (this.canvas.height / rect.height);
+    if (px < box.x || py < box.y || px > box.x + box.width || py > box.y + box.height) return;
     const point = {
-      col: ((event.clientX - rect.left) / rect.width) * cols,
-      row: ((event.clientY - rect.top) / rect.height) * rows,
+      col: ((px - box.x) / box.width) * cols,
+      row: ((py - box.y) / box.height) * rows,
     };
     for (let i = cells.length - 1; i >= 0; i -= 1) {
       const contour = Array.isArray(cells[i].contour) ? cells[i].contour : [];
@@ -512,6 +570,7 @@ export class AnalysisPanel {
     if (!this.result?.cells?.length) return;
     this.transferred = true;
     this._pushToScene();
+    this._syncButtons();
     this.toast?.(t("analysis.transferred"), "success");
   }
 
@@ -619,6 +678,7 @@ export class AnalysisPanel {
     if (this.transferred) this._pushToScene();
     this.render();
     this._syncButtons();
+    this.onResult?.();
     this.toast?.(t("analysis.deleted"), "info");
   }
 
@@ -640,6 +700,7 @@ export class AnalysisPanel {
     if (this.transferred) this._pushToScene();
     this.render();
     this._syncButtons();
+    this.onResult?.();
   }
 
   exportGeoJson() {

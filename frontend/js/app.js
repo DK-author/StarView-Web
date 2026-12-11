@@ -149,6 +149,11 @@ const el = {
   status: $("status"),
   statusDot: $("status-dot"),
   statusMeta: $("status-meta"),
+  stageFile: $("stage-file"),
+  mapZoom: $("map-zoom"),
+  mapZoomValue: $("map-zoom-value"),
+  mapZoomBox: $("map-zoom-box"),
+  mapZoomReset: $("map-zoom-reset"),
   colorDialog: $("color-dialog"),
   histogram: $("histogram"),
   colorMin: $("color-min"),
@@ -164,12 +169,6 @@ const el = {
   settingsAxes: $("settings-axes"),
   settingsGrid: $("settings-grid"),
   settingsDetail: $("settings-detail"),
-  settingsResetLayout: $("settings-reset-layout"),
-  settingsApiBase: $("settings-api-base"),
-  settingsApiSave: $("settings-api-save"),
-  settingsApiTest: $("settings-api-test"),
-  settingsApiReset: $("settings-api-reset"),
-  settingsClose: $("settings-close"),
   helpDialog: $("help-dialog"),
   helpClose: $("help-close"),
   docsDialog: $("docs-dialog"),
@@ -240,6 +239,8 @@ Object.assign(el, {
   analysisTransfer: $("analysis-transfer"),
   analysisMap: $("analysis-map"),
   analysisSpinner: $("analysis-spinner"),
+  analysisMaximize: $("analysis-maximize"),
+  analysisClearScene: $("analysis-clear-scene"),
   analysisBody: $("analysis-body"),
   analysisStatus: $("analysis-status"),
   cabinetTabs: $("cabinet-tabs"),
@@ -253,6 +254,9 @@ Object.assign(el, {
   paramsBody: $("params-body"),
   paramsEmpty: $("params-empty"),
   paramsRun: $("params-run"),
+  cellParams: $("cell-params"),
+  cellParamsSelect: $("cell-params-select"),
+  cellParamsRun: $("cell-params-run"),
   metricParams: $("metric-params"),
   metricParamsValue: $("metric-params-value"),
   viewResetProps: $("view-reset-props"),
@@ -584,6 +588,12 @@ function updateInfo() {
   el.statusMeta.textContent = state.rows
     ? `${label} · ${state.rows}×${state.cols}${state.scale ? ` · ${state.scale.toFixed(2)} ${t("unit.nmPerPx")}` : ""}`
     : "—";
+  // Маленькое имя файла рядом с надписью «Сцена»: длинное имя не расширяет
+  // шапку, а обрезается многоточием (полное — в подсказке).
+  if (el.stageFile) {
+    el.stageFile.textContent = state.filename || "—";
+    el.stageFile.title = state.filename || "";
+  }
 }
 
 function setRoughness(ra, rq, unit) {
@@ -699,8 +709,10 @@ function annotationFile() {
 
 function updateAccountContext() {
   if (!account) return;
-  const canAnnotate = Boolean(account.user && state.libraryId);
-  el.annotateBtn.hidden = !canAnnotate;
+  // Кнопка пометки есть всегда и стоит рядом с «Разрезом». Если файл ещё не
+  // сохранён в библиотеку, нажатие предложит сохранить его: сервер хранит
+  // пометки рядом с записью библиотеки.
+  el.annotateBtn.hidden = false;
   el.saveLibraryBtn.hidden = !state.sessionId || Boolean(state.libraryId);
   account.setFile(annotationFile());
 }
@@ -977,6 +989,12 @@ async function applyUpload(result, options = {}) {
   }));
   state.libraryOwnerId = result.library ? result.library.owner_id : null;
 
+  // Результат ИИ относится к прошлому файлу — сбрасываем его вместе со сценой.
+  if (analysisPanel && analysisPanel.lastSessionId !== result.session_id) {
+    analysisPanel.reset?.();
+  }
+  syncCellParams();
+
   renderChannels();
 
   const heights = decodeFloat32(result.data.data_b64, result.data.rows, result.data.cols);
@@ -1203,6 +1221,67 @@ function onCutReady(line) {
 
 let currentMark = null;
 
+function canManageMark(mark) {
+  const user = account?.user;
+  return Boolean(
+    user &&
+      state.libraryId &&
+      (user.is_admin || mark.author_id === user.id || state.libraryOwnerId === user.id),
+  );
+}
+
+/** Контекстное меню пометки: ПКМ по метке — изменить или удалить. */
+function openMarkMenu(mark, event) {
+  document.getElementById("map-mark-menu")?.remove();
+  if (!mark) return;
+  currentMark = mark;
+  const menu = document.createElement("div");
+  menu.id = "map-mark-menu";
+  menu.className = "map-menu";
+  menu.setAttribute("role", "menu");
+
+  const title = document.createElement("span");
+  title.className = "map-menu-title";
+  title.textContent = mark.title || t("marks.none");
+  menu.append(title);
+
+  if (canManageMark(mark)) {
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = t("marks.edit");
+    edit.addEventListener("click", () => {
+      menu.remove();
+      editCurrentMark();
+    });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "danger";
+    remove.textContent = t("marks.delete");
+    remove.addEventListener("click", () => {
+      menu.remove();
+      deleteCurrentMark();
+    });
+    menu.append(edit, remove);
+  } else {
+    const note = document.createElement("span");
+    note.className = "map-menu-note";
+    note.textContent = "Только автор или владелец файла может изменить пометку.";
+    menu.append(note);
+  }
+
+  document.body.append(menu);
+  const left = Math.min(window.innerWidth - menu.offsetWidth - 8, Math.max(8, event.clientX));
+  const top = Math.min(window.innerHeight - menu.offsetHeight - 8, Math.max(8, event.clientY));
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+  const close = (click) => {
+    if (menu.contains(click.target)) return;
+    menu.remove();
+    document.removeEventListener("click", close, true);
+  };
+  setTimeout(() => document.addEventListener("click", close, true), 0);
+}
+
 function openMarkDialog(mark) {
   if (!mark || !el.markDialog) return;
   currentMark = mark;
@@ -1224,13 +1303,7 @@ function openMarkDialog(mark) {
   // В режиме просмотра преподаватель правит и удаляет пометку прямо из сцены.
   // Кнопки показываем только тем, кому сервер это разрешит: автор, владелец
   // файла или администратор — иначе действие упадёт на проверке прав.
-  const user = account?.user;
-  const canManage = Boolean(
-    user &&
-      state.libraryId &&
-      (user.is_admin || mark.author_id === user.id || state.libraryOwnerId === user.id),
-  );
-  if (el.markActions) el.markActions.hidden = !canManage;
+  if (el.markActions) el.markActions.hidden = !canManageMark(mark);
   el.markDialog.hidden = false;
   el.markClose.focus();
 }
@@ -1239,6 +1312,59 @@ function editCurrentMark() {
   if (!currentMark) return;
   el.markDialog.hidden = true;
   account?.openAnnotationEdit(currentMark);
+}
+
+/* ------------------------- параметры выбранной клетки ------------------------- */
+
+/** Список клеток для вкладки «Параметры»: виден только после ИИ-анализа. */
+function syncCellParams() {
+  if (!el.cellParams) return;
+  const cells = analysisPanel?.result?.cells || [];
+  el.cellParams.hidden = !cells.length;
+  if (!cells.length) return;
+  const previous = el.cellParamsSelect.value;
+  el.cellParamsSelect.replaceChildren();
+  cells.forEach((cell, index) => {
+    const option = document.createElement("option");
+    option.value = String(index);
+    option.textContent = `${index + 1}. ${cell.type_label || "клетка"}` +
+      (Number.isFinite(cell.area_um2) ? ` · ${Number(cell.area_um2).toFixed(1)} мкм²` : "");
+    el.cellParamsSelect.append(option);
+  });
+  const index = Number(previous);
+  el.cellParamsSelect.value = String(
+    Number.isInteger(index) && index >= 0 && index < cells.length ? index : 0,
+  );
+}
+
+async function runCellParameters() {
+  const cells = analysisPanel?.result?.cells || [];
+  const cell = cells[Number(el.cellParamsSelect?.value || 0)];
+  if (!cell || !state.sessionId) {
+    showToast(t("status.noFile"), "error");
+    return;
+  }
+  const contour = Array.isArray(cell.contour) ? cell.contour : [];
+  if (contour.length < 3) {
+    showToast("У этой клетки нет контура для расчёта", "error");
+    return;
+  }
+  setBusy(true, "loading.rough");
+  try {
+    const result = await requestRoughness({
+      session_id: state.sessionId,
+      channel: state.geometryChannel,
+      polygon: contour.map((point) => [Number(point[0]), Number(point[1])]),
+    });
+    renderParameters(result.parameters, "cell");
+    setInspectorTab("data");
+    setMobileTab("inspector");
+    setStatus("status.paramsDone", null, "ok");
+  } catch (error) {
+    showToast(error.message, "error");
+  } finally {
+    setBusy(false);
+  }
 }
 
 async function deleteCurrentMark() {
@@ -1291,6 +1417,8 @@ async function buildProfile(line) {
       channel: state.geometryChannel,
       a: { col: line.a.col, row: line.a.row },
       b: { col: line.b.col, row: line.b.row },
+      // Профиль всей прямой разреза, а не только отрезка A-B.
+      full_line: true,
     });
     profilePanel.show(payload);
     el.stage.classList.add("has-profile");
@@ -1338,10 +1466,8 @@ async function calculateRoughness(selection) {
       rq: result.Rq.toFixed(3),
       unit: result.unit,
     });
-    showToast(
-      t("status.roughResult", { ra: result.Ra.toFixed(3), rq: result.Rq.toFixed(3), unit: result.unit }),
-      "success",
-    );
+    // Числа уже видны в таблице «Параметры»; отдельное всплывающее окно с ними
+    // только закрывает сцену, поэтому его больше не показываем.
     const action = state.selectAction;
     state.selectAction = null;
     syncToolButtons();
@@ -2274,10 +2400,10 @@ function bindEvents() {
     applyAspect(1);
     setStatus("status.viewReset");
   });
-  el.btnZoomReset.addEventListener("click", () => map.resetZoom());
-  el.btnZoomIn?.addEventListener("click", () => map.setZoom(map.zoom * 1.25));
-  el.btnZoomOut?.addEventListener("click", () => map.setZoom(map.zoom / 1.25));
+  el.mapZoomReset?.addEventListener("click", () => map.resetZoom());
+  el.mapZoom?.addEventListener("input", () => map.setZoom(Number(el.mapZoom.value)));
   el.paramsRun.addEventListener("click", runWholeParameters);
+  el.cellParamsRun?.addEventListener("click", runCellParameters);
   el.metricParams.addEventListener("click", () => {
     setInspectorTab("data");
     setMobileTab("inspector");
@@ -2300,6 +2426,8 @@ function bindEvents() {
     });
   }
   el.annotateBtn.addEventListener("click", () => startAnnotation());
+  el.analysisMaximize?.addEventListener("click", () => analysisPanel?.toggleMaximize());
+  el.analysisClearScene?.addEventListener("click", () => analysisPanel?.clearScene());
 
   el.btnColor.addEventListener("click", openColorDialog);
   for (const input of [el.colorMin, el.colorMax, el.colorContrast, el.colorOffset]) {
@@ -2334,45 +2462,13 @@ function bindEvents() {
 
   el.btnSettings?.addEventListener("click", () => {
     el.settingsDialog.hidden = false;
-    if (el.settingsApiBase) {
-      el.settingsApiBase.value = localStorage.getItem("starviewApiBase") || document.querySelector('meta[name="starview-api-base"]')?.content?.trim() || "";
-    }
   });
-  if (el.settingsApiSave) {
-    el.settingsApiSave.addEventListener("click", () => {
-      const value = (el.settingsApiBase?.value || "").trim().replace(/\/+$/, "");
-      if (value) localStorage.setItem("starviewApiBase", value);
-      else localStorage.removeItem("starviewApiBase");
-      resetApiBase();
-      showToast(t("settings.apiSaved"), "success");
-    });
-  }
-  if (el.settingsApiTest) {
-    el.settingsApiTest.addEventListener("click", async () => {
-      const value = (el.settingsApiBase?.value || "").trim().replace(/\/+$/, "");
-      const result = await checkApiBase(value);
-      if (result.ok) {
-        showToast(t("settings.apiOk", { version: result.version || "?", latency: result.latency }), "success");
-      } else {
-        showToast(t("settings.apiFail", { error: result.error }), "error");
-      }
-    });
-  }
-  if (el.settingsApiReset) {
-    el.settingsApiReset.addEventListener("click", () => {
-      localStorage.removeItem("starviewApiBase");
-      if (el.settingsApiBase) el.settingsApiBase.value = "";
-      resetApiBase();
-      showToast(t("settings.apiResetDone"), "success");
-    });
-  }
-  el.settingsClose.addEventListener("click", () => {
+  // Крестики в шапках окон закрывают соответствующее окно.
+  $("settings-head-close")?.addEventListener("click", () => {
     el.settingsDialog.hidden = true;
   });
-  // Крестики в шапках окон повторяют действие нижней кнопки «Закрыть».
   for (const [headId, action] of [
     ["color-head-close", el.colorClose],
-    ["settings-head-close", el.settingsClose],
     ["annotation-head-close", el.annotationCancel],
   ]) {
     $(headId)?.addEventListener("click", () => action?.click());
@@ -2380,7 +2476,6 @@ function bindEvents() {
   if (el.offlineBannerClose) {
     el.offlineBannerClose.addEventListener("click", hideOfflineBanner);
   }
-  el.settingsResetLayout.addEventListener("click", resetLayout);
 
     el.btnLibrary?.addEventListener("click", openLibrary);
   el.markEdit?.addEventListener("click", editCurrentMark);
@@ -2785,6 +2880,13 @@ async function boot() {
   map = new MapView(el.mapCanvas, el.mapOverlay, el.mapEmpty, el.mapWrap);
   map.onRoughness = calculateRoughness;
   map.onCut = onCutReady;
+  map.onZoom = (zoom) => {
+    if (!el.mapZoom) return;
+    el.mapZoom.value = String(zoom);
+    el.mapZoomValue.textContent = `${Number(zoom).toFixed(1)}×`;
+    el.mapZoomBox.hidden = !state.rows;
+  };
+  map.onAnnotationContext = openMarkMenu;
   map.onCutCleared = () => {
     if (surface) surface.resetCut();
     map.setPartVisibility(true, true);
@@ -2935,6 +3037,7 @@ async function boot() {
     deleteBtn: el.analysisDelete,
     undoBtn: el.analysisUndo,
     transferBtn: el.analysisTransfer,
+    clearBtn: el.analysisClearScene,
     canvas: el.analysisMap,
     getMapCanvas: () => map?.canvas,
     getDimensions: () => ({ cols: state.cols, rows: state.rows }),
@@ -2955,6 +3058,13 @@ async function boot() {
     },
     onCells: (cells) => map.setCells(cells),
     onSelect: (index) => map.setSelectedCell(index),
+    onResult: () => syncCellParams(),
+    onClear: () => {
+      map.setCells([]);
+      map.setMarkers([]);
+      surface?.setMarkers([]);
+      surface?.setSelectedMarker(-1);
+    },
     toast: showToast,
   });
   // Клик по точке ИИ на 2D или 3D: подсветка и подпись.

@@ -89,10 +89,11 @@ export class ProfilePanel {
   _plot(rect) {
     const width = Math.max(40, rect.width);
     const height = Math.max(30, rect.height);
-    const left = 52;
-    const right = 12;
-    const top = 10;
-    const bottom = 22;
+    // Поля под подписи осей и размерные линии, как в NanoScope Analysis.
+    const left = 58;
+    const right = 46;
+    const top = 30;
+    const bottom = 36;
     return { left, top, width: width - left - right, height: height - top - bottom, cssWidth: width, cssHeight: height };
   }
 
@@ -227,6 +228,41 @@ export class ProfilePanel {
       ctx.fillText(xLabel(value), x, plot.top + plot.height + 7);
     }
 
+    // Размерные линии ширины и высоты с подписями, как в NanoScope Analysis.
+    ctx.save();
+    ctx.strokeStyle = hexToRgba(accent, 0.65);
+    ctx.fillStyle = accent;
+    ctx.lineWidth = 1;
+    ctx.font = '10px "JetBrains Mono", ui-monospace, monospace';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    const topY = plot.top - 12;
+    drawDimension(ctx, plot.left, topY, plot.left + plot.width, topY, "h");
+    ctx.fillText(`L ${xLabel(totalX)}`, plot.left + plot.width / 2, topY - 3);
+
+    const rightX = plot.left + plot.width + 14;
+    drawDimension(ctx, rightX, plot.top, rightX, plot.top + plot.height, "v");
+    ctx.save();
+    ctx.translate(rightX + 13, plot.top + plot.height / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textBaseline = "top";
+    ctx.fillText(`H ${formatValue(hi - lo)} ${data.unit || ""}`.trim(), 0, 0);
+    ctx.restore();
+
+    // Подписи осей.
+    ctx.fillStyle = muted;
+    ctx.font = '9px "Golos Text", system-ui, sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(t("profile.axis.x"), plot.left + plot.width / 2, plot.top + plot.height + 34);
+    ctx.save();
+    ctx.translate(13, plot.top + plot.height / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textBaseline = "top";
+    ctx.fillText(t("profile.axis.y"), 0, 0);
+    ctx.restore();
+    ctx.restore();
+
     // Наведение: вертикаль и подпись.
     if (this.hover !== null && this.hover >= 0 && this.hover < values.length) {
       const x = xOf(this.hover);
@@ -259,6 +295,33 @@ export class ProfilePanel {
 function cssVar(name, fallback) {
   const value = getComputedStyle(document.body).getPropertyValue(name).trim();
   return value || fallback;
+}
+
+function drawDimension(ctx, x1, y1, x2, y2, direction) {
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+  const arrow = 5;
+  if (direction === "h") {
+    for (const [x, sign] of [[x1, 1], [x2, -1]]) {
+      ctx.beginPath();
+      ctx.moveTo(x, y1);
+      ctx.lineTo(x + sign * arrow, y1 - 3);
+      ctx.lineTo(x + sign * arrow, y1 + 3);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else {
+    for (const [y, sign] of [[y1, 1], [y2, -1]]) {
+      ctx.beginPath();
+      ctx.moveTo(x1, y);
+      ctx.lineTo(x1 - 3, y + sign * arrow);
+      ctx.lineTo(x1 + 3, y + sign * arrow);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
 }
 
 function roundedRect(ctx, x, y, width, height, radius) {

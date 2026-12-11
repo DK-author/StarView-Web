@@ -110,13 +110,13 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20 20 4" stroke-dasharray="4 3"></path></svg>
         <span class="rail-label" data-i18n="rail.cut">Разрез</span>
       </button>
+      <button class="rail-btn" id="annotate-btn" data-i18n-title="tool.annotate">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20 20 4M14 4h6v6"></path><circle cx="6.5" cy="17.5" r="2.5"></circle></svg>
+        <span class="rail-label" data-i18n="tool.annotate">Пометка</span>
+      </button>
       <button class="rail-btn" id="distance-btn" data-i18n-title="tool.distance">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 18 20 6"></path><path d="M4 18v-3M4 18h3M20 6V9M20 6h-3"></path></svg>
         <span class="rail-label" data-i18n="rail.distance">Длина</span>
-      </button>
-      <button class="rail-btn" id="annotate-btn" hidden data-i18n-title="tool.annotate">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20 20 4M14 4h6v6"></path><circle cx="6.5" cy="17.5" r="2.5"></circle></svg>
-        <span class="rail-label" data-i18n="tool.annotate">Пометка</span>
       </button>
       <div class="rail-sep"></div>
       <button class="rail-btn" id="btn-reset-cut" data-i18n-title="tool.resetCut">
@@ -194,6 +194,7 @@
       <header class="stage-readout">
         <div class="readout-left">
           <span class="readout-tag" data-i18n="stage.tag">Сцена</span>
+          <span class="readout-file" id="stage-file" title="">—</span>
           <span class="status-meta" id="status-meta">—</span>
         </div>
         <div class="metrics" id="metrics">
@@ -232,6 +233,12 @@
             <canvas id="map-overlay" aria-hidden="true"></canvas>
           </div>
           <div class="map-empty" id="map-empty" data-i18n="map.empty">Нет данных</div>
+          <div class="map-zoom" id="map-zoom-box" hidden>
+            <span class="map-zoom-label" data-i18n="view.zoom">Масштаб</span>
+            <input id="map-zoom" type="range" min="1" max="8" step="0.05" value="1" aria-label="Масштаб 2D-карты" data-i18n-aria="view.zoom">
+            <output id="map-zoom-value">1.0×</output>
+            <button class="map-zoom-reset" id="map-zoom-reset" type="button" title="Сбросить масштаб" data-i18n-title="view.zoomReset">1:1</button>
+          </div>
         </div>
       </div>
 
@@ -242,18 +249,6 @@
           <button data-view="split" class="active" data-i18n-title="view.split">3D/2D</button>
         </div>
         <div class="stage-tools">
-          <button class="btn icon" id="btn-zoom-in" data-i18n-title="view.zoomIn" data-i18n-aria="view.zoomIn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-              <circle cx="10.5" cy="10.5" r="6"></circle>
-              <path d="M20 20l-4.4-4.4M10.5 7.5v6M7.5 10.5h6"></path>
-            </svg>
-          </button>
-          <button class="btn icon" id="btn-zoom-out" data-i18n-title="view.zoomOut" data-i18n-aria="view.zoomOut">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-              <circle cx="10.5" cy="10.5" r="6"></circle>
-              <path d="M20 20l-4.4-4.4M7.5 10.5h6"></path>
-            </svg>
-          </button>
           <button class="btn icon" id="btn-axes" data-i18n-title="view.axes" data-i18n-aria="view.axes">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
               <path d="M4 20V4M4 20h16"></path>
@@ -511,6 +506,12 @@
               </table>
               <p class="hint" id="params-empty" data-i18n="params.hint">Выделите область инструментом Ra / Rq — здесь появятся Ra, Rq, Rz, Rt, Rsk, Rku, Sdr.</p>
               <button class="btn ghost wide" id="params-run"><span data-i18n="params.run">Посчитать по всему скану</span></button>
+              <div class="cell-params" id="cell-params" hidden>
+                <span class="cell-params-title">Параметры клетки</span>
+                <select id="cell-params-select" aria-label="Клетка для расчёта"></select>
+                <button class="btn ghost wide" id="cell-params-run">Рассчитать параметры клеток</button>
+                <p class="hint">Доступно после ИИ-анализа: выберите клетку — ISO-параметры появятся в таблице.</p>
+              </div>
             </div>
           </section>
 
@@ -594,6 +595,7 @@
           <p class="dialog-sub" data-i18n="analysis.subtitle">Границы по нескольким каналам и разбор по шаблону</p>
         </div>
         <div class="dialog-head-actions">
+          <button class="btn icon" id="analysis-maximize" title="На весь экран" aria-label="На весь экран" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
           <button class="btn icon" id="analysis-close" data-i18n-aria="app.close" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg></button>
         </div>
       </header>
@@ -611,6 +613,7 @@
         <span id="analysis-status"></span>
         <button class="btn small danger" id="analysis-delete" disabled><span data-i18n="analysis.deleteCell">Удалить клетку</span></button>
         <button class="btn small ghost" id="analysis-undo" hidden><span data-i18n="analysis.undoDelete">Отменить удаление</span></button>
+        <button class="btn small ghost" id="analysis-clear-scene" hidden>Убрать со сцены</button>
         <button class="btn small ghost" id="analysis-export" disabled>CSV</button>
         <button class="btn small ghost" id="analysis-geo" disabled>GeoJSON</button>
       </footer>
@@ -686,7 +689,7 @@
       <header class="dialog-head">
         <div class="dialog-head-text">
           <h2 class="dialog-title" id="settings-title" data-i18n="settings.title">Настройки</h2>
-          <p class="dialog-sub" data-i18n="settings.subtitle">Язык, тема, адрес сервера и раскладка</p>
+          <p class="dialog-sub" data-i18n="settings.subtitle">Язык и тема</p>
         </div>
         <button class="btn icon" id="settings-head-close" data-i18n-aria="action.close" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg></button>
       </header>
@@ -706,20 +709,6 @@
           <option value="light" data-i18n="settings.theme.light">Светлая</option>
         </select>
       </label>
-      <label class="field row">
-        <span data-i18n="settings.apiBase">Адрес API</span>
-        <input id="settings-api-base" type="url" placeholder="https://backend.example.com" autocomplete="off">
-      </label>
-      <div class="dialog-actions">
-        <button class="btn ghost" id="settings-api-save"><span data-i18n="settings.apiSave">Сохранить адрес</span></button>
-        <button class="btn ghost" id="settings-api-test"><span data-i18n="settings.apiTest">Проверить подключение</span></button>
-        <button class="btn ghost" id="settings-api-reset"><span data-i18n="settings.apiReset">Сбросить адрес</span></button>
-      </div>
-      <button class="btn ghost wide" id="settings-reset-layout"><span data-i18n="settings.resetLayout">Сбросить раскладку панелей</span></button>
-      <p class="hint" data-i18n="settings.hint">Оси, сетка и детализация живут в инспекторе, во вкладке «Вид» — настройка не дублируется.</p>
-      <div class="dialog-actions">
-        <button class="btn primary" id="settings-close"><span data-i18n="action.close">Закрыть</span></button>
-      </div>
       </div>
     </div>
   </div>

@@ -348,6 +348,7 @@ async def channel_profile(request: ProfileRequest):
         request.a.model_dump(),
         request.b.model_dump(),
         request.samples,
+        request.full_line,
     )
     payload["unit"] = channel_unit(channel.name) or "nm"
     return ProfileResponse(**payload)

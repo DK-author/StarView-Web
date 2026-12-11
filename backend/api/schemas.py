@@ -129,6 +129,8 @@ class ProfileRequest(BaseModel):
     a: PointIn
     b: PointIn
     samples: int | None = Field(default=None, ge=2, le=4096)
+    # Продолжить прямую A-B до краёв скана: профиль всего разреза.
+    full_line: bool = False
 
 
 class ProfileResponse(BaseModel):

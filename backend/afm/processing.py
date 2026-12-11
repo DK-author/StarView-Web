@@ -132,21 +132,72 @@ def polygon_mask(rows: int, cols: int, points: list[list[float]]) -> np.ndarray:
     return inside
 
 
+def _line_edges(
+    rows: int, cols: int, a: dict, b: dict
+) -> tuple[float, float, float, float]:
+    """Пересечения бесконечной прямой A-B с границами канала.
+
+    Разрез показывает профиль всей прямой, а не только отрезка A-B: находим
+    две крайние точки прямой на краях скана и берём их за начало и конец.
+    """
+    ax, ay = float(a["col"]), float(a["row"])
+    bx, by = float(b["col"]), float(b["row"])
+    dx, dy = bx - ax, by - ay
+    if abs(dx) < 1e-12 and abs(dy) < 1e-12:
+        return ax, ay, ax, ay
+
+    candidates: list[tuple[float, float, float]] = []
+
+    # t не ограничен отрезком A-B: нужны оба края бесконечной прямой.
+    def add(x: float, y: float, t: float) -> None:
+        if -1e-6 <= x <= cols - 1 + 1e-6 and -1e-6 <= y <= rows - 1 + 1e-6:
+            candidates.append((t, x, y))
+
+    if abs(dx) > 1e-12:
+        for x in (0.0, float(cols - 1)):
+            t = (x - ax) / dx
+            add(x, ay + dy * t, t)
+    if abs(dy) > 1e-12:
+        for y in (0.0, float(rows - 1)):
+            t = (y - ay) / dy
+            add(ax + dx * t, y, t)
+
+    if len(candidates) < 2:
+        return ax, ay, bx, by
+    candidates.sort(key=lambda item: item[0])
+    _, x1, y1 = candidates[0]
+    _, x2, y2 = candidates[-1]
+    return (
+        min(cols - 1.0, max(0.0, x1)),
+        min(rows - 1.0, max(0.0, y1)),
+        min(cols - 1.0, max(0.0, x2)),
+        min(rows - 1.0, max(0.0, y2)),
+    )
+
+
 def profile(
     array: np.ndarray,
     scale: float,
     a: dict,
     b: dict,
     samples: int | None = None,
+    full_line: bool = False,
 ) -> dict:
-    """Профиль вдоль линии A-B: расстояния в нм и высоты в единицах канала."""
+    """Профиль вдоль линии разреза: расстояния в нм и высоты в единицах канала.
+
+    При ``full_line`` прямая A-B продолжается до краёв скана, поэтому график
+    показывает весь разрез, а не только выбранный отрезок.
+    """
     rows, cols = array.shape
     # Координаты за пределами канала обрезаются: иначе точки на краю читались
     # из последнего пикселя, а длина считалась до несуществующей координаты.
-    col_a = min(cols - 1.0, max(0.0, float(a["col"])))
-    row_a = min(rows - 1.0, max(0.0, float(a["row"])))
-    col_b = min(cols - 1.0, max(0.0, float(b["col"])))
-    row_b = min(rows - 1.0, max(0.0, float(b["row"])))
+    if full_line:
+        col_a, row_a, col_b, row_b = _line_edges(rows, cols, a, b)
+    else:
+        col_a = min(cols - 1.0, max(0.0, float(a["col"])))
+        row_a = min(rows - 1.0, max(0.0, float(a["row"])))
+        col_b = min(cols - 1.0, max(0.0, float(b["col"])))
+        row_b = min(rows - 1.0, max(0.0, float(b["row"])))
 
     length_px = math.hypot(col_b - col_a, row_b - row_a)
     count = int(samples or 0) or int(min(2048, max(64, round(length_px))))

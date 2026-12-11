@@ -63,6 +63,10 @@ export class MapView {
     this.onCellPick = null;
     this.onAnnotate = null;
     this.onAnnotationClick = null;
+    this.onAnnotationContext = null;
+    this.onZoom = null;
+    this.hoverMark = null;
+    this.hoverPos = null;
     this.annotating = false;
     this.annotateStart = null;
     this.annotateRect = null;
@@ -102,12 +106,21 @@ export class MapView {
     this.canvas.style.width = `${Math.max(1, Math.floor(width * this.zoom))}px`;
     this.canvas.style.height = `${Math.max(1, Math.floor(height * this.zoom))}px`;
     this.drawOverlay();
+    this.onZoom?.(this.zoom);
   }
 
   _bindEvents() {
     this.canvas.addEventListener("pointerdown", (event) => this._pointerDown(event));
     this.canvas.addEventListener("pointermove", (event) => this._pointerMove(event));
     this.canvas.addEventListener("pointerup", () => this._pointerUp());
+    this.canvas.addEventListener("contextmenu", (event) => {
+      if (!this.values) return;
+      const mark = this._annotationAt(this._toGrid(event));
+      if (mark) {
+        event.preventDefault();
+        this.onAnnotationContext?.(mark, event);
+      }
+    });
     this.canvas.addEventListener("pointercancel", () => {
       this.selecting = false;
     });
@@ -117,8 +130,13 @@ export class MapView {
     });
     this.canvas.addEventListener("pointerleave", () => {
       this._setHoverCursor(false);
+      const hadTooltip = Boolean(this.hoverMark);
+      this.hoverMark = null;
+      this.hoverPos = null;
       if (this.mode === "cut" && this.cutA && !this.cutB) {
         this.mousePos = null;
+        this.drawOverlay();
+      } else if (hadTooltip) {
         this.drawOverlay();
       }
     });
@@ -369,6 +387,49 @@ export class MapView {
     this._drawAnnotations(ctx, { accent });
     this._drawMarkers(ctx, { accent, warn });
     this._drawCells(ctx, { accent, warn, text });
+    this._drawHoverCard(ctx);
+  }
+
+  /** Карточка пометки при наведении: название и описание. */
+  _drawHoverCard(ctx) {
+    const mark = this.hoverMark;
+    if (!mark || !this.hoverPos) return;
+    const box = this._box();
+    const title = String(mark.title || t("marks.none"));
+    const body = String(mark.body || "").replace(/\s+/g, " ").trim();
+    ctx.save();
+    ctx.font = '600 11px "Golos Text", system-ui, sans-serif';
+    const titleWidth = ctx.measureText(title).width;
+    ctx.font = '11px "Golos Text", system-ui, sans-serif';
+    const lines = wrapText(ctx, body || t("marks.noBody"), 230);
+    const bodyWidth = Math.max(0, ...lines.map((line) => ctx.measureText(line).width));
+    const width = Math.min(250, Math.max(120, titleWidth, bodyWidth) + 20);
+    const height = 26 + lines.length * 15;
+    let x = this.hoverPos.x + 16;
+    let y = this.hoverPos.y + 16;
+    if (x + width > box.width - 6) x = this.hoverPos.x - width - 12;
+    if (y + height > box.height - 6) y = this.hoverPos.y - height - 12;
+    x = Math.max(6, x);
+    y = Math.max(6, y);
+
+    ctx.fillStyle = hexToRgba(cssVar("--surface", "#0d1016"), 0.94);
+    roundedRectPath(ctx, x, y, width, height, 6);
+    ctx.fill();
+    ctx.strokeStyle = hexToRgba(cssVar("--accent", "#5ee9c6"), 0.55);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = cssVar("--text", "#e8eef5");
+    ctx.font = '600 11px "Golos Text", system-ui, sans-serif';
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText(clipText(ctx, title, width - 20), x + 10, y + 7);
+    ctx.fillStyle = cssVar("--muted", "#9aa28c");
+    ctx.font = '11px "Golos Text", system-ui, sans-serif';
+    lines.forEach((line, index) => {
+      ctx.fillText(line, x + 10, y + 24 + index * 15);
+    });
+    ctx.restore();
   }
 
   /** Пометка под точкой карты: внутри области или рядом со значком. */
@@ -537,6 +598,21 @@ export class MapView {
 
     ctx.save();
     ctx.lineCap = "round";
+    // Вся прямая разреза: профиль строится до краёв скана, поэтому линия
+    // продолжается за A и B тонким пунктиром.
+    const box = this._box();
+    const dx = B.x - A.x;
+    const dy = B.y - A.y;
+    const length = Math.hypot(dx, dy) || 1;
+    const far = Math.hypot(box.width, box.height) * 2;
+    ctx.setLineDash([3, 4]);
+    ctx.strokeStyle = hexToRgba(accent, 0.42);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(A.x - (dx / length) * far, A.y - (dy / length) * far);
+    ctx.lineTo(B.x + (dx / length) * far, B.y + (dy / length) * far);
+    ctx.stroke();
+    ctx.setLineDash([]);
     // Мягкое свечение вместо «пиксельной» красной линии.
     ctx.shadowColor = hexToRgba(accent, 0.55);
     ctx.shadowBlur = 10;
@@ -955,9 +1031,19 @@ export class MapView {
 
     // Без активного инструмента пометка или точка ИИ кликабельны.
     const hoverPoint = this._toGrid(event);
+    const hoverMark = !this.mode && !this.annotating ? this._annotationAt(hoverPoint) : null;
+    const changedMark = hoverMark !== this.hoverMark;
+    this.hoverMark = hoverMark;
+    if (hoverMark) {
+      const rect = this.canvas.getBoundingClientRect();
+      this.hoverPos = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    } else {
+      this.hoverPos = null;
+    }
     this._setHoverCursor(
-      !this.mode && !this.annotating && (Boolean(this._annotationAt(hoverPoint)) || this._markerAt(hoverPoint) >= 0),
+      Boolean(hoverMark) || this._markerAt(hoverPoint) >= 0,
     );
+    if (changedMark) this.drawOverlay();
 
     if (this.annotating && this.annotateStart) {
       const point = this._toGrid(event);
@@ -1221,6 +1307,37 @@ function roundRect(ctx, x, y, width, height, radius) {
   ctx.lineTo(x, y + radius);
   ctx.quadraticCurveTo(x, y, x + radius, y);
   ctx.closePath();
+}
+
+function roundedRectPath(ctx, x, y, width, height, radius) {
+  roundRect(ctx, x, y, width, height, radius);
+}
+
+/** Разбить текст на строки не шире maxWidth (по словам). */
+function wrapText(ctx, text, maxWidth) {
+  const words = String(text || "").split(" ").filter(Boolean);
+  if (!words.length) return [""];
+  const lines = [];
+  let line = words[0];
+  for (let i = 1; i < words.length; i += 1) {
+    const next = `${line} ${words[i]}`;
+    if (ctx.measureText(next).width <= maxWidth) line = next;
+    else {
+      lines.push(line);
+      line = words[i];
+    }
+  }
+  lines.push(line);
+  return lines.slice(0, 4);
+}
+
+function clipText(ctx, text, maxWidth) {
+  let value = String(text || "");
+  if (ctx.measureText(value).width <= maxWidth) return value;
+  while (value.length > 1 && ctx.measureText(`${value}…`).width > maxWidth) {
+    value = value.slice(0, -1);
+  }
+  return `${value}…`;
 }
 
 function niceNumber(value) {

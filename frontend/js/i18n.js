@@ -201,6 +201,8 @@ const RU = {
   "profile.hide": "Скрыть профиль",
   "profile.empty": "Постройте разрез — профиль появится здесь",
   "profile.metrics": "L {l} · ΔZ {dz} · Ra {ra} {unit} · Rq {rq} {unit}",
+  "profile.axis.x": "Длина",
+  "profile.axis.y": "Высота",
 
   "gallery.title": "Папка",
   "gallery.search": "Поиск по имени",
@@ -237,7 +239,7 @@ const RU = {
   "action.close": "Закрыть",
 
   "settings.title": "Настройки",
-  "settings.subtitle": "Язык, тема, адрес сервера и раскладка",
+  "settings.subtitle": "Язык и тема",
   "settings.language": "Язык",
   "settings.theme": "Тема",
   "settings.theme.dark": "Тёмная",
@@ -575,6 +577,8 @@ const BE = {
   "profile.hide": "Схаваць профіль",
   "profile.empty": "Пабудуйце разрэз — профіль з'явіцца тут",
   "profile.metrics": "L {l} · ΔZ {dz} · Ra {ra} {unit} · Rq {rq} {unit}",
+  "profile.axis.x": "Даўжыня",
+  "profile.axis.y": "Вышыня",
 
   "gallery.title": "Папка",
   "gallery.search": "Пошук па імені",
@@ -611,7 +615,7 @@ const BE = {
   "action.close": "Закрыць",
 
   "settings.title": "Налады",
-  "settings.subtitle": "Мова, тэма, адрас сервера і раскладка",
+  "settings.subtitle": "Мова і тэма",
   "settings.language": "Мова",
   "settings.theme": "Тэма",
   "settings.theme.dark": "Цёмная",
@@ -951,6 +955,8 @@ const EN = {
   "profile.hide": "Hide profile",
   "profile.empty": "Make a cut — the profile appears here",
   "profile.metrics": "L {l} · ΔZ {dz} · Ra {ra} {unit} · Rq {rq} {unit}",
+  "profile.axis.x": "Length",
+  "profile.axis.y": "Height",
 
   "gallery.title": "Folder",
   "gallery.search": "Search by name",
@@ -987,7 +993,7 @@ const EN = {
   "action.close": "Close",
 
   "settings.title": "Settings",
-  "settings.subtitle": "Language, theme, server address and layout",
+  "settings.subtitle": "Language and theme",
   "settings.language": "Language",
   "settings.theme": "Theme",
   "settings.theme.dark": "Dark",
@@ -1478,6 +1484,7 @@ const EXTRA = {
      "analysis.deleted": "Клетка удалена из разбора",
      "analysis.transfer": "Перенести отметки на сцену",
      "analysis.transferred": "Контуры и точки перенесены на сцену",
+     "analysis.cleared": "Разметка ИИ убрана со сцены",
      "analysis.previewHint": "Нажмите на клетку, чтобы увидеть её разбор",
 
     "analysis.running": "Анализ изображения…",
@@ -1905,6 +1912,7 @@ const EXTRA = {
      "analysis.deleted": "Клетка выдалена з разбору",
      "analysis.transfer": "Перанесьці адзнакі на сцэну",
      "analysis.transferred": "Контуры і кропкі перанесены на сцэну",
+     "analysis.cleared": "Разметка ШІ прыбрана са сцэны",
      "analysis.previewHint": "Націсніце на клетку, каб убачыць яе разбор",
 
     "analysis.running": "Аналіз выявы…",
@@ -2332,6 +2340,7 @@ const EXTRA = {
      "analysis.deleted": "Cell removed from analysis",
      "analysis.transfer": "Send marks to the scene",
      "analysis.transferred": "Contours and points moved to the scene",
+     "analysis.cleared": "AI overlay removed from the scene",
      "analysis.previewHint": "Click a cell to see its breakdown",
 
     "analysis.running": "Analysing image…",

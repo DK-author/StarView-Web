@@ -102,6 +102,7 @@ export class Account {
     this.workspace = { kind: "personal", id: null, name: "Личная библиотека", role: "personal" };
     this.file = null;
     this.lib = { folder: "", scope: "all", query: "", sort: "date", view: "grid", files: [] };
+    this.libSettings = this._loadLibSettings();
     this.root = null;
     this.openModals = [];
     this._events = false;
@@ -657,6 +658,20 @@ export class Account {
     this.lib.files = data.files || [];
   }
 
+  _loadLibSettings() {
+    try { return JSON.parse(localStorage.getItem("starview-library-settings") || "{}"); }
+    catch { return {}; }
+  }
+
+  _saveLibSettings(settings) {
+    this.libSettings = { ...(this.libSettings || {}), ...settings };
+    localStorage.setItem("starview-library-settings", JSON.stringify(this.libSettings));
+  }
+
+  _libSetting(key, fallback) {
+    return (this.libSettings || {})[key] ?? fallback;
+  }
+
   _renderLibrary() {
     const nav = this._libNav;
     const main = this._libMain;
@@ -738,7 +753,8 @@ export class Account {
     const upload = button("+ Загрузить .spm", "hub-btn primary", () => {
       document.getElementById("library-input")?.click();
     });
-    bar.append(search, sort, view, upload);
+    const settings = button("⚙ Настройки", "hub-btn small", () => this.openLibrarySettings());
+    bar.append(search, sort, view, upload, settings);
     main.append(bar);
 
     let files = [...this.lib.files];
@@ -809,6 +825,53 @@ export class Account {
     return wrap;
   }
 
+  openLibrarySettings() {
+    const { body, close } = this._modal({ title: "Настройки библиотеки", subtitle: "Вид превью, сортировка и подсказки", wide: false });
+    const form = node("div", "hub-form-grid");
+
+    const scheme = select([
+      ["amber", "Янтарь (по умолчанию)"],
+      ["moss", "Мох"],
+      ["blue", "Синяя сталь"],
+      ["mono", "Монохром"],
+    ], this._libSetting("previewScheme", "amber"));
+    form.append(field("Цветовая схема превью клеток", scheme));
+
+    const size = select([
+      ["normal", "Обычные карточки"],
+      ["compact", "Компактные карточки"],
+    ], this._libSetting("cardSize", "normal"));
+    form.append(field("Размер карточек", size));
+
+    const sort = select([
+      ["date", "По дате"],
+      ["name", "По имени"],
+      ["size", "По размеру"],
+    ], this._libSetting("defaultSort", "date"));
+    form.append(field("Сортировка по умолчанию", sort));
+
+    const scaleToggle = document.createElement("input");
+    scaleToggle.type = "checkbox";
+    scaleToggle.checked = this._libSetting("showScale", true);
+    const scaleRow = node("label", "hub-checkbox-row");
+    scaleRow.append(scaleToggle, node("span", null, "Показывать масштаб нм/px на карточках"));
+    form.append(scaleRow);
+
+    const save = button("Сохранить", "hub-btn primary", () => {
+      this._saveLibSettings({
+        previewScheme: scheme.value,
+        cardSize: size.value,
+        defaultSort: sort.value,
+        showScale: scaleToggle.checked,
+      });
+      this.lib.sort = sort.value;
+      close();
+      this._renderLibrary();
+      this.callbacks.toast?.("Настройки библиотеки сохранены", "success");
+    });
+    body.append(form, save);
+  }
+
   _thumbCanvas(file, size = 148) {
     const canvas = node("canvas", "hub-thumb");
     canvas.width = size;
@@ -828,9 +891,12 @@ export class Account {
       for (let row = 0; row < thumb.rows; row += 1) {
         for (let col = 0; col < thumb.cols; col += 1) {
           const t = Math.max(0, Math.min(1, (values[row * thumb.cols + col] - min) / span));
-          const r = Math.round(24 + t * 180);
-          const g = Math.round(30 + t * 165);
-          const b = Math.round(22 + t * 120);
+          const scheme = this._libSetting("previewScheme", "amber");
+          let r = 0; let g = 0; let b = 0;
+          if (scheme === "moss") { r = Math.round(20 + t * 120); g = Math.round(40 + t * 180); b = Math.round(30 + t * 90); }
+          else if (scheme === "blue") { r = Math.round(20 + t * 80); g = Math.round(40 + t * 120); b = Math.round(60 + t * 180); }
+          else if (scheme === "mono") { const v = Math.round(30 + t * 210); r = g = b = v; }
+          else { r = Math.round(24 + t * 180); g = Math.round(30 + t * 165); b = Math.round(22 + t * 120); }
           ctx.fillStyle = `rgb(${r},${g},${b})`;
           ctx.fillRect(col * cw, row * ch, Math.ceil(cw), Math.ceil(ch));
         }
@@ -1359,15 +1425,13 @@ export class Account {
     tabs.append(filesTab, collTab, catalogTab);
     body.append(tabs);
     const bar = node("div", "hub-toolbar");
-    const search = input("", "search", "Название, материал, автор или ORCID");
+    const search = input("", "search", "Название, материал или ORCID");
     search.addEventListener("input", () => { state.query = search.value; clearTimeout(this._sTimer); this._sTimer = setTimeout(render, 250); });
     const chips = node("div", "hub-chips");
     const chipDefs = [
       ["verified", "✓ Верифицированный ORCID"],
       ["raw", "Доступен исходник .spm"],
-      ["air", "Среда: воздух"],
-      ["liquid", "Среда: жидкость"],
-      ["vacuum", "Среда: вакуум"],
+
     ];
     const grid = node("div", "hub-main-inner");
     bar.append(search, chips);
