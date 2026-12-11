@@ -90,7 +90,6 @@ export class Account {
     this.token = localStorage.getItem(TOKEN_KEY) || "";
     this.user = null;
     this.contexts = { personal: null, workspaces: [] };
-    this.tasks = [];
     this.workspace = { kind: "personal", id: null, name: "Личная библиотека", role: "personal" };
     this.file = null;
     this.lib = { folder: "", scope: "all", query: "", sort: "date", view: "grid", files: [] };
@@ -159,7 +158,6 @@ export class Account {
         const data = await this.api("/api/auth/me");
         this.user = data.user;
         this.contexts = data.contexts || { personal: null, workspaces: [] };
-        this.tasks = data.tasks || [];
       } catch {
         this.token = "";
         localStorage.removeItem(TOKEN_KEY);
@@ -218,7 +216,7 @@ export class Account {
           body: {
             workspace_kind: this.workspace.kind,
             workspace_id: this.workspace.id,
-            folder: this.lib.folder && !["assignments", "works"].includes(this.lib.folder) ? this.lib.folder : "",
+            folder: this.lib.folder || "",
             is_public: false,
           },
         });
@@ -494,13 +492,11 @@ export class Account {
     const data = await this.api("/api/auth/me");
     this.user = data.user;
     this.contexts = data.contexts || { personal: null, workspaces: [] };
-    this.tasks = data.tasks || [];
     if (this.workspace.kind !== "personal" && this.workspace.id) {
       const exists = (this.contexts.workspaces || []).find((item) => item.id === this.workspace.id);
       if (!exists) this.workspace = { kind: "personal", id: null, name: "Личная библиотека", role: "personal" };
     }
     this.render();
-    this.callbacks.onTasks?.(this.tasks);
   }
 
   async logout() {
@@ -509,11 +505,9 @@ export class Account {
     localStorage.removeItem(TOKEN_KEY);
     this.user = null;
     this.contexts = { personal: null, workspaces: [] };
-    this.tasks = [];
     this.workspace = { kind: "personal", id: null, name: "Личная библиотека", role: "personal" };
     this.render();
     this.callbacks.onAuthChange?.(null);
-    this.callbacks.onTasks?.([]);
   }
 
   /* --------------------------- пространства --------------------------- */
@@ -552,7 +546,7 @@ export class Account {
       const cards = [];
       for (const [value, title, text] of [
         ["LAB", "НАУЧНАЯ ЛАБОРАТОРИЯ (LAB)", "Общие файлы, роли: руководитель, администратор, исследователь, наблюдатель."],
-        ["CLASS", "УЧЕБНЫЙ КЛАСС (CLASS)", "Изоляция работ студентов, задания, эталоны и проверка преподавателем."],
+        ["CLASS", "УЧЕБНЫЙ КЛАСС (CLASS)", "Общие материалы класса и изоляция файлов студентов."],
       ]) {
         const card = node("button", "hub-choice-card");
         card.type = "button";
@@ -680,24 +674,11 @@ export class Account {
     }
     nav.append(filters);
 
-    if (this.workspace.kind === "class") {
-      const system = node("div", "hub-nav-group");
-      const student = this.workspace.role === "student";
-      const items = [
-        ["assignments", "01 / ЗАДАНИЯ КУРСА"],
-        ["works", student ? "02 / МОИ РАБОТЫ" : "02 / РАБОТЫ СТУДЕНТОВ"],
-      ];
-      for (const [key, label] of items) {
-        const item = button(label, "hub-nav-item", () => {
-          this.lib.folder = key;
-          this._renderLibrary();
-        });
-        item.classList.toggle("active", this.lib.folder === key);
-        system.append(item);
-      }
-      nav.append(system);
-    } else {
-      const folders = [...new Set(this.lib.files.map((file) => file.folder).filter(Boolean))].sort();
+    const classNav = this.workspace.kind === "class";
+    {
+      const folders = classNav
+        ? []
+        : [...new Set(this.lib.files.map((file) => file.folder).filter(Boolean))].sort();
       const group = node("div", "hub-nav-group");
       group.append(node("span", "hub-nav-label", "ПАПКИ"));
       const root = button("Корень", "hub-nav-item", () => { this.lib.folder = ""; this._renderLibrary(); });
@@ -708,13 +689,15 @@ export class Account {
         item.classList.toggle("active", this.lib.folder === folder);
         group.append(item);
       }
-      const newFolder = button("+ Новая папка", "hub-nav-item subtle", () => {
-        const name = window.prompt("Название папки");
-        if (!name) return;
-        this.lib.folder = name.trim();
-        this._renderLibrary();
-      });
-      group.append(newFolder);
+      if (!classNav) {
+        const newFolder = button("+ Новая папка", "hub-nav-item subtle", () => {
+          const name = window.prompt("Название папки");
+          if (!name) return;
+          this.lib.folder = name.trim();
+          this._renderLibrary();
+        });
+        group.append(newFolder);
+      }
       nav.append(group);
     }
 
@@ -748,10 +731,7 @@ export class Account {
     main.append(bar);
 
     let files = [...this.lib.files];
-    if (this.workspace.kind === "class") {
-      if (this.lib.folder === "assignments") files = files.filter((file) => file.is_template);
-      if (this.lib.folder === "works") files = files.filter((file) => !file.is_template);
-    } else if (this.lib.folder) {
+    if (this.workspace.kind !== "class" && this.lib.folder) {
       files = files.filter((file) => file.folder === this.lib.folder);
     }
     if (this.lib.sort === "name") files.sort((a, b) => a.filename.localeCompare(b.filename));
@@ -769,10 +749,7 @@ export class Account {
     }
 
     const quota = this.user ? `Квота: ${fmtBytes(this.user.storage_used_bytes)} / ${fmtBytes(this.user.storage_quota_bytes)}` : "";
-    const footer = this._status(main, `${files.length} файл(ов) · ${quota}`);
-    if (this.workspace.kind === "class") {
-      footer.append(button("Задания класса", "hub-btn small", () => this.openClassWork()));
-    }
+    this._status(main, `${files.length} файл(ов) · ${quota}`);
   }
 
   async _reloadLibrary() {
@@ -818,9 +795,6 @@ export class Account {
     if (file.visibility === "public") wrap.append(badge("PUBLIC", "accent"));
     wrap.append(badge(`v.${file.version}`));
     if (file.pins_count) wrap.append(badge(`PIN: ${file.pins_count}`));
-    if (file.submission_state === "submitted") wrap.append(badge("НА ПРОВЕРКЕ", "warn"));
-    if (file.submission_state === "accepted") wrap.append(badge("ПРИНЯТО", "ok"));
-    if (file.submission_state === "revision") wrap.append(badge("НА ДОРАБОТКЕ", "danger"));
     return wrap;
   }
 
@@ -931,7 +905,7 @@ export class Account {
         body: {
           workspace_kind: this.workspace.kind,
           workspace_id: this.workspace.id,
-          folder: this.lib.folder && !["assignments", "works"].includes(this.lib.folder) ? this.lib.folder : "",
+          folder: this.lib.folder || "",
           processing: {},
         },
       });
@@ -1453,7 +1427,7 @@ export class Account {
     if (!this.requireAuth("profile")) return;
     const { body } = this._modal({
       title: "Профиль",
-      subtitle: "Академические данные, хранилище и задания",
+      subtitle: "Академические данные и хранилище",
       wide: true,
     });
     const tabs = node("div", "hub-tabs");
@@ -1520,26 +1494,6 @@ export class Account {
     meter.append(fill);
     body.append(meter, node("p", "hub-mono dim", `${fmtBytes(used)} / ${fmtBytes(quota)}`));
 
-    body.append(node("h4", "hub-section", "МОИ ЗАДАНИЯ"));
-    if (!this.tasks.length) body.append(node("p", "hub-hint", "Заданий пока нет."));
-    for (const task of this.tasks) {
-      const row = node("div", "hub-list-row");
-      const info = node("div");
-      info.append(node("strong", null, task.title), node("span", "hub-hint", task.workspace_name));
-      if (task.submission) {
-        info.append(badge(
-          task.submission.status === "accepted" ? "ПРИНЯТО" : task.submission.status === "revision" ? "НА ДОРАБОТКЕ" : "НА ПРОВЕРКЕ",
-          task.submission.status === "accepted" ? "ok" : task.submission.status === "revision" ? "danger" : "warn",
-        ));
-      }
-      row.append(info);
-      row.append(button("Открыть класс", "hub-btn small", () => {
-        this.close();
-        this.setWorkspace("class", task.workspace_id, task.workspace_name);
-        this.openLibrary();
-      }));
-      body.append(row);
-    }
   }
 
   _settingsBody(body) {
@@ -1646,75 +1600,6 @@ export class Account {
     });
   }
 
-  /* --------------------------- задания класса --------------------------- */
-
-  async openClassWork() {
-    if (this.workspace.kind !== "class" || !this.workspace.id) return;
-    const isStudent = this.workspace.role === "student";
-    const data = isStudent
-      ? await this.api(`/api/class/tasks?workspace_id=${this.workspace.id}`)
-      : { submissions: (await this.api(`/api/workspaces/${this.workspace.id}/submissions`)).submissions };
-    const items = isStudent ? data.tasks || [] : data.submissions || [];
-    const { body } = this._modal({
-      title: isStudent ? "Задания курса" : "Работы студентов",
-      subtitle: this.workspace.name,
-      wide: true,
-    });
-    if (!items.length) body.append(node("p", "hub-hint", isStudent ? "Заданий пока нет." : "Работ пока нет."));
-    for (const item of items) {
-      const row = node("div", "hub-list-row");
-      const info = node("div");
-      info.append(node("strong", null, isStudent ? item.title : `${item.title} · ${item.student_name}`));
-      if (isStudent) {
-        info.append(node("span", "hub-hint", item.description || "Без описания"));
-        if (item.submission) {
-          const deviation = Object.entries(item.submission.deviation || {})
-            .map(([key, value]) => `${key}: ${value.delta_pct > 0 ? "+" : ""}${value.delta_pct}% ${value.ok ? "OK" : "!"}`)
-            .join(" · ");
-          info.append(badge(item.submission.status === "accepted" ? "ПРИНЯТО" :
-            item.submission.status === "revision" ? "НА ДОРАБОТКЕ" : "НА ПРОВЕРКЕ",
-          item.submission.status === "accepted" ? "ok" : item.submission.status === "revision" ? "danger" : "warn"));
-          if (deviation) info.append(node("span", "hub-mono dim", deviation));
-          if (item.submission.feedback) info.append(node("span", "hub-hint", item.submission.feedback));
-        }
-      } else {
-        const deviation = Object.entries(item.deviation || {})
-          .map(([key, value]) => `${key}: ${value.delta_pct > 0 ? "+" : ""}${value.delta_pct}% ${value.ok ? "OK" : "!"}`)
-          .join(" · ");
-        info.append(node("span", "hub-mono dim", deviation || "замеров нет"));
-        info.append(badge(item.status === "accepted" ? "ПРИНЯТО" : item.status === "revision" ? "НА ДОРАБОТКЕ" : "НА ПРОВЕРКЕ",
-          item.status === "accepted" ? "ok" : item.status === "revision" ? "danger" : "warn"));
-      }
-      row.append(info);
-      if (isStudent && item.submission?.file_id) {
-        row.append(button("Открыть работу", "hub-btn small primary", async () => {
-          const record = await this.api(`/api/library/${item.submission.file_id}`);
-          this.close();
-          this.callbacks.onOpenLibrary?.(record);
-        }));
-      }
-      if (!isStudent) {
-        const actions = node("div", "hub-row-actions");
-        actions.append(
-          button("Принять", "hub-btn small primary", () => this._review(item.id, "accepted")),
-          button("На доработку", "hub-btn small danger", () => this._review(item.id, "revision")),
-        );
-        row.append(actions);
-      }
-      body.append(row);
-    }
-  }
-
-  async _review(submissionId, status) {
-    try {
-      await this.api(`/api/submissions/${submissionId}/review`, {
-        method: "POST", body: { status, feedback: status === "accepted" ? "Принято" : "Вернитесь к замерам" },
-      });
-      this.callbacks.toast?.(status === "accepted" ? "Работа принята" : "Работа возвращена", "success");
-      this.openClassWork();
-    } catch (error) { this.callbacks.toast?.(error.message, "error"); }
-  }
-
   _renderClassBar() {
     const bar = document.getElementById("class-bar");
     if (!bar) return;
@@ -1724,33 +1609,8 @@ export class Account {
       return;
     }
     bar.hidden = false;
-    const student = this.workspace.role === "student";
-    bar.append(node("span", "hub-mono", `${student ? "ЗАДАНИЕ" : "КЛАСС"} · ${this.workspace.name}`));
-    const task = student ? this.tasks.find((item) => item.workspace_id === this.workspace.id) : null;
-    if (task) bar.append(node("span", "hub-hint", task.title));
+    bar.append(node("span", "hub-mono", `КЛАСС · ${this.workspace.name}`));
     bar.append(node("span", "hub-spacer"));
-    if (student && task) {
-      bar.append(button("Сдать работу", "hub-btn small primary", () => this._submitTask(task)));
-    }
-    bar.append(button(student ? "Мои работы" : "Работы студентов", "hub-btn small", () => this.openClassWork()));
-  }
-
-  async _submitTask(task) {
-    if (!this.file?.libraryId) {
-      this.callbacks.toast?.("Откройте свою работу, затем сдайте её", "error");
-      return;
-    }
-    try {
-      const result = await this.api(`/api/assessments/${task.id}/submit`, {
-        method: "POST",
-        body: { file_id: this.file.libraryId, measurements: this.callbacks.getMeasurements?.() || {} },
-      });
-      const deviation = Object.entries(result.deviation || {})
-        .map(([key, value]) => `${key} ${value.delta_pct > 0 ? "+" : ""}${value.delta_pct}%`)
-        .join(" · ");
-      this.callbacks.toast?.(`Работа сдана. ${deviation || "Преподаватель проверит замеры."}`, "success");
-      await this._reload();
-    } catch (error) { this.callbacks.toast?.(error.message, "error"); }
   }
 
   /* --------------------------- совместимость --------------------------- */
@@ -1758,7 +1618,6 @@ export class Account {
   open(tab = "profile") {
     if (tab === "library") return this.openLibrary();
     if (tab === "profile" || tab === "settings") return this.openProfile(tab);
-    if (tab === "assignments") return this.openClassWork();
     return this.openProfile("profile");
   }
 

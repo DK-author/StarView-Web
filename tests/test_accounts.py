@@ -15,7 +15,7 @@ def make_user(prefix="user"):
     return user
 
 
-def fake_file(user, workspace_kind="personal", workspace_id=None, folder="", is_template=False):
+def fake_file(user, workspace_kind="personal", workspace_id=None, folder=""):
     stored = f"{uuid.uuid4().hex}.spm"
     (LIBRARY_DIR / stored).write_bytes(b"fake spm")
     return core.add_library(
@@ -23,7 +23,6 @@ def fake_file(user, workspace_kind="personal", workspace_id=None, folder="", is_
         rows=64, cols=64, channel="Height", channels=["Height"], unit="nm", scale=1.0,
         thumb={"rows": 1, "cols": 1, "min": 0, "max": 1, "data_b64": ""},
         workspace_kind=workspace_kind, workspace_id=workspace_id, folder=folder,
-        is_template=is_template,
     )
 
 
@@ -52,14 +51,11 @@ class AccountTests(unittest.TestCase):
         self.assertNotIn("file.publish", ctx["capabilities"])
         self.assertIn("version.write", ctx["capabilities"])
 
-    def test_class_isolation_and_submission(self):
+    def test_class_isolation(self):
         teacher = make_user("teacher")
         student_a = make_user("studenta")
         student_b = make_user("studentb")
         workspace = core.create_workspace(teacher, "CLASS", "AFM Course")
-        template = fake_file(teacher, "class", workspace["id"], "assignments", True)
-        core.create_assessment(workspace["id"], teacher, "Замер Ra", template_file_id=template["id"],
-                               ground_truth={"Ra": 10}, tolerance_pct=5)
         core.join_by_code(workspace["code"], student_a)
         core.join_by_code(workspace["code"], student_b)
         file_a = fake_file(student_a, "class", workspace["id"], "works")
@@ -68,15 +64,9 @@ class AccountTests(unittest.TestCase):
         visible = core.list_files(student_a, "class", workspace["id"])
         ids = {item["id"] for item in visible}
         self.assertIn(file_a["id"], ids)
-        self.assertIn(template["id"], ids)
         self.assertNotIn(file_b["id"], ids)
         with self.assertRaises(core.AccountError):
             core.get_file(file_b["id"], student_a)
-
-        assessment = core.list_assessments(workspace["id"])[0]
-        result = core.submit_work(assessment["id"], student_a, file_a["id"], {"Ra": 10.2})
-        self.assertTrue(result["deviation"]["Ra"]["ok"])
-        core.review_submission(result["submission_id"], teacher, "accepted", 5, "Хорошо")
 
     def test_publish_passport_and_fork(self):
         user = make_user("author")

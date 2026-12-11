@@ -100,7 +100,6 @@ class FileSaveIn(BaseModel):
     workspace_id: int | None = None
     folder: str = Field(default="", max_length=300)
     processing: dict = Field(default_factory=dict)
-    is_template: bool = False
 
 
 class MoveIn(BaseModel):
@@ -150,26 +149,6 @@ class CollectionIn(BaseModel):
 
 class CollectionItemIn(BaseModel):
     file_id: int
-
-
-class AssessmentIn(BaseModel):
-    title: str = Field(min_length=2, max_length=200)
-    description: str = Field(default="", max_length=4000)
-    template_file_id: int | None = None
-    ground_truth: dict = Field(default_factory=dict)
-    tolerance_pct: float = Field(default=5, ge=0, le=100)
-    deadline: str = Field(default="", max_length=40)
-
-
-class SubmitIn(BaseModel):
-    file_id: int
-    measurements: dict = Field(default_factory=dict)
-
-
-class ReviewIn(BaseModel):
-    status: Literal["accepted", "revision"]
-    grade: float | None = None
-    feedback: str = Field(default="", max_length=2000)
 
 
 # ----------------------------- зависимости -----------------------------
@@ -258,8 +237,8 @@ def logout(response: Response, authorization: str | None = Header(default=None),
 @router.get("/auth/me")
 def me(user: dict | None = Depends(current_user)):
     if user is None:
-        return {"user": None, "contexts": core.contexts(None), "tasks": []}
-    return {"user": user, "contexts": core.contexts(user), "tasks": core.student_assessments(user)["tasks"]}
+        return {"user": None, "contexts": core.contexts(None)}
+    return {"user": user, "contexts": core.contexts(user)}
 
 
 @router.patch("/auth/me")
@@ -449,7 +428,6 @@ def save_session(session_id: str, payload: FileSaveIn = FileSaveIn(), user: dict
             workspace_id=payload.workspace_id,
             folder=payload.folder,
             processing=payload.processing,
-            is_template=payload.is_template,
         )
     except Exception:
         destination.unlink(missing_ok=True)
@@ -682,45 +660,6 @@ def remove_item(collection_id: int, file_id: int, user: dict = Depends(require_u
 
 
 # ------------------------------ учебный класс ------------------------------
-
-
-@router.get("/class/tasks")
-def my_tasks(workspace_id: int | None = None, user: dict = Depends(require_user)):
-    return core.student_assessments(user, workspace_id)
-
-
-@router.post("/workspaces/{workspace_id}/assessments")
-def create_assessment(workspace_id: int, payload: AssessmentIn, user: dict = Depends(require_user)):
-    try:
-        return core.create_assessment(workspace_id, user, payload.title, payload.description,
-                                      payload.template_file_id, payload.ground_truth,
-                                      payload.tolerance_pct, payload.deadline)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.post("/assessments/{assessment_id}/submit")
-def submit(assessment_id: int, payload: SubmitIn, user: dict = Depends(require_user)):
-    try:
-        return core.submit_work(assessment_id, user, payload.file_id, payload.measurements)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.post("/submissions/{submission_id}/review")
-def review(submission_id: int, payload: ReviewIn, user: dict = Depends(require_user)):
-    try:
-        return core.review_submission(submission_id, user, payload.status, payload.grade, payload.feedback)
-    except AccountError as exc:
-        raise _fail(exc) from exc
-
-
-@router.get("/workspaces/{workspace_id}/submissions")
-def submissions(workspace_id: int, user: dict = Depends(require_user)):
-    try:
-        return {"submissions": core.submissions_for(workspace_id, user)}
-    except AccountError as exc:
-        raise _fail(exc, status=403) from exc
 
 
 @router.get("/health/accounts")

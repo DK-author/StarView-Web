@@ -65,12 +65,6 @@ const el = {
   helpCount: $("help-count"),
   helpIntro: $("help-intro"),
   btnDocs: $("btn-docs"),
-  btnTask: $("btn-task"),
-  taskDialog: $("task-dialog"),
-  taskClose: $("task-close"),
-  taskLoad: $("task-load"),
-  taskFile: $("task-file"),
-  taskContent: $("task-content"),
   btnLibrary: $("btn-library"),
   btnSettings: $("btn-settings"),
   emptyOpen: $("empty-open"),
@@ -1688,67 +1682,6 @@ function node(tag, className, text) {
   return element;
 }
 
-let taskScenario = null;
-let taskStep = 0;
-function handleTaskFile() {
-  const file = el.taskFile?.files?.[0];
-  if (!file) return;
-  if (el.taskFile) el.taskFile.value = "";
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      taskScenario = JSON.parse(String(reader.result || "{}"));
-      taskStep = 0;
-      renderTask();
-    } catch (e) {
-      if (el.taskContent) el.taskContent.textContent = t("task.parseError");
-    }
-  };
-  reader.readAsText(file);
-}
-
-function renderTask() {
-  if (!el.taskContent) return;
-  el.taskContent.replaceChildren();
-  if (!taskScenario) return;
-  const title = node("h3", null, taskScenario.title || t("task.title"));
-  el.taskContent.append(title);
-  if (taskScenario.description) el.taskContent.append(node("p", "muted", taskScenario.description));
-  const steps = Array.isArray(taskScenario.steps) ? taskScenario.steps : [];
-  const step = steps[taskStep];
-  if (!step) {
-    el.taskContent.append(node("p", null, t("task.done")));
-
-    return;
-  }
-  el.taskContent.append(node("p", null, `${taskStep + 1}/${steps.length}: ${step.instruction || ""}`));
-  const check = node("button", "btn", t("task.check"));
-  check.type = "button";
-  check.addEventListener("click", () => checkTaskStep(step));
-  el.taskContent.append(check);
-  const result = node("p", "muted", "");
-  result.id = "task-result";
-  el.taskContent.append(result);
-  const next = node("button", "btn ghost", t("task.next"));
-  next.type = "button";
-  next.addEventListener("click", () => { if (taskStep < steps.length - 1) { taskStep += 1; renderTask(); } });
-  el.taskContent.append(next);
-}
-
-function checkTaskStep(step) {
-  const res = document.getElementById("task-result");
-  if (!step || !step.check) { if (res) res.textContent = t("task.noCheck"); return; }
-  const c = step.check;
-  const params = state.lastParams || {};
-  const value = params[c.param];
-  const expected = Number(c.expected);
-  const tol = Number(c.tolerance || 0);
-  if (!Number.isFinite(value)) { if (res) res.textContent = t("task.noData"); return; }
-  const ok = Math.abs(value - expected) <= tol;
-  if (res) res.textContent = ok
-    ? t("task.ok") + ` (${value.toFixed(3)} ≈ ${expected})`
-    : t("task.fail") + ` (${value.toFixed(3)} vs ${expected}, ${t("task.tolerance", { tol })})`;
-}
 function isDark() {
   return document.body.classList.contains("dark-theme");
 }
@@ -2443,10 +2376,6 @@ function bindEvents() {
     const target = Math.min(links.length - 1, Math.max(0, index + (event.key === "ArrowDown" ? 1 : -1)));
     links[target].focus();
   });
-  if (el.btnTask) el.btnTask.addEventListener("click", () => { account.setTab("assignments"); account.open("assignments"); });
-  if (el.taskClose) el.taskClose.addEventListener("click", () => { if (el.taskDialog) el.taskDialog.hidden = true; });
-  if (el.taskLoad) el.taskLoad.addEventListener("click", () => el.taskFile?.click());
-  if (el.taskFile) el.taskFile.addEventListener("change", handleTaskFile);
   el.helpClose.addEventListener("click", () => {
     el.helpDialog.hidden = true;
   });
@@ -2480,7 +2409,7 @@ function bindEvents() {
     if (event.target === el.galleryDialog) gallery.close();
   });
 
-  for (const dialog of [el.colorDialog, el.settingsDialog, el.helpDialog, el.docsDialog, el.taskDialog]) {
+  for (const dialog of [el.colorDialog, el.settingsDialog, el.helpDialog, el.docsDialog]) {
     dialog.addEventListener("click", (event) => {
       if (event.target === dialog) dialog.hidden = true;
     });
@@ -2502,13 +2431,12 @@ function bindEvents() {
     }
 
     // Esc закрывает любую открытую панель, даже если фокус стоит в поле ввода
-    // (поиск в папке, адрес API, файл сценария задания).
+    // (поиск в папке, адрес API).
     if (key === "escape" || code === "Escape") {
       el.colorDialog.hidden = true;
       el.settingsDialog.hidden = true;
       el.helpDialog.hidden = true;
       el.docsDialog.hidden = true;
-      el.taskDialog.hidden = true;
       el.markDialog.hidden = true;
       setSelectMenu(false);
       account?.close();
@@ -2912,19 +2840,10 @@ async function boot() {
     },
     callbacks: {
       toast: showToast,
-      onTasks: (tasks) => {
-        if (!el.btnTask) return;
-        el.btnTask.hidden = tasks.length === 0;
-        el.btnTask.title = tasks.length ? `${t("app.task")} · ${tasks.length}` : t("app.task");
-      },
-      onTaskScenario: () => {
-        if (el.taskDialog) el.taskDialog.hidden = false;
-      },
       cmap: () => state.cmap,
       // libraryId показывает, что файл уже лежит в библиотеке: гостевое
       // сохранение такого файла создало бы лишнюю копию.
       getFile: () => ({ sessionId: state.sessionId, filename: state.filename, libraryId: state.libraryId }),
-      getMeasurements: () => state.lastParams || {},
       onSaved: (record) => {
         state.libraryId = record.id;
         state.libraryOwnerId = record.owner_id;
@@ -3049,7 +2968,6 @@ async function boot() {
   bindMovableDialog($("help-dialog"));
   bindMovableDialog($("docs-dialog"));
   bindMovableDialog($("account-dialog"));
-  bindMovableDialog($("task-dialog"));
   if (el.commandPalette) bindMovableDialog(el.commandPalette);
   bindMovableDialog($("gallery-dialog"));
   bindMovableDialog($("library-dialog"));
@@ -3058,7 +2976,6 @@ async function boot() {
   bindMovableDialog($("help-dialog"));
   bindMovableDialog($("docs-dialog"));
   bindMovableDialog($("account-dialog"));
-  bindMovableDialog($("task-dialog"));
   bindMovableDialog($("command-palette"));
   bindMovableDialog($("loading-overlay"));
   bindMovableDialog($("offline-banner"));

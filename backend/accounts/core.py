@@ -154,7 +154,6 @@ CREATE TABLE IF NOT EXISTS files (
     forked_from INTEGER,
     views INTEGER NOT NULL DEFAULT 0,
     forks INTEGER NOT NULL DEFAULT 0,
-    is_template INTEGER NOT NULL DEFAULT 0,
     processing TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -201,32 +200,6 @@ CREATE TABLE IF NOT EXISTS collection_items (
     PRIMARY KEY (collection_id, file_id)
 );
 
-CREATE TABLE IF NOT EXISTS assessments (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
-    title TEXT NOT NULL,
-    description TEXT NOT NULL DEFAULT '',
-    template_file_id INTEGER,
-    ground_truth TEXT NOT NULL DEFAULT '{}',
-    tolerance_pct REAL NOT NULL DEFAULT 5,
-    deadline TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS submissions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    assessment_id INTEGER NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
-    student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    file_id INTEGER,
-    measurements TEXT NOT NULL DEFAULT '{}',
-    deviation TEXT NOT NULL DEFAULT '{}',
-    status TEXT NOT NULL DEFAULT 'draft',
-    grade REAL,
-    feedback TEXT NOT NULL DEFAULT '',
-    submitted_at TEXT NOT NULL DEFAULT '',
-    reviewed_at TEXT NOT NULL DEFAULT ''
-);
-
 CREATE TABLE IF NOT EXISTS audit (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id TEXT NOT NULL DEFAULT '',
@@ -243,7 +216,6 @@ CREATE INDEX IF NOT EXISTS idx_files_vis ON files(visibility);
 CREATE INDEX IF NOT EXISTS idx_members_user ON memberships(user_id);
 CREATE INDEX IF NOT EXISTS idx_versions_file ON file_versions(file_id);
 CREATE INDEX IF NOT EXISTS idx_pins_file ON pins(file_id);
-CREATE INDEX IF NOT EXISTS idx_subs_assessment ON submissions(assessment_id);
 """
 
 
@@ -524,8 +496,7 @@ def change_password(user_id: str, old_password: str, new_password: str) -> None:
 CAPABILITIES = (
     "file.read", "file.upload", "file.update", "file.delete", "file.download",
     "file.publish", "file.fork", "version.write", "comment.write",
-    "member.manage", "workspace.settings", "workspace.delete",
-    "assessment.manage", "assessment.submit", "assessment.grade", "collection.create",
+    "member.manage", "workspace.settings", "workspace.delete", "collection.create",
 )
 
 _PERSONAL = {
@@ -537,16 +508,14 @@ ROLE_MATRIX: dict[str, set[str]] = {
     "personal": set(_PERSONAL),
     "owner": _PERSONAL | {
         "member.manage", "workspace.settings", "workspace.delete",
-        "assessment.manage", "assessment.grade",
     },
-    "admin": _PERSONAL | {"member.manage", "workspace.settings", "assessment.manage", "assessment.grade"},
+    "admin": _PERSONAL | {"member.manage", "workspace.settings"},
     "researcher": _PERSONAL - {"file.publish"},
     "viewer": {"file.read", "file.download", "comment.write"},
     "instructor": _PERSONAL | {
-        "member.manage", "workspace.settings", "assessment.manage",
-        "assessment.grade", "comment.write",
+        "member.manage", "workspace.settings", "comment.write",
     },
-    "student": {"file.read", "file.upload", "file.update", "version.write", "comment.write", "assessment.submit", "file.download"},
+    "student": {"file.read", "file.upload", "file.update", "version.write", "comment.write", "file.download"},
     "guest": set(),
 }
 
@@ -723,7 +692,6 @@ def workspace_detail(workspace_id: int, user: dict) -> dict:
             ],
             "requests": [dict(item) for item in requests],
             "invites": [dict(item) for item in invites],
-            "assessments": list_assessments(workspace_id),
         }
     )
     return payload
@@ -977,7 +945,6 @@ def _file_payload(row: sqlite3.Row | dict, author: dict | None = None) -> dict:
         "forked_from": data.get("forked_from"),
         "views": int(data.get("views") or 0),
         "forks": int(data.get("forks") or 0),
-        "is_template": bool(data.get("is_template")),
         "processing": processing,
         "created_at": data["created_at"],
         "updated_at": data["updated_at"],
@@ -1003,8 +970,7 @@ def _author(connection: sqlite3.Connection, user_id: str) -> dict | None:
 def add_library(user: dict, *, filename: str, stored_name: str, size_bytes: int, rows: int, cols: int,
                 channel: str, channels: list, unit: str, scale: float, thumb: dict | str,
                 workspace_kind: str = "personal", workspace_id: int | None = None,
-                folder: str = "", visibility: str = "private", processing: dict | None = None,
-                is_template: bool = False) -> dict:
+                folder: str = "", visibility: str = "private", processing: dict | None = None) -> dict:
     init_db()
     kind = (workspace_kind or "personal").lower()
     role_ctx = {"kind": "personal", "role": "personal", "capabilities": set(_PERSONAL)}
@@ -1018,12 +984,12 @@ def add_library(user: dict, *, filename: str, stored_name: str, size_bytes: int,
     with tx() as connection:
         cursor = connection.execute(
             "INSERT INTO files(owner_id,workspace_kind,workspace_id,folder,filename,stored_name,size_bytes,"
-            "rows,cols,channel,channels,unit,scale,thumb,visibility,processing,is_template,created_at,updated_at)"
-            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "rows,cols,channel,channels,unit,scale,thumb,visibility,processing,created_at,updated_at)"
+            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (user["id"], kind, workspace_id, folder.strip(), filename, stored_name, int(size_bytes),
              int(rows), int(cols), channel, json.dumps(channels), unit, float(scale), thumb_text,
              "workspace" if kind != "personal" and visibility == "private" else visibility,
-             json.dumps(processing or {}), 1 if is_template else 0, now, now),
+             json.dumps(processing or {}), now, now),
         )
         file_id = cursor.lastrowid
         connection.execute(
@@ -1053,7 +1019,7 @@ def _list_scope(ctx: dict, user_id: str) -> tuple[str, list]:
         return "f.workspace_kind = 'personal' AND f.owner_id = ?", [user_id]
     workspace = int(ctx["workspace_id"])
     if kind == "class" and ctx["role"] == "student":
-        return ("f.workspace_kind = 'class' AND f.workspace_id = ? AND (f.owner_id = ? OR f.is_template = 1)",
+        return ("f.workspace_kind = 'class' AND f.workspace_id = ? AND f.owner_id = ?",
                 [workspace, user_id])
     return "f.workspace_kind = ? AND f.workspace_id = ?", [kind, workspace]
 
@@ -1090,18 +1056,11 @@ def list_files(user: dict, kind: str = "personal", workspace_id: int | None = No
                 "SELECT file_id, MAX(version) AS v FROM file_versions GROUP BY file_id"
             ).fetchall()
         }
-        submissions = {
-            row["file_id"]: row["status"]
-            for row in connection.execute(
-                "SELECT file_id, status FROM submissions WHERE file_id IS NOT NULL"
-            ).fetchall()
-        }
     items = []
     for row in rows:
         item = _file_payload(row, authors.get(row["owner_id"]))
         item["version"] = int(versions.get(row["id"], 0))
         item["pins_count"] = int(pins.get(row["id"], 0))
-        item["submission_state"] = submissions.get(row["id"], "")
         items.append(item)
     return items
 
@@ -1129,7 +1088,7 @@ def get_file(file_id: int, user: dict | None, *, public_only: bool = False) -> d
     else:
         ctx = context(user["id"], kind, row["workspace_id"])
         require_cap(ctx, "file.read")
-        if kind == "class" and ctx["role"] == "student" and row["owner_id"] != user["id"] and not row["is_template"]:
+        if kind == "class" and ctx["role"] == "student" and row["owner_id"] != user["id"]:
             raise AccountError("Нет доступа к файлу")
     with db() as connection:
         author = _author(connection, row["owner_id"])
@@ -1177,10 +1136,6 @@ def delete_file(file_id: int, user: dict) -> str:
     row = _file_row(file_id)
     if not can_edit(row, user):
         raise AccountError("Нет прав на удаление")
-    if row["workspace_kind"] == "class" and context(user["id"], "class", row["workspace_id"])["role"] == "student":
-        submission = _submission_for_file(file_id)
-        if submission and submission["status"] == "submitted":
-            raise AccountError("Работа на проверке — удаление закрыто")
     with tx() as connection:
         connection.execute("DELETE FROM files WHERE id = ?", (int(file_id),))
         connection.execute(
@@ -1320,10 +1275,6 @@ def add_version(file_id: int, user: dict, label: str, pipeline: dict) -> dict:
     row = _file_row(file_id)
     if not can_edit(row, user):
         raise AccountError("Нет прав на новую версию")
-    if row["workspace_kind"] == "class":
-        submission = _submission_for_file(file_id)
-        if submission and submission["status"] == "submitted":
-            raise AccountError("Работа на проверке — редактирование закрыто")
     with tx() as connection:
         version = _latest_version(connection, file_id) + 1
         connection.execute(
@@ -1557,180 +1508,6 @@ def collection_files(collection_id: int, user: dict | None) -> list[dict]:
 
 
 # ------------------------------- учебный класс -------------------------------
-
-
-def list_assessments(workspace_id: int) -> list[dict]:
-    with db() as connection:
-        rows = connection.execute(
-            "SELECT * FROM assessments WHERE workspace_id = ? ORDER BY created_at DESC",
-            (int(workspace_id),),
-        ).fetchall()
-    return [
-        {
-            "id": row["id"], "workspace_id": row["workspace_id"], "title": row["title"],
-            "description": row["description"], "template_file_id": row["template_file_id"],
-            "ground_truth": json.loads(row["ground_truth"] or "{}"),
-            "tolerance_pct": row["tolerance_pct"], "deadline": row["deadline"],
-            "created_at": row["created_at"],
-        }
-        for row in rows
-    ]
-
-
-def create_assessment(workspace_id: int, user: dict, title: str, description: str = "",
-                      template_file_id: int | None = None, ground_truth: dict | None = None,
-                      tolerance_pct: float = 5, deadline: str = "") -> dict:
-    ctx = context(user["id"], "class", workspace_id)
-    if "assessment.manage" not in ctx["capabilities"]:
-        raise AccountError("Задания создаёт преподаватель")
-    if len((title or "").strip()) < 2:
-        raise AccountError("Название задания короче двух символов")
-    with tx() as connection:
-        cursor = connection.execute(
-            "INSERT INTO assessments(workspace_id,title,description,template_file_id,ground_truth,"
-            "tolerance_pct,deadline,created_at) VALUES(?,?,?,?,?,?,?,?)",
-            (int(workspace_id), title.strip(), (description or "")[:4000], template_file_id,
-             json.dumps(ground_truth or {}), float(tolerance_pct or 5), deadline or "", _now()),
-        )
-        assessment_id = cursor.lastrowid
-    _audit(user["id"], "assessment.create", "assessment", str(assessment_id))
-    return {"id": assessment_id, "title": title.strip()}
-
-
-def _submission_for_file(file_id: int) -> sqlite3.Row | None:
-    with db() as connection:
-        return connection.execute(
-            "SELECT * FROM submissions WHERE file_id = ? ORDER BY id DESC LIMIT 1", (int(file_id),)
-        ).fetchone()
-
-
-def student_assessments(user: dict, workspace_id: int | None = None) -> dict:
-    init_db()
-    where = "1=1"
-    params: list = [user["id"]]
-    if workspace_id:
-        where = "a.workspace_id = ?"
-        params = [int(workspace_id), user["id"]]
-    with db() as connection:
-        rows = connection.execute(
-            "SELECT a.*, w.name AS workspace_name, s.id AS submission_id, s.status AS submission_status,"
-            " s.grade, s.feedback, s.deviation, s.file_id AS submission_file_id"
-            " FROM assessments a JOIN workspaces w ON w.id = a.workspace_id"
-            " LEFT JOIN submissions s ON s.assessment_id = a.id AND s.student_id = ?"
-            f" WHERE {where} ORDER BY a.created_at DESC",
-            params,
-        ).fetchall()
-    return {
-        "tasks": [
-            {
-                "id": row["id"], "workspace_id": row["workspace_id"], "workspace_name": row["workspace_name"],
-                "title": row["title"], "description": row["description"],
-                "template_file_id": row["template_file_id"], "ground_truth": json.loads(row["ground_truth"] or "{}"),
-                "tolerance_pct": row["tolerance_pct"], "deadline": row["deadline"],
-                "submission": None if row["submission_id"] is None else {
-                    "id": row["submission_id"], "status": row["submission_status"], "grade": row["grade"],
-                    "feedback": row["feedback"], "deviation": json.loads(row["deviation"] or "{}"),
-                    "file_id": row["submission_file_id"],
-                },
-            }
-            for row in rows
-        ]
-    }
-
-
-def submit_work(assessment_id: int, user: dict, file_id: int, measurements: dict) -> dict:
-    with db() as connection:
-        assessment = connection.execute(
-            "SELECT * FROM assessments WHERE id = ?", (int(assessment_id),)
-        ).fetchone()
-    if assessment is None:
-        raise AccountError("Задание не найдено")
-    ctx = context(user["id"], "class", assessment["workspace_id"])
-    if ctx["role"] != "student":
-        raise AccountError("Сдаёт работу студент")
-    record = get_file(file_id, user)
-    if record["workspace_kind"] != "class" or record["workspace_id"] != assessment["workspace_id"]:
-        raise AccountError("Файл из другого класса")
-    truth = json.loads(assessment["ground_truth"] or "{}")
-    tolerance = float(assessment["tolerance_pct"] or 5)
-    deviation = {}
-    for key, expected in truth.items():
-        try:
-            actual = float(measurements.get(key))
-            expected = float(expected)
-        except (TypeError, ValueError):
-            continue
-        if expected == 0:
-            continue
-        delta = (actual - expected) / abs(expected) * 100
-        deviation[key] = {"expected": expected, "actual": actual, "delta_pct": round(delta, 2),
-                          "ok": abs(delta) <= tolerance}
-    with tx() as connection:
-        existing = connection.execute(
-            "SELECT id FROM submissions WHERE assessment_id = ? AND student_id = ?",
-            (int(assessment_id), user["id"]),
-        ).fetchone()
-        if existing:
-            connection.execute(
-                "UPDATE submissions SET file_id = ?, measurements = ?, deviation = ?, status = 'submitted',"
-                " submitted_at = ?, reviewed_at = '', grade = NULL, feedback = '' WHERE id = ?",
-                (int(file_id), json.dumps(measurements), json.dumps(deviation), _now(), existing["id"]),
-            )
-            submission_id = existing["id"]
-        else:
-            cursor = connection.execute(
-                "INSERT INTO submissions(assessment_id,student_id,file_id,measurements,deviation,status,"
-                "submitted_at) VALUES(?,?,?,?,?,'submitted',?)",
-                (int(assessment_id), user["id"], int(file_id), json.dumps(measurements),
-                 json.dumps(deviation), _now()),
-            )
-            submission_id = cursor.lastrowid
-    return {"submission_id": submission_id, "deviation": deviation}
-
-
-def review_submission(submission_id: int, user: dict, status: str, grade: float | None = None,
-                      feedback: str = "") -> dict:
-    with db() as connection:
-        submission = connection.execute(
-            "SELECT s.*, a.workspace_id FROM submissions s JOIN assessments a ON a.id = s.assessment_id"
-            " WHERE s.id = ?", (int(submission_id),)
-        ).fetchone()
-    if submission is None:
-        raise AccountError("Работа не найдена")
-    ctx = context(user["id"], "class", submission["workspace_id"])
-    if "assessment.grade" not in ctx["capabilities"]:
-        raise AccountError("Проверяет преподаватель")
-    if status not in ("accepted", "revision"):
-        raise AccountError("Статус: accepted или revision")
-    with tx() as connection:
-        connection.execute(
-            "UPDATE submissions SET status = ?, grade = ?, feedback = ?, reviewed_at = ? WHERE id = ?",
-            (status, grade, (feedback or "")[:2000], _now(), int(submission_id)),
-        )
-    return {"status": status}
-
-
-def submissions_for(workspace_id: int, user: dict) -> list[dict]:
-    ctx = context(user["id"], "class", workspace_id)
-    if "assessment.grade" not in ctx["capabilities"]:
-        raise AccountError("Список работ видит преподаватель")
-    with db() as connection:
-        rows = connection.execute(
-            "SELECT s.*, a.title, u.display_name FROM submissions s"
-            " JOIN assessments a ON a.id = s.assessment_id LEFT JOIN users u ON u.id = s.student_id"
-            " WHERE a.workspace_id = ? ORDER BY s.submitted_at DESC",
-            (int(workspace_id),),
-        ).fetchall()
-    return [
-        {
-            "id": row["id"], "assessment_id": row["assessment_id"], "title": row["title"],
-            "student_id": row["student_id"], "student_name": row["display_name"] or "",
-            "file_id": row["file_id"], "status": row["status"], "grade": row["grade"],
-            "feedback": row["feedback"], "deviation": json.loads(row["deviation"] or "{}"),
-            "submitted_at": row["submitted_at"], "reviewed_at": row["reviewed_at"],
-        }
-        for row in rows
-    ]
 
 
 # ------------------------------- профиль -------------------------------
