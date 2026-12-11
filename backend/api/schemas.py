@@ -33,6 +33,8 @@ class UploadResponse(BaseModel):
     max: float
     errors: list[str]
     data: ChannelDataResponse
+    # Пометки, встроенные в .spm (поле \Text), — чтобы показать их сразу.
+    annotations: list[dict] = []
 
 
 class PreviewResponse(BaseModel):

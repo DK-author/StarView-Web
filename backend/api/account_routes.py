@@ -527,15 +527,21 @@ def export_annotated(file_id: int, user: dict | None = Depends(current_user)):
     path = LIBRARY_DIR / record["stored_name"]
     if not path.is_file():
         raise HTTPException(status_code=410, detail="Файл потерян на диске")
+    raw = path.read_bytes()
+    # Пометки, уже лежащие в файле, сохраняем вместе с серверными.
+    existing = (annotation_store.extract(raw) or {}).get("annotations") or []
     payload = {
         "format": "starview-annotations-v1",
         "file": record["filename"],
         "annotations": [
-            {key: pin.get(key) for key in ("x", "y", "z", "width", "height", "title", "body", "author_name", "created_at")}
-            for pin in pins
+            *existing,
+            *[
+                {key: pin.get(key) for key in ("x", "y", "z", "width", "height", "title", "body", "author_name", "created_at")}
+                for pin in pins
+            ],
         ],
     }
-    data = annotation_store.embed(path.read_bytes(), payload)
+    data = annotation_store.embed(raw, payload)
     name = record["filename"]
     if name.lower().endswith(".spm"):
         name = name[:-4]

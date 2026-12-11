@@ -7,6 +7,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
+from backend.afm import annotations as annotation_store
 from backend.afm import catalog
 from backend.afm.cells import analyze_cells
 from backend.afm.channels import channel_unit
@@ -129,6 +130,7 @@ async def upload(file: UploadFile = File(...)):
     store.add(document)
     primary = document.get(None)
     summary = document.summary()
+    embedded = annotation_store.extract(raw) or {}
 
     return UploadResponse(
         session_id=summary["session_id"],
@@ -144,6 +146,7 @@ async def upload(file: UploadFile = File(...)):
         max=summary["max"],
         errors=summary["errors"],
         data=ChannelDataResponse(**channel_payload(primary)),
+        annotations=embedded.get("annotations") or [],
     )
 
 
@@ -561,6 +564,7 @@ async def catalog_open(slug: str, filename: str):
         raise _http_error(exc, status=422) from exc
     store.add(document)
     summary = document.summary()
+    embedded = annotation_store.extract(raw) or {}
     return UploadResponse(
         session_id=summary["session_id"],
         filename=summary["filename"],
@@ -575,6 +579,7 @@ async def catalog_open(slug: str, filename: str):
         max=summary["max"],
         errors=summary["errors"],
         data=channel_payload(document.get(None)),
+        annotations=embedded.get("annotations") or [],
     )
 
 
