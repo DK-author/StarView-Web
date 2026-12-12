@@ -40,6 +40,8 @@ export const UI_PHRASES = {
   "Имя и Фамилия": ["Імя і прозвішча", "First and last name"],
   "Фамилия": ["Прозвішча", "Last name"],
   "Роль": ["Роля", "Role"],
+  "Участник": ["Удзельнік", "Member"],
+  "Email / ORCID": ["Email / ORCID", "Email / ORCID"],
   "Организация": ["Арганізацыя", "Organisation"],
   "О себе": ["Пра сябе", "About"],
   "Студент": ["Студэнт", "Student"],

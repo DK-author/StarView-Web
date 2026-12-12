@@ -1426,21 +1426,30 @@ export class Account {
     }
 
     main.append(node("h4", "hub-section", "УЧАСТНИКИ"));
-    const table = node("table", "hub-table");
+    const table = node("table", "hub-table stacked");
     const head = node("tr");
     for (const title of ["Имя", "Email / ORCID", "Роль", "Вступил", ""]) head.append(node("th", null, title));
     const thead = node("thead");
     thead.append(head);
     table.append(thead);
     const tbody = node("tbody");
+    // На телефоне таблица раскладывается карточками: подписи колонок
+    // переносятся в data-label и показываются перед значением.
+    const cell = (label) => {
+      const td = node("td");
+      td.dataset.label = tl(label);
+      return td;
+    };
     for (const member of workspace.members || []) {
       const row = node("tr");
-      row.append(node("td", null, member.display_name));
-      const contact = node("td", "hub-mono dim");
+      const nameCell = cell("Участник");
+      nameCell.textContent = member.display_name;
+      row.append(nameCell);
+      const contact = cell("Email / ORCID");
       contact.append(node("span", null, member.email));
       if (member.orcid_id) contact.append(node("span", "hub-mono", member.orcid_id));
       row.append(contact);
-      const roleCell = node("td");
+      const roleCell = cell("Роль");
       if (canManage && member.user_id !== this.user?.id && member.role !== "owner" && member.role !== "instructor") {
         const roleSelect = select(
           workspace.kind === "LAB"
@@ -1461,8 +1470,11 @@ export class Account {
         roleCell.append(node("span", "hub-hint", member.role_title || member.role));
       }
       row.append(roleCell);
-      row.append(node("td", "hub-mono dim", fmtDate(member.joined_at)));
-      const actionCell = node("td");
+      const joined = cell("Вступил");
+      joined.className = "hub-mono dim";
+      joined.textContent = fmtDate(member.joined_at);
+      row.append(joined);
+      const actionCell = cell("Действия");
       if (canManage && member.role !== "owner" && member.user_id !== this.user?.id) {
         actionCell.append(button("Исключить", "hub-btn small danger", async () => {
           if (!(await uiConfirm({ title: "Исключить участника", text: `Исключить ${member.display_name}?`, ok: "Исключить" }))) return;

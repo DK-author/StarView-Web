@@ -2523,10 +2523,13 @@ function applyRules(value, be) {
     ["клетка не определена", "клетка не вызначана", "cell type unknown"],
   ];
   for (const [ru, beWord, enWord] of types) {
-    if (!out.startsWith(ru)) continue;
+    // Описание начинается с типа клетки с заглавной буквы — сравниваем без учёта регистра.
+    const found = out.slice(0, ru.length).toLowerCase() === ru;
+    if (!found) continue;
     const translated = be ? beWord : enWord;
-    const upper = translated.charAt(0).toUpperCase() + translated.slice(1);
-    out = (ru.charAt(0) === ru.charAt(0).toUpperCase() ? upper : translated) + out.slice(ru.length);
+    const first = out.charAt(0);
+    const capital = first === first.toUpperCase() && first !== first.toLowerCase();
+    out = (capital ? translated.charAt(0).toUpperCase() + translated.slice(1) : translated) + out.slice(ru.length);
     break;
   }
   // Короткие особенности клетки.
@@ -2548,6 +2551,11 @@ function applyRules(value, be) {
     (be ? "добрая адгезія да падкладкі" : "good adhesion to the substrate"));
   out = out.replace(/^слабая адгезия к подложке$/, () =>
     (be ? "слабая адгезія да падкладкі" : "weak adhesion to the substrate"));
+  // Объём хранилища: «27.5 МБ / 5.00 ГБ».
+  out = out.replace(/(\d)\s*(МБ|ГБ|КБ|ТБ)(?![а-яё])/g, (_, n, unit) => {
+    const map = { "МБ": "MB", "ГБ": "GB", "КБ": "KB", "ТБ": "TB" };
+    return `${n} ${map[unit]}`;
+  });
   // Единицы: научные подписи остаются с теми же числами.
   out = out.replace(/(^|[\s(·])(мкм³|мкм²|мкм|нм|мс)(?=[\s),.;·]|$)/g, (_, pre, unit) => {
     const map = { "мкм³": "µm³", "мкм²": "µm²", "мкм": "µm", "нм": "nm", "мс": "ms" };
