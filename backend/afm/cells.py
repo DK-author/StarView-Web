@@ -95,7 +95,11 @@ def _cellpose_engine() -> str:
         from .cellpose_bridge import model_name
     except Exception:
         return "cellpose"
-    return f"cellpose {model_name()}"
+    name = str(model_name())
+    # У дообученных весов в отчёте — имя файла, а не полный путь.
+    if "/" in name or "\\" in name:
+        name = name.replace("\\", "/").rsplit("/", 1)[-1]
+    return f"cellpose {name}"
 
 
 def _size_hint(matrix: np.ndarray, mask: np.ndarray) -> float:

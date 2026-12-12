@@ -52,8 +52,18 @@ def available() -> bool:
     return not _BROKEN and python_path() is not None
 
 
+def trained_model() -> str:
+    """Веса, дообученные на каталоге сканов, если они уже собраны."""
+    base = ROOT / "data" / "cellpose-models"
+    for path in (base / "models" / "catalog", base / "catalog"):
+        if path.exists():
+            return str(path)
+    return ""
+
+
 def model_name() -> str:
-    return _MODEL or os.environ.get("CELLPOSE_MODEL", "cyto3")
+    # Дообученные веса включаются явно: CELLPOSE_MODEL=<путь>.
+    return _MODEL or os.environ.get("CELLPOSE_MODEL") or "cyto3"
 
 
 def _reader(stream) -> None:
@@ -72,6 +82,8 @@ def _start(timeout: float) -> subprocess.Popen | None:
     if os.name == "nt":
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     _LINES = queue.Queue()
+    env = dict(os.environ)
+    env.setdefault("CELLPOSE_MODEL", model_name())
     try:
         process = subprocess.Popen(
             [str(python), str(WORKER)],
@@ -82,6 +94,7 @@ def _start(timeout: float) -> subprocess.Popen | None:
             encoding="utf-8",
             bufsize=1,
             cwd=str(ROOT),
+            env=env,
             creationflags=flags,
         )
     except OSError:

@@ -173,8 +173,26 @@ export class MapView {
   }
 
   setZoom(value) {
-    this.zoom = Math.min(16, Math.max(1, Number(value) || 1));
+    const next = Math.min(16, Math.max(1, Number(value) || 1));
+    if (!this.wrap || !this.values) {
+      this.zoom = next;
+      this.fit();
+      this.drawOverlay();
+      return;
+    }
+    // Центр, который виден в обрезе панели, остаётся в центре после
+    // изменения масштаба. Раньше ползунок оставлял прокрутку в углу (0,0)
+    // и изображение «уезжало» в левый верхний угол.
+    const wrap = this.wrap;
+    const wrapRect = wrap.getBoundingClientRect();
+    const rect = this.canvas.getBoundingClientRect();
+    const centerX = rect.width ? (wrapRect.left + wrap.clientWidth / 2 - rect.left) / rect.width : 0.5;
+    const centerY = rect.height ? (wrapRect.top + wrap.clientHeight / 2 - rect.top) / rect.height : 0.5;
+    this.zoom = next;
     this.fit();
+    const after = this.canvas.getBoundingClientRect();
+    wrap.scrollLeft = centerX * after.width - wrap.clientWidth / 2;
+    wrap.scrollTop = centerY * after.height - wrap.clientHeight / 2;
     this.drawOverlay();
   }
 
@@ -935,7 +953,23 @@ export class MapView {
       return;
     }
 
-    if (!this.mode) return;
+    if (!this.mode) {
+      // Свободная рука: тянем камеру по 2D-карте, как в 3D.
+      if (!this.wrap || this.zoom <= 1) return;
+      this.pan = {
+        x: event.clientX,
+        y: event.clientY,
+        left: this.wrap.scrollLeft,
+        top: this.wrap.scrollTop,
+      };
+      try {
+        this.canvas.setPointerCapture(event.pointerId);
+      } catch (err) {
+        /* без capture тоже работает */
+      }
+      event.preventDefault();
+      return;
+    }
     event.preventDefault();
 
     if (this.mode === "annotate") {
@@ -1029,6 +1063,15 @@ export class MapView {
   _pointerMove(event) {
     if (!this.values) return;
 
+    if (this.pan) {
+      const wrap = this.wrap;
+      wrap.scrollLeft = this.pan.left - (event.clientX - this.pan.x);
+      wrap.scrollTop = this.pan.top - (event.clientY - this.pan.y);
+      this.canvas.style.cursor = "grabbing";
+      this.drawOverlay();
+      return;
+    }
+
     // Без активного инструмента пометка или точка ИИ кликабельны.
     const hoverPoint = this._toGrid(event);
     const hoverMark = !this.mode && !this.annotating ? this._annotationAt(hoverPoint) : null;
@@ -1095,6 +1138,11 @@ export class MapView {
   }
 
   _pointerUp() {
+    if (this.pan) {
+      this.pan = null;
+      this.canvas.style.cursor = "";
+      return;
+    }
     if (this.annotating) {
       this.annotating = false;
       const start = this.annotateStart;

@@ -32,7 +32,7 @@ import { Gallery } from "./gallery.js";
 import { AnalysisPanel } from "./analysis.js";
 import { SurfaceAnalysisPanel } from "./surface-analysis.js";
 import { ProfilePanel, formatLength, formatValue } from "./profile.js";
-import { applyStatic, getLang, setLang, t } from "./i18n.js";
+import { applyStatic, getLang, setLang, t, tl } from "./i18n.js";
 import { helpFor } from "./help.js";
 import { Account } from "./account.js";
 import { uiConfirm } from "./ui-dialog.js";
@@ -1825,7 +1825,7 @@ function applyTheme(theme) {
 function node(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
-  if (text !== undefined && text !== null) element.textContent = text;
+  if (text !== undefined && text !== null) element.textContent = tl(text);
   return element;
 }
 

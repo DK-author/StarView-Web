@@ -12,12 +12,12 @@
  * результат: сводка, график и таблица.
  */
 
-import { t } from "./i18n.js";
+import { t, tl } from "./i18n.js";
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
-  if (text !== undefined && text !== null) element.textContent = text;
+  if (text !== undefined && text !== null) element.textContent = tl(text);
   return element;
 }
 
@@ -515,8 +515,8 @@ export class SurfaceAnalysisPanel {
   _chart(points, { xLabel = "", yLabel = "", logX = false, logY = false, invertX = false } = {}) {
     const canvas = document.createElement("canvas");
     canvas.className = "surface-chart";
-    const cssW = 760;
-    const cssH = 300;
+    const cssW = 960;
+    const cssH = 360;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
@@ -616,7 +616,7 @@ export class SurfaceAnalysisPanel {
 
     // Подписи осей.
     context.fillStyle = ink;
-    context.font = "11px 'IBM Plex Mono', monospace";
+    context.font = "bold 12px 'IBM Plex Mono', monospace";
     context.textAlign = "center";
     context.textBaseline = "alphabetic";
     context.fillText(xLabel, width / 2, height - 6);
@@ -631,8 +631,8 @@ export class SurfaceAnalysisPanel {
   _bars(bins, counts, { xLabel = "", yLabel = "" } = {}) {
     const canvas = document.createElement("canvas");
     canvas.className = "surface-chart";
-    const cssW = 760;
-    const cssH = 240;
+    const cssW = 960;
+    const cssH = 300;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
@@ -697,7 +697,7 @@ export class SurfaceAnalysisPanel {
       context.fillText(this._tick(bin), x, height - pad.bottom + 6);
     });
 
-    context.font = "11px 'IBM Plex Mono', monospace";
+    context.font = "bold 12px 'IBM Plex Mono', monospace";
     context.textAlign = "center";
     context.textBaseline = "alphabetic";
     context.fillText(xLabel, width / 2, height - 6);

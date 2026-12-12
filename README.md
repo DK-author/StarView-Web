@@ -262,6 +262,20 @@ Rp, Rv, Rsk, Rku, Sa, Sq, Sz и Sdr (ISO 4287 / ISO 25178). Таблица по�
 одна строка JSON. Если окружения нет, `segment` возвращает `None` и вызывающий
 код откатывается на классику. Настройка через `CELLPOSE_PYTHON` / `CELLPOSE_MODEL`.
 
+Дообучение на учебном каталоге AFMcatalog выполняет `tools/train_catalog_cells.py`.
+Подготовка масок идёт в основном окружении (нужен scikit-image), обучение —
+в окружении Cellpose:
+
+```bash
+python tools/train_catalog_cells.py --prepare --files-per-repo 2
+.venv-cellpose/Scripts/python.exe tools/train_catalog_cells.py --train --epochs 8
+```
+
+Веса сохраняются в `data/cellpose-models/models/catalog`. Включаются явно:
+`CELLPOSE_MODEL=<путь к файлу весов>`. По умолчанию работает `cyto3`:
+дообученные веса на малом наборе дают больше мелких ложных клеток, поэтому
+их стоит подключать после проверки на своих сканах.
+
 ### Установка окружения (один раз)
 
 ```bash
@@ -460,6 +474,10 @@ python -m venv .venv-cellpose
 - Словари `frontend/js/i18n.js`: `ru`, `be`, `en`. Переводится весь интерфейс,
   включая динамические статусы, названия инструментов, справку и галерею;
   выбор языка сохраняется в `localStorage`.
+- Окна кабинета, групп и библиотеки собираются в коде, поэтому их фразы лежат
+  в `frontend/js/ui-phrases.js` (русская строка → белорусская и английская).
+  Функция `tl()` из `i18n.js` переводит и точные фразы, и шаблоны с числами:
+  «N файл(ов)», «Просмотры: N · Форки: M», единицы «мкм²», «нм».
 
 ## Качество 3D-поверхности
 
@@ -495,11 +513,11 @@ python -m venv .venv-cellpose
 
 ## Публичный фронтенд
 
-Фронтенд опубликован на Freebuff Sites: https://starview-studio-04eqlg.freebuff.site (preview: https://starview-studio-04eqlg-preview.freebuff.site).
+Фронтенд — статическая сборка в `site-build/public`: её можно разместить на любом статическом хостинге.
 
 ## Развёртывание backend отдельно
 
-Фронтенд можно разместить на Freebuff Sites, а FastAPI-backend — на любом Python-хостинге.
+Фронтенд можно разместить на статическом хостинге, а FastAPI-backend — на любом Python-хостинге.
 В репозитории есть `Dockerfile`, `.dockerignore` и `Procfile`; команда запуска:
 
 ```sh

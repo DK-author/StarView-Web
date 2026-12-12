@@ -7,14 +7,12 @@
   <meta name="description" content="StarView Studio — браузерный практикум по сканирующей зондовой микроскопии: загрузка Bruker .spm, 3D/2D-визуализация, каналы, профили, параметры шероховатости по ISO и обработка данных.">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#35573a">
-  <link rel="canonical" href="https://starview-studio-04eqlg.freebuff.site/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="StarView Studio">
   <meta property="og:title" content="StarView Studio — лабораторный практикум по СЗМ">
   <meta property="og:description" content="Интерактивный просмотр и анализ Bruker .spm: 3D/2D-сцена, каналы, профили, roughness ISO 4287/25178, обработка рельефа.">
-  <meta property="og:url" content="https://starview-studio-04eqlg.freebuff.site/">
   <meta property="og:locale" content="ru_RU">
-  <meta property="og:image" content="https://starview-studio-04eqlg.freebuff.site/assets/social-card.jpg">
+  <meta property="og:image" content="/assets/social-card.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1392">
   <meta property="og:image:height" content="752">
@@ -22,9 +20,9 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="StarView Studio — лабораторный практикум по СЗМ">
   <meta name="twitter:description" content="Интерактивный просмотр и анализ Bruker .spm в браузере: 3D/2D, каналы, профили, параметры шероховатости.">
-  <meta name="twitter:image" content="https://starview-studio-04eqlg.freebuff.site/assets/social-card.jpg">
+  <meta name="twitter:image" content="/assets/social-card.jpg">
   <meta name="twitter:image:alt" content="StarView Studio — 3D-рельеф поверхности СЗМ в браузере">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"StarView Studio","url":"https://starview-studio-04eqlg.freebuff.site/","description":"Браузерный практикум по сканирующей зондовой микроскопии: загрузка Bruker .spm, 3D/2D-визуализация и анализ рельефа.","applicationCategory":"EducationalApplication","operatingSystem":"Web browser"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"StarView Studio","description":"Браузерный практикум по сканирующей зондовой микроскопии: загрузка Bruker .spm, 3D/2D-визуализация и анализ рельефа.","applicationCategory":"EducationalApplication","operatingSystem":"Web browser"}</script>
   <title>StarView Studio — лабораторный практикум по СЗМ</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/assets/icons/favicon.ico" sizes="any">
@@ -72,7 +70,7 @@
           <path d="M9.2 12.4h5.6M12 9.6v5.6"></path>
         </svg>
       </button>
-      <button class="btn icon" id="hub-globe" title="Публичный репозиторий" aria-label="Публичный репозиторий">
+      <button class="btn icon" id="hub-globe" data-i18n-title="workspace.public" data-i18n-aria="workspace.public" title="Публичный репозиторий" aria-label="Публичный репозиторий">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="8.4"></circle>
           <path d="M3.6 12h16.8M12 3.6c2.2 2.3 3.3 5.2 3.3 8.4S14.2 18.1 12 20.4C9.8 18.1 8.7 15.2 8.7 12S9.8 5.9 12 3.6z"></path>
@@ -508,7 +506,7 @@
               <button class="btn ghost wide" id="params-run"><span data-i18n="params.run">Посчитать по всему скану</span></button>
               <div class="cell-params" id="cell-params" hidden>
                 <span class="cell-params-title">Параметры клетки</span>
-                <select id="cell-params-select" aria-label="Клетка для расчёта"></select>
+                <select id="cell-params-select" data-i18n-aria="analysis.calcCell" aria-label="Клетка для расчёта"></select>
                 <button class="btn ghost wide" id="cell-params-run">Рассчитать параметры клеток</button>
                 <p class="hint">Доступно после ИИ-анализа: выберите клетку — ISO-параметры появятся в таблице.</p>
               </div>
@@ -595,19 +593,25 @@
           <p class="dialog-sub" data-i18n="analysis.subtitle">Границы по нескольким каналам и разбор по шаблону</p>
         </div>
         <div class="dialog-head-actions">
-          <button class="btn icon" id="analysis-maximize" title="На весь экран" aria-label="На весь экран" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
+          <button class="btn icon" id="analysis-maximize" data-i18n-title="analysis.maximize" data-i18n-aria="analysis.maximize" title="На весь экран" aria-label="На весь экран" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
           <button class="btn icon" id="analysis-close" data-i18n-aria="app.close" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg></button>
         </div>
       </header>
-      <div class="analysis-controls">
-        <button class="btn primary wide" id="analysis-run" disabled><span data-i18n="analysis.run">ИИ-анализ</span></button>
-        <button class="btn" id="analysis-transfer" disabled><span data-i18n="analysis.transfer">Перенести отметки на сцену</span></button>
+      <div class="analysis-layout">
+        <div class="analysis-visual">
+          <div class="analysis-preview">
+            <canvas id="analysis-map" data-i18n-aria="analysis.mapAria" aria-label="2D-карта клеток"></canvas>
+            <span class="analysis-preview-hint" data-i18n="analysis.previewHint">Нажмите на клетку, чтобы увидеть её разбор</span>
+          </div>
+        </div>
+        <div class="analysis-side">
+          <div class="analysis-controls">
+            <button class="btn primary wide" id="analysis-run" disabled><span data-i18n="analysis.run">ИИ-анализ</span></button>
+            <button class="btn" id="analysis-transfer" disabled><span data-i18n="analysis.transfer">Перенести отметки на сцену</span></button>
+          </div>
+          <div class="analysis-body" id="analysis-body"></div>
+        </div>
       </div>
-      <div class="analysis-preview">
-        <canvas id="analysis-map" aria-label="2D-карта клеток"></canvas>
-        <span class="analysis-preview-hint" data-i18n="analysis.previewHint">Нажмите на клетку, чтобы увидеть её разбор</span>
-      </div>
-      <div class="analysis-body" id="analysis-body"></div>
       <footer class="dialog-foot analysis-foot">
         <span class="analysis-spinner" id="analysis-spinner" hidden aria-hidden="true"></span>
         <span id="analysis-status"></span>

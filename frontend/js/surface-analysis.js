@@ -12,12 +12,12 @@
  * результат: сводка, график и таблица.
  */
 
-import { t } from "./i18n.js";
+import { t, tl } from "./i18n.js";
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
-  if (text !== undefined && text !== null) element.textContent = text;
+  if (text !== undefined && text !== null) element.textContent = tl(text);
   return element;
 }
 

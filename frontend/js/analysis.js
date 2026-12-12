@@ -14,12 +14,12 @@
  * убраны — параметры подбираются автоматически.
  */
 
-import { t } from "./i18n.js";
+import { t, tl } from "./i18n.js";
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
-  if (text !== undefined && text !== null) element.textContent = text;
+  if (text !== undefined && text !== null) element.textContent = tl(text);
   return element;
 }
 
@@ -114,6 +114,9 @@ export class AnalysisPanel {
   open() {
     if (!this.dialog) return;
     this.dialog.hidden = false;
+    // Окно ИИ-анализа сразу занимает весь экран: 2D-превью должно быть
+    // большим, а не узкой полоской в центре.
+    this.setMaximized(true);
     const context = this.getContext?.() || {};
     this._fillChannels(context);
     if (this.runBtn) this.runBtn.disabled = !context.sessionId;
@@ -149,15 +152,21 @@ export class AnalysisPanel {
   }
 
   /** Окно на весь экран и обратно. */
-  toggleMaximize() {
+  setMaximized(on) {
     const box = this.dialog?.querySelector(".analysis-box");
     if (!box) return;
-    const full = box.classList.toggle("maximized");
+    const full = Boolean(on);
+    box.classList.toggle("maximized", full);
     this.dialog.classList.toggle("maximized", full);
     const button = this.dialog.querySelector("#analysis-maximize");
     button?.classList.toggle("active", full);
     button?.setAttribute("aria-pressed", String(full));
     this._drawPreview();
+  }
+
+  toggleMaximize() {
+    const box = this.dialog?.querySelector(".analysis-box");
+    this.setMaximized(!box?.classList.contains("maximized"));
   }
 
   /** Снять контуры, точки и размеры ИИ со сцены. */
@@ -344,23 +353,23 @@ export class AnalysisPanel {
       node("span", "badge", cell.alive ? t("analysis.alive") : t("analysis.dead")),
     );
     card.append(cardHead);
-    card.append(node("p", "analysis-text", cell.description || ""));
+    card.append(node("p", "analysis-text", tl(cell.description || "")));
 
     const grid = node("div", "analysis-params");
     const params = [
-      [t("analysis.param.area"), `${Number(cell.area_um2 || 0).toFixed(1)} мкм²`],
-      [t("analysis.param.axes"), `${Number(cell.major_axis_um || 0).toFixed(1)} × ${Number(cell.minor_axis_um || 0).toFixed(1)} мкм`],
+      [t("analysis.param.area"), tl(`${Number(cell.area_um2 || 0).toFixed(1)} мкм²`)],
+      [t("analysis.param.axes"), tl(`${Number(cell.major_axis_um || 0).toFixed(1)} × ${Number(cell.minor_axis_um || 0).toFixed(1)} мкм`)],
       [t("analysis.param.aspect"), `${Number(cell.aspect || 1).toFixed(2)}`],
       [t("analysis.param.circularity"), `${Number(cell.circularity || 0).toFixed(2)}`],
       [t("analysis.param.solidity"), `${Number(cell.solidity || 0).toFixed(2)}`],
-      [t("analysis.param.height"), `${Math.round(Number(cell.mean_height_um || 0) * 1000)} нм`],
+      [t("analysis.param.height"), tl(`${Math.round(Number(cell.mean_height_um || 0) * 1000)} нм`)],
       [t("analysis.param.core"), cell.core_area_um2
-        ? `${Number(cell.core_area_um2).toFixed(1)} мкм² · ${Math.round(Number(cell.core_height_um || 0) * 1000)} нм`
+        ? tl(`${Number(cell.core_area_um2).toFixed(1)} мкм² · ${Math.round(Number(cell.core_height_um || 0) * 1000)} нм`)
         : "—"],
       [t("analysis.param.spread"), cell.spread_ratio
         ? `${Number(cell.spread_ratio).toFixed(1)}×`
         : "—"],
-      [t("analysis.param.volume"), `${Number(cell.volume_um3 || 0).toFixed(0)} мкм³`],
+      [t("analysis.param.volume"), tl(`${Number(cell.volume_um3 || 0).toFixed(0)} мкм³`)],
       [t("analysis.param.fibers"), cell.fiber_coherence >= 0.4
         ? `${cell.fiber_coherence.toFixed(2)} · ${Math.round(cell.fiber_angle_deg || 0)}°`
         : `${cell.fiber_coherence.toFixed(2)}`],
@@ -378,7 +387,7 @@ export class AnalysisPanel {
     if (features.length) {
       const block = node("div", "analysis-features");
       block.append(node("span", "analysis-key", t("analysis.features")));
-      for (const feature of features) block.append(node("span", "analysis-chip", feature));
+      for (const feature of features) block.append(node("span", "analysis-chip", tl(feature)));
       card.append(block);
     }
 
@@ -410,7 +419,7 @@ export class AnalysisPanel {
       rules.append(node("summary", null, t("analysis.rules")));
       const list = node("ul", "analysis-rule-list");
       for (const rule of [...cell.rules, ...(cell.viability_rules || [])]) {
-        list.append(node("li", null, rule));
+        list.append(node("li", null, tl(rule)));
       }
       rules.append(list);
       card.append(rules);
@@ -440,7 +449,7 @@ export class AnalysisPanel {
           node(
             "span",
             "analysis-cell-meta",
-            `${Number(item.area_um2 || 0).toFixed(1)} мкм² · ${item.alive ? t("analysis.alive") : t("analysis.dead")}`,
+            tl(`${Number(item.area_um2 || 0).toFixed(1)} мкм²`) + ` · ${item.alive ? t("analysis.alive") : t("analysis.dead")}`,
           ),
         );
         button.addEventListener("click", () => {
@@ -630,7 +639,7 @@ export class AnalysisPanel {
     const rows = cells.map((cell, index) => [
       index + 1,
       cell.type_label || "",
-      cell.alive ? "живая" : "мёртвая",
+      cell.alive ? tl("живая") : tl("мёртвая"),
       Number(cell.area_um2 || 0).toFixed(2),
       Number(cell.major_axis_um || 0).toFixed(2),
       Number(cell.minor_axis_um || 0).toFixed(2),
@@ -645,7 +654,8 @@ export class AnalysisPanel {
       Math.round(Number(cell.confidence || 0) * 100),
       (cell.features || []).join("; "),
     ]);
-    const csv = [header, ...rows]
+    const localized = header.map((item) => tl(item));
+    const csv = [localized, ...rows]
       .map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(","))
       .join("\n");
     const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });

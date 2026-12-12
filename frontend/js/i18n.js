@@ -6,6 +6,8 @@
  * t("ключ", {параметры}).
  */
 
+import { UI_PHRASES } from "./ui-phrases.js";
+
 const RU = {
   "app.open": "Открыть .spm",
   "app.folder": "Папка",
@@ -405,9 +407,9 @@ const BE = {
   "empty.hint": "або адкрыйце адзін файл ці цэлую папку з прэв'ю",
   "empty.open": "Адкрыць файл",
   "empty.folder": "Папка",
-  "empty.step1": "Откройте .spm или папку",
-  "empty.step2": "Выберите канал и палитру",
-  "empty.step3": "Настройте рельеф и свет",
+  "empty.step1": "Адкрыйце .spm або папку",
+  "empty.step2": "Выберыце канал і палітру",
+  "empty.step3": "Наладзьце рэльеф і святло",
   "drop.release": "Адпусціце, каб адкрыць",
 
   "metric.ra": "Ra",
@@ -1471,6 +1473,9 @@ const EXTRA = {
     "marks.deleted": "Пометка удалена",
     "marks.deleteConfirm": "Удалить пометку «{title}»?",
     "analysis.title": "ИИ-анализ клеток",
+    "analysis.maximize": "На весь экран",
+    "analysis.calcCell": "Клетка для расчёта",
+    "analysis.mapAria": "2D-карта клеток",
     "analysis.subtitle": "Нейросеть выделяет контуры всех клеток и разбирает каждую",
     "analysis.height": "Канал высоты",
     "analysis.second": "Второй канал",
@@ -1837,7 +1842,7 @@ const EXTRA = {
     "itab.view": "Выгляд",
     "itab.tools": "Аналіз",
     "itab.data": "Параметры",
-    "dock.title": "Даныя",
+    "dock.title": "Дадзеныя",
     "stage.tag": "Сцэна",
     "stage.drop": "Адпусціце, каб адкрыць",
     "stage.keys": "ЛКМ — вярчэнне · Shift — панарама · кола — маштаб",
@@ -1850,8 +1855,11 @@ const EXTRA = {
     "view.split": "3D і 2D (3)",
     "view.resetProps": "Скінуць прапорцыі 1:1",
     "view.zoomReset": "Скінуць маштаб 2D (0)",
+    "view.zoom": "Маштаб",
     "view.zoomIn": "Павялічыць 2D",
     "view.zoomOut": "Паменшыць 2D",
+    "proc.remove": "Выдаліць выдзеленую вобласць",
+    "proc.removeHint": "Выдзеліце вобласць інструментам Ra / Rq (прастакутнік або абводка), затым націсніце — вобласць замасціцца фонам.",
     "tool.annotate": "Паметка",
     "hint.annotate": "Клік — кропка, працяжка — вобласць паметкі",
     "status.annotateOn": "Рэжым паметкі: клік — кропка, працяжка — вобласць",
@@ -1899,6 +1907,9 @@ const EXTRA = {
     "marks.deleted": "Паметка выдалена",
     "marks.deleteConfirm": "Выдаліць паметку «{title}»?",
     "analysis.title": "ІІ-аналіз клетак",
+    "analysis.maximize": "На ўвесь экран",
+    "analysis.calcCell": "Клетка для разліку",
+    "analysis.mapAria": "2D-карта клетак",
     "analysis.subtitle": "Нейрасетка вылучае контуры ўсіх клетак і разбірае кожную",
     "analysis.height": "Канал вышыні",
     "analysis.second": "Другі канал",
@@ -2278,8 +2289,11 @@ const EXTRA = {
     "view.split": "3D and 2D (3)",
     "view.resetProps": "Reset proportions 1:1",
     "view.zoomReset": "Reset 2D zoom (0)",
+    "view.zoom": "Scale",
     "view.zoomIn": "Zoom in 2D",
     "view.zoomOut": "Zoom out 2D",
+    "proc.remove": "Delete selected area",
+    "proc.removeHint": "Select an area with the Ra / Rq tool (rectangle or lasso), then press — the area is filled with the background.",
     "tool.annotate": "Note",
     "hint.annotate": "Click for a point, drag for an area note",
     "status.annotateOn": "Note mode: click for a point, drag for an area",
@@ -2327,6 +2341,9 @@ const EXTRA = {
     "marks.deleted": "Mark deleted",
     "marks.deleteConfirm": "Delete the mark “{title}”?",
     "analysis.title": "AI cell analysis",
+    "analysis.maximize": "Full screen",
+    "analysis.calcCell": "Cell to measure",
+    "analysis.mapAria": "2D cell map",
     "analysis.subtitle": "The neural net outlines every cell and explains each one",
     "analysis.height": "Height channel",
     "analysis.second": "Second channel",
@@ -2454,6 +2471,91 @@ export function t(key, vars) {
 }
 
 /** Применить перевод к разметке: data-i18n / -title / -placeholder. */
+/**
+ * Перевод фразы динамического окна. Русская строка — ключ, поэтому код окон
+ * остаётся читаемым, а переводы лежат в ui-phrases.js.
+ */
+export function tl(text) {
+  const value = String(text ?? "");
+  if (current === "ru" || !value) return value;
+  const be = current === "be";
+  const exact = UI_PHRASES[value];
+  if (exact) return exact[be ? 0 : 1];
+  return applyRules(value, be);
+}
+
+/** Счётчики, суммы и подписи с числами: шаблонные строки переводятся правилами. */
+function applyRules(value, be) {
+  let out = value;
+  out = out.replace(/(\d+)\s*файл\(ов\)/g, (_, n) => (be ? `${n} файл(аў)` : `${n} file(s)`));
+  out = out.replace(/^файлов: (\d+)$/, (_, n) => (be ? `файлаў: ${n}` : `files: ${n}`));
+  out = out.replace(/^Загрузка (\d+)\/(\d+): (.*)$/, (_, a, b, name) =>
+    (be ? `Загрузка ${a}/${b}: ${name}` : `Uploading ${a}/${b}: ${name}`));
+  out = out.replace(/^Просмотры: (\d+) · Форки: (\d+)$/, (_, v, f) =>
+    (be ? `Прагляды: ${v} · Форкі: ${f}` : `Views: ${v} · Forks: ${f}`));
+  out = out.replace(/^Квота: (.*)$/, (_, rest) => (be ? `Квота: ${rest}` : `Quota: ${rest}`));
+  out = out.replace(/^Пространство: (.*)$/, (_, rest) => (be ? `Прастора: ${rest}` : `Workspace: ${rest}`));
+  out = out.replace(/^Действует до (.*)$/, (_, rest) => (be ? `Дзейнічае да ${rest}` : `Valid until ${rest}`));
+  out = out.replace(/^Код обновлён: (.*)$/, (_, rest) => (be ? `Код абноўлены: ${rest}` : `Code updated: ${rest}`));
+  out = out.replace(/^Клонировано: (.*)$/, (_, rest) => (be ? `Кланавана: ${rest}` : `Cloned: ${rest}`));
+  out = out.replace(/^Добавлено в библиотеку: (.*)$/, (_, rest) =>
+    (be ? `Дададзена ў бібліятэку: ${rest}` : `Added to the library: ${rest}`));
+  out = out.replace(/^Академический домен распознан: (.*)$/, (_, rest) =>
+    (be ? `Акадэмічны дамен распазнаны: ${rest}` : `Academic domain recognised: ${rest}`));
+  out = out.replace(/^Группа «(.*)» создана$/, (_, name) =>
+    (be ? `Група «${name}» створана` : `Group “${name}” created`));
+  out = out.replace(/^Приглашение создано\. Токен: (.*)$/, (_, rest) =>
+    (be ? `Запрашэнне створана. Токен: ${rest}` : `Invitation created. Token: ${rest}`));
+  out = out.replace(/^Удалить группу «(.*)»\?$/, (_, name) =>
+    (be ? `Выдаліць групу «${name}»?` : `Delete the group “${name}”?`));
+  out = out.replace(/^Удалить «(.*)»\? Это действие не отменить\.$/, (_, name) =>
+    (be ? `Выдаліць «${name}»? Гэта дзеянне не адмяніць.` : `Delete “${name}”? This cannot be undone.`));
+  out = out.replace(/^Удалить «(.*)»\?$/, (_, name) => (be ? `Выдаліць «${name}»?` : `Delete “${name}”?`));
+  out = out.replace(/^Исключить (.*)\?$/, (_, name) => (be ? `Выключыць ${name}?` : `Remove ${name}?`));
+  // Тип клетки в начале описания: «Эритроцит 42.1 мкм² …».
+  const types = [
+    ["эритроцит", "эрытрацыт", "erythrocyte"],
+    ["тромбоцит", "трамбацыт", "platelet"],
+    ["лимфоцит", "лімфацыт", "lymphocyte"],
+    ["фибробласт", "фібрабласт", "fibroblast"],
+    ["эндотелиальная клетка", "эндатэліяльная клетка", "endothelial cell"],
+    ["макрофаг", "макрафаг", "macrophage"],
+    ["клетка не определена", "клетка не вызначана", "cell type unknown"],
+  ];
+  for (const [ru, beWord, enWord] of types) {
+    if (!out.startsWith(ru)) continue;
+    const translated = be ? beWord : enWord;
+    const upper = translated.charAt(0).toUpperCase() + translated.slice(1);
+    out = (ru.charAt(0) === ru.charAt(0).toUpperCase() ? upper : translated) + out.slice(ru.length);
+    break;
+  }
+  // Короткие особенности клетки.
+  out = out.replace(/^вытянутая форма, ось ([\d.,]+) : 1$/, (_, n) =>
+    (be ? `выцягнутая форма, вось ${n} : 1` : `elongated, axis ${n} : 1`));
+  out = out.replace(/^округлая, ровный контур$/, () =>
+    (be ? "круглая, роўны контур" : "round, smooth contour"));
+  out = out.replace(/^контур неровный, есть впадины$/, () =>
+    (be ? "контур няроўны, ёсць упадзіны" : "uneven contour with dips"));
+  out = out.replace(/^тонких выпячиваний по краю: (\d+) \(филоподии\)$/, (_, n) =>
+    (be ? `тонкіх выпінанняў па краі: ${n} (філаподые)` : `thin protrusions on the edge: ${n} (filopodia)`));
+  out = out.replace(/^волокна частично упорядочены \(([\d.,]+)\)$/, (_, n) =>
+    (be ? `валокны часткова ўпарадкаваны (${n})` : `fibres partly ordered (${n})`));
+  out = out.replace(/^компактная: ядро занимает (\d+) % площади$/, (_, n) =>
+    (be ? `кампактная: ядро займае ${n} % плошчы` : `compact: the nucleus takes ${n} % of the area`));
+  out = out.replace(/^признаки повреждения мембраны$/, () =>
+    (be ? "прыкметы пашкоджання мембраны" : "signs of membrane damage"));
+  out = out.replace(/^хорошая адгезия к подложке$/, () =>
+    (be ? "добрая адгезія да падкладкі" : "good adhesion to the substrate"));
+  out = out.replace(/^слабая адгезия к подложке$/, () =>
+    (be ? "слабая адгезія да падкладкі" : "weak adhesion to the substrate"));
+  // Единицы: научные подписи остаются с теми же числами.
+  out = out.replace(/(^|[\s(·])(мкм³|мкм²|мкм|нм|мс)(?=[\s),.;·]|$)/g, (_, pre, unit) => {
+    const map = { "мкм³": "µm³", "мкм²": "µm²", "мкм": "µm", "нм": "nm", "мс": "ms" };
+    return `${pre}${map[unit]}`;
+  });
+  return out;
+}
+
 export function applyStatic(root = document) {
   root.querySelectorAll("[data-i18n]").forEach((node) => {
     node.textContent = t(node.dataset.i18n);

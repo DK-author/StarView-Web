@@ -7,14 +7,12 @@
   <meta name="description" content="StarView Studio — браузерный практикум по сканирующей зондовой микроскопии: загрузка Bruker .spm, 3D/2D-визуализация, каналы, профили, параметры шероховатости по ISO и обработка данных.">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#35573a">
-  <link rel="canonical" href="https://starview-studio-04eqlg.freebuff.site/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="StarView Studio">
   <meta property="og:title" content="StarView Studio — лабораторный практикум по СЗМ">
   <meta property="og:description" content="Интерактивный просмотр и анализ Bruker .spm: 3D/2D-сцена, каналы, профили, roughness ISO 4287/25178, обработка рельефа.">
-  <meta property="og:url" content="https://starview-studio-04eqlg.freebuff.site/">
   <meta property="og:locale" content="ru_RU">
-  <meta property="og:image" content="https://starview-studio-04eqlg.freebuff.site/assets/social-card.jpg">
+  <meta property="og:image" content="/assets/social-card.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1392">
   <meta property="og:image:height" content="752">
@@ -22,9 +20,9 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="StarView Studio — лабораторный практикум по СЗМ">
   <meta name="twitter:description" content="Интерактивный просмотр и анализ Bruker .spm в браузере: 3D/2D, каналы, профили, параметры шероховатости.">
-  <meta name="twitter:image" content="https://starview-studio-04eqlg.freebuff.site/assets/social-card.jpg">
+  <meta name="twitter:image" content="/assets/social-card.jpg">
   <meta name="twitter:image:alt" content="StarView Studio — 3D-рельеф поверхности СЗМ в браузере">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"StarView Studio","url":"https://starview-studio-04eqlg.freebuff.site/","description":"Браузерный практикум по сканирующей зондовой микроскопии: загрузка Bruker .spm, 3D/2D-визуализация и анализ рельефа.","applicationCategory":"EducationalApplication","operatingSystem":"Web browser"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"StarView Studio","description":"Браузерный практикум по сканирующей зондовой микроскопии: загрузка Bruker .spm, 3D/2D-визуализация и анализ рельефа.","applicationCategory":"EducationalApplication","operatingSystem":"Web browser"}</script>
   <title>StarView Studio — лабораторный практикум по СЗМ</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/assets/icons/favicon.ico" sizes="any">
@@ -50,23 +48,41 @@
       <span class="brand-name">StarView<span class="brand-suffix">Studio</span></span>
     </div>
 
-    <div class="workspace-switcher" id="workspace-bar" hidden>
-      <button type="button" class="workspace-current" id="workspace-current" data-i18n-title="workspace.switch" aria-haspopup="menu" aria-expanded="false">
-        <span class="workspace-icon" aria-hidden="true">●</span>
-        <span class="workspace-text"><span class="workspace-name">—</span><span class="workspace-role"></span></span>
-        <span class="workspace-caret" aria-hidden="true">▾</span>
-      </button>
-      <div class="workspace-menu" id="workspace-menu" role="menu" hidden></div>
-    </div>
-
     <div class="crumb" id="crumb">
       <span class="crumb-file">—</span>
     </div>
 
     <div class="topbar-actions">
       <button class="btn primary" id="btn-open"><span data-i18n="app.open">Открыть .spm</span></button>
-
       <span class="topbar-sep" aria-hidden="true"></span>
+
+      <div class="ws-switch" id="hub-workspace" hidden>
+        <button type="button" class="ws-current" id="hub-workspace-button" aria-haspopup="menu" aria-expanded="false">
+          <span class="ws-label" id="hub-workspace-label">Личная библиотека</span>
+          <span class="ws-kind hub-mono" id="hub-workspace-kind" hidden></span>
+          <span class="ws-caret" aria-hidden="true">▾</span>
+        </button>
+      </div>
+
+      <button class="btn icon" id="btn-library" data-i18n-title="library.title" data-i18n-aria="library.title" title="Библиотека" aria-label="Библиотека">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+          <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.25 1.6.7L11.5 7H18a3 3 0 0 1 3 3v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          <path d="M9.2 12.4h5.6M12 9.6v5.6"></path>
+        </svg>
+      </button>
+      <button class="btn icon" id="hub-globe" data-i18n-title="workspace.public" data-i18n-aria="workspace.public" title="Публичный репозиторий" aria-label="Публичный репозиторий">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="8.4"></circle>
+          <path d="M3.6 12h16.8M12 3.6c2.2 2.3 3.3 5.2 3.3 8.4S14.2 18.1 12 20.4C9.8 18.1 8.7 15.2 8.7 12S9.8 5.9 12 3.6z"></path>
+        </svg>
+      </button>
+      <button class="btn icon" id="btn-help" data-i18n-title="app.help" data-i18n-aria="app.help">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"></circle><path d="M9.3 9.3a2.7 2.7 0 1 1 4 2.4c-.8.5-1.3 1.1-1.3 2.1"></path><path d="M12 17.1h.01"></path></svg>
+      </button>
+
+      <button class="btn icon" id="btn-settings" data-i18n-title="app.settings" data-i18n-aria="app.settings" title="Настройки" aria-label="Настройки">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+      </button>
 
       <button class="btn account-btn" id="btn-account" data-i18n-title="account.title">
         <span class="avatar" id="account-avatar" aria-hidden="true">
@@ -74,49 +90,31 @@
         </span>
         <span id="account-name" data-i18n="account.signin">Войти</span>
       </button>
-
-      <button class="btn icon" id="btn-task" data-i18n-title="app.task" data-i18n-aria="app.task" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.6" y="4.4" width="14.8" height="15.2" rx="2.2"></rect><path d="m8.6 12.2 2.5 2.5 4.3-4.4"></path></svg>
-      </button>
-      <button class="btn icon" id="btn-help" data-i18n-title="app.help" data-i18n-aria="app.help">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"></circle><path d="M9.3 9.3a2.7 2.7 0 1 1 4 2.4c-.8.5-1.3 1.1-1.3 2.1"></path><path d="M12 17.1h.01"></path></svg>
-      </button>
-      <button class="btn icon" id="btn-library" data-i18n-title="library.title" data-i18n-aria="library.title">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
-          <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2c.6 0 1.2.25 1.6.7L11.5 7H18a3 3 0 0 1 3 3v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-          <path d="M9.2 12.4h5.6M12 9.6v5.6"></path>
-        </svg>
-      </button>
-      <button class="btn icon" id="btn-analysis" data-i18n-title="analysis.title" data-i18n-aria="analysis.title">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
-          <path d="M9.2 3.8c2.6 0 4.6 1.7 4.6 3.9s-2 3.9-4.6 3.9S4.6 9.9 4.6 7.7 6.6 3.8 9.2 3.8z"></path>
-          <path d="M16.4 12.6c2 0 3.6 1.4 3.6 3.3s-1.6 3.3-3.6 3.3-3.6-1.4-3.6-3.3 1.6-3.3 3.6-3.3z"></path>
-          <path d="M7.2 13.8c1.7 0 3.1 1.3 3.1 2.9s-1.4 2.9-3.1 2.9S4.1 18.3 4.1 16.7s1.4-2.9 3.1-2.9z"></path>
-        </svg>
-      </button>
-      <button class="btn icon" id="btn-settings" data-i18n-title="app.settings" data-i18n-aria="app.settings" title="Настройки" aria-label="Настройки">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-      </button>
     </div>
   </header>
 
   <main class="layout" id="layout" data-mtab="dock">
     <aside class="tool-rail" id="tool-rail" aria-label="Инструменты" data-i18n-aria="a11y.tools">
+      <button class="rail-btn" id="roughness-btn" aria-haspopup="menu" aria-expanded="false" data-i18n-title="tool.roughness">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 15c2.5 0 2.5-6 5-6s2.5 6 5 6 2.5-6 5-6 2.5 6 3 4"></path></svg>
+        <span class="rail-label" data-i18n="rail.roughness">Ra / Rq</span>
+      </button>
+      <button class="rail-btn" id="remove-area-btn" aria-haspopup="menu" aria-expanded="false" data-i18n-title="tool.removeArea">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16M9 6.5V4.6h6v1.9M6.5 6.5l.9 13h9.2l.9-13"></path><path d="M10.2 10.2v6.2M13.8 10.2v6.2"></path></svg>
+        <span class="rail-label" data-i18n="rail.remove">Удалить</span>
+      </button>
+      <div class="rail-sep"></div>
       <button class="rail-btn" id="cut-btn" data-i18n-title="tool.cut">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20 20 4" stroke-dasharray="4 3"></path></svg>
         <span class="rail-label" data-i18n="rail.cut">Разрез</span>
       </button>
-      <button class="rail-btn" id="roughness-btn" data-i18n-title="tool.roughness">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 15c2.5 0 2.5-6 5-6s2.5 6 5 6 2.5-6 5-6 2.5 6 3 4"></path></svg>
-        <span class="rail-label" data-i18n="rail.roughness">Ra / Rq</span>
+      <button class="rail-btn" id="annotate-btn" data-i18n-title="tool.annotate">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20 20 4M14 4h6v6"></path><circle cx="6.5" cy="17.5" r="2.5"></circle></svg>
+        <span class="rail-label" data-i18n="tool.annotate">Пометка</span>
       </button>
       <button class="rail-btn" id="distance-btn" data-i18n-title="tool.distance">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 18 20 6"></path><path d="M4 18v-3M4 18h3M20 6V9M20 6h-3"></path></svg>
         <span class="rail-label" data-i18n="rail.distance">Длина</span>
-      </button>
-      <button class="rail-btn" id="annotate-btn" hidden data-i18n-title="tool.annotate">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20 20 4M14 4h6v6"></path><circle cx="6.5" cy="17.5" r="2.5"></circle></svg>
-        <span class="rail-label" data-i18n="tool.annotate">Пометка</span>
       </button>
       <div class="rail-sep"></div>
       <button class="rail-btn" id="btn-reset-cut" data-i18n-title="tool.resetCut">
@@ -128,6 +126,21 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.5c2.4 0 4.4 1.6 4.4 3.6s-2 3.6-4.4 3.6-4.4-1.6-4.4-3.6 2-3.6 4.4-3.6z"></path><path d="M6.4 11.6c1.6 0 2.9 1.3 2.9 2.9s-1.3 2.9-2.9 2.9-2.9-1.3-2.9-2.9 1.3-2.9 2.9-2.9z"></path><path d="M17.6 11.6c1.6 0 2.9 1.3 2.9 2.9s-1.3 2.9-2.9 2.9-2.9-1.3-2.9-2.9 1.3-2.9 2.9-2.9z"></path><path d="M12 12.4v8.6"></path></svg>
         <span class="rail-label" data-i18n="rail.cells">Клетки</span>
       </button>
+      <div class="rail-menu" id="select-menu" role="menu" hidden>
+        <span class="rail-menu-title" data-i18n="tool.shape">Форма выделения</span>
+        <button type="button" role="menuitemradio" data-select="rect" aria-checked="true">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1"></rect></svg>
+          <span data-i18n="tool.shape.rect">Прямоугольник</span>
+        </button>
+        <button type="button" role="menuitemradio" data-select="circle" aria-checked="false">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="5.6"></circle></svg>
+          <span data-i18n="tool.shape.circle">Круг</span>
+        </button>
+        <button type="button" role="menuitemradio" data-select="lasso" aria-checked="false">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5c0-4 3-7 6-7s4 2.2 4 4.5c0 2.1-1.6 3.5-3.5 3.5H7"></path><circle cx="6" cy="12.4" r="1.6"></circle></svg>
+          <span data-i18n="tool.shape.lasso">Область</span>
+        </button>
+      </div>
       <button class="rail-btn" id="surface-btn" data-i18n-title="surface.title">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 17.5c2.6 0 3.4-3.2 6-3.2s3.4 3.2 6 3.2 3.4-3.2 6-3.2"></path><path d="M3 11.5c2.6 0 3.4-3.2 6-3.2s3.4 3.2 6 3.2 3.4-3.2 6-3.2"></path><path d="M3 5.5c2.6 0 3.4-2 6-2s3.4 2 6 2 3.4-2 6-2"></path></svg>
         <span class="rail-label" data-i18n="rail.surface">Поверхность</span>
@@ -174,10 +187,12 @@
     <div class="resizer" data-resize="sidebar" role="separator" aria-orientation="vertical" tabindex="0"></div>
 
     <section class="stage" id="stage" data-view="split" tabindex="-1" aria-label="Сцена 3D/2D" data-i18n-aria="a11y.scene">
+      <div class="class-bar" id="class-bar" hidden></div>
       <div class="stage-drop-hint" data-i18n="stage.drop" aria-hidden="true">Отпустите, чтобы открыть</div>
       <header class="stage-readout">
         <div class="readout-left">
           <span class="readout-tag" data-i18n="stage.tag">Сцена</span>
+          <span class="readout-file" id="stage-file" title="">—</span>
           <span class="status-meta" id="status-meta">—</span>
         </div>
         <div class="metrics" id="metrics">
@@ -216,6 +231,12 @@
             <canvas id="map-overlay" aria-hidden="true"></canvas>
           </div>
           <div class="map-empty" id="map-empty" data-i18n="map.empty">Нет данных</div>
+          <div class="map-zoom" id="map-zoom-box" hidden>
+            <span class="map-zoom-label" data-i18n="view.zoom">Масштаб</span>
+            <input id="map-zoom" type="range" min="1" max="8" step="0.05" value="1" aria-label="Масштаб 2D-карты" data-i18n-aria="view.zoom">
+            <output id="map-zoom-value">1.0×</output>
+            <button class="map-zoom-reset" id="map-zoom-reset" type="button" title="Сбросить масштаб" data-i18n-title="view.zoomReset">1:1</button>
+          </div>
         </div>
       </div>
 
@@ -226,18 +247,6 @@
           <button data-view="split" class="active" data-i18n-title="view.split">3D/2D</button>
         </div>
         <div class="stage-tools">
-          <button class="btn icon" id="btn-zoom-in" data-i18n-title="view.zoomIn" data-i18n-aria="view.zoomIn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-              <circle cx="10.5" cy="10.5" r="6"></circle>
-              <path d="M20 20l-4.4-4.4M10.5 7.5v6M7.5 10.5h6"></path>
-            </svg>
-          </button>
-          <button class="btn icon" id="btn-zoom-out" data-i18n-title="view.zoomOut" data-i18n-aria="view.zoomOut">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-              <circle cx="10.5" cy="10.5" r="6"></circle>
-              <path d="M20 20l-4.4-4.4M7.5 10.5h6"></path>
-            </svg>
-          </button>
           <button class="btn icon" id="btn-axes" data-i18n-title="view.axes" data-i18n-aria="view.axes">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
               <path d="M4 20V4M4 20h16"></path>
@@ -317,7 +326,7 @@
       <nav class="inspector-tabs" id="inspector-tabs">
         <button data-itab="view" class="active" data-i18n="itab.view">Вид</button>
         <button data-itab="tools" data-i18n="itab.tools">Анализ</button>
-        <button data-itab="data" data-i18n="itab.data">Данные</button>
+        <button data-itab="data" data-i18n="itab.data">Параметры</button>
       </nav>
 
       <div class="inspector-body" id="inspector-body">
@@ -412,11 +421,7 @@
               <span class="group-mark">04</span>
             </div>
             <div class="group-body">
-              <p class="hint" data-i18n="hint.toolsMoved">Инструменты перенесены на левую панель. Здесь — настройки выделения и обработка.</p>
-              <div class="segmented small" id="select-mode">
-                <button data-select="rect" class="active" data-i18n="tool.shape.rect">Прямоугольник</button>
-                <button data-select="lasso" data-i18n="tool.shape.lasso">Обводка</button>
-              </div>
+              <p class="hint" data-i18n="hint.toolsMoved">Инструменты перенесены на левую панель. Форма выделения — в рейле, здесь — обработка.</p>
               <p class="hint" id="mode-hint" data-i18n="hint.toolsIdle">Выберите инструмент и работайте на 2D-карте.</p>
             </div>
           </section>
@@ -472,6 +477,9 @@
               </label>
               <button class="btn ghost wide" id="proc-clean-apply"><span data-i18n="proc.cleanApply">Убрать выбросы</span></button>
 
+              <button class="btn ghost wide" id="proc-remove"><span data-i18n="proc.remove">Удалить выделенную область</span></button>
+              <p class="hint" data-i18n="proc.removeHint">Выделите область инструментом Ra / Rq (прямоугольник или обводка), затем нажмите — область замостится фоном.</p>
+
               <div class="btn-row">
                 <button class="btn ghost" id="proc-undo" data-i18n-title="proc.undoHint"><span data-i18n="proc.undo">Отменить (Ctrl+Z)</span></button>
                 <button class="btn ghost" id="proc-reset"><span data-i18n="proc.reset">Вернуть оригинал</span></button>
@@ -496,6 +504,12 @@
               </table>
               <p class="hint" id="params-empty" data-i18n="params.hint">Выделите область инструментом Ra / Rq — здесь появятся Ra, Rq, Rz, Rt, Rsk, Rku, Sdr.</p>
               <button class="btn ghost wide" id="params-run"><span data-i18n="params.run">Посчитать по всему скану</span></button>
+              <div class="cell-params" id="cell-params" hidden>
+                <span class="cell-params-title">Параметры клетки</span>
+                <select id="cell-params-select" data-i18n-aria="analysis.calcCell" aria-label="Клетка для расчёта"></select>
+                <button class="btn ghost wide" id="cell-params-run">Рассчитать параметры клеток</button>
+                <p class="hint">Доступно после ИИ-анализа: выберите клетку — ISO-параметры появятся в таблице.</p>
+              </div>
             </div>
           </section>
 
@@ -579,21 +593,33 @@
           <p class="dialog-sub" data-i18n="analysis.subtitle">Границы по нескольким каналам и разбор по шаблону</p>
         </div>
         <div class="dialog-head-actions">
+          <button class="btn icon" id="analysis-maximize" data-i18n-title="analysis.maximize" data-i18n-aria="analysis.maximize" title="На весь экран" aria-label="На весь экран" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
           <button class="btn icon" id="analysis-close" data-i18n-aria="app.close" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg></button>
         </div>
       </header>
-      <div class="analysis-controls">
-        <div class="analysis-channel-row">
-          <label class="field"><span data-i18n="analysis.height">Канал высоты</span><select id="analysis-height"></select></label>
-          <label class="field"><span data-i18n="analysis.second">Второй канал</span><select id="analysis-second"></select></label>
+      <div class="analysis-layout">
+        <div class="analysis-visual">
+          <div class="analysis-preview">
+            <canvas id="analysis-map" data-i18n-aria="analysis.mapAria" aria-label="2D-карта клеток"></canvas>
+            <span class="analysis-preview-hint" data-i18n="analysis.previewHint">Нажмите на клетку, чтобы увидеть её разбор</span>
+          </div>
         </div>
-        <button class="btn primary wide" id="analysis-run" disabled><span data-i18n="analysis.run">Найти клетки</span></button>
+        <div class="analysis-side">
+          <div class="analysis-controls">
+            <button class="btn primary wide" id="analysis-run" disabled><span data-i18n="analysis.run">ИИ-анализ</span></button>
+            <button class="btn" id="analysis-transfer" disabled><span data-i18n="analysis.transfer">Перенести отметки на сцену</span></button>
+          </div>
+          <div class="analysis-body" id="analysis-body"></div>
+        </div>
       </div>
-      <div class="analysis-body" id="analysis-body"></div>
-      <footer class="dialog-foot">
+      <footer class="dialog-foot analysis-foot">
         <span class="analysis-spinner" id="analysis-spinner" hidden aria-hidden="true"></span>
         <span id="analysis-status"></span>
-        <span class="hint" data-i18n="analysis.hint">Клик по клетке на карте или в списке — её разбор.</span>
+        <button class="btn small danger" id="analysis-delete" disabled><span data-i18n="analysis.deleteCell">Удалить клетку</span></button>
+        <button class="btn small ghost" id="analysis-undo" hidden><span data-i18n="analysis.undoDelete">Отменить удаление</span></button>
+        <button class="btn small ghost" id="analysis-clear-scene" hidden>Убрать со сцены</button>
+        <button class="btn small ghost" id="analysis-export" disabled>CSV</button>
+        <button class="btn small ghost" id="analysis-geo" disabled>GeoJSON</button>
       </footer>
     </div>
   </div>
@@ -621,60 +647,7 @@
       <footer class="dialog-foot">
         <span class="analysis-spinner" id="surface-spinner" hidden aria-hidden="true"></span>
         <span id="surface-status"></span>
-        <button class="btn ghost" id="surface-export" disabled data-i18n="surface.export">Экспорт CSV</button>
         <span class="hint" data-i18n="surface.hint">Расчёт идёт по текущим данным канала.</span>
-      </footer>
-    </div>
-  </div>
-
-  <div class="dialog" id="library-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="library-title">
-    <div class="dialog-box gallery-box movable">
-      <header class="dialog-head library-resizer">
-        <div class="dialog-head-text">
-          <h2 class="dialog-title" id="library-title" data-i18n="library.title">Библиотека</h2>
-          <p class="dialog-sub" id="library-count" data-i18n="library.subtitle">Файлы на сервере: открыть и опубликовать</p>
-        </div>
-        <div class="dialog-head-actions">
-          <label class="search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-              <circle cx="11" cy="11" r="6"></circle>
-              <path d="M20 20l-4.2-4.2"></path>
-            </svg>
-            <input id="library-search" type="search" data-i18n-placeholder="library.search" placeholder="Поиск по имени" autocomplete="off">
-          </label>
-          <label class="sort">
-            <span data-i18n="gallery.sort">Сортировка</span>
-            <select id="library-sort">
-              <option value="date" data-i18n="library.sort.date">Сначала новые</option>
-              <option value="name" data-i18n="library.sort.name">По имени</option>
-              <option value="size" data-i18n="library.sort.size">По размеру</option>
-            </select>
-          </label>
-          <button class="btn primary" id="library-add"><span data-i18n="library.add">Добавить файл</span></button>
-          <button class="btn ghost" id="library-save-folder"><span data-i18n="library.saveFolder">Сохранить папку</span></button>
-          <button class="btn ghost" id="library-local"><span data-i18n="library.local">Локальная папка</span></button>
-          <button class="btn icon" id="library-close" data-i18n-aria="app.close" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg></button>
-        </div>
-      </header>
-      <div class="library-layout">
-        <aside class="library-folders" id="library-folders" hidden>
-          <div class="library-folders-head">
-            <span data-i18n="library.foldersMenu">Папки</span>
-            <span class="library-folders-count" id="library-folders-count"></span>
-          </div>
-          <div class="library-folders-list" id="library-folders-list"></div>
-        </aside>
-        <div class="library-main">
-          <div class="library-bar" id="library-bar" hidden>
-            <div class="library-crumbs" id="library-crumbs"></div>
-          </div>
-          <div class="library-grid" id="library-grid"></div>
-          <div class="gallery-empty" id="library-empty" data-i18n="library.empty">Библиотека пуста — добавьте файл .spm</div>
-        </div>
-      </div>
-      <footer class="dialog-foot">
-        <span id="library-status"></span>
-        <span class="hint" data-i18n="library.footerHint">Кнопка с глазом публикует файл — его увидят другие пользователи.</span>
       </footer>
     </div>
   </div>
@@ -720,7 +693,7 @@
       <header class="dialog-head">
         <div class="dialog-head-text">
           <h2 class="dialog-title" id="settings-title" data-i18n="settings.title">Настройки</h2>
-          <p class="dialog-sub" data-i18n="settings.subtitle">Язык, тема, адрес сервера и раскладка</p>
+          <p class="dialog-sub" data-i18n="settings.subtitle">Язык и тема</p>
         </div>
         <button class="btn icon" id="settings-head-close" data-i18n-aria="action.close" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg></button>
       </header>
@@ -740,20 +713,6 @@
           <option value="light" data-i18n="settings.theme.light">Светлая</option>
         </select>
       </label>
-      <label class="field row">
-        <span data-i18n="settings.apiBase">Адрес API</span>
-        <input id="settings-api-base" type="url" placeholder="https://backend.example.com" autocomplete="off">
-      </label>
-      <div class="dialog-actions">
-        <button class="btn ghost" id="settings-api-save"><span data-i18n="settings.apiSave">Сохранить адрес</span></button>
-        <button class="btn ghost" id="settings-api-test"><span data-i18n="settings.apiTest">Проверить подключение</span></button>
-        <button class="btn ghost" id="settings-api-reset"><span data-i18n="settings.apiReset">Сбросить адрес</span></button>
-      </div>
-      <button class="btn ghost wide" id="settings-reset-layout"><span data-i18n="settings.resetLayout">Сбросить раскладку панелей</span></button>
-      <p class="hint" data-i18n="settings.hint">Оси, сетка и детализация живут в инспекторе, во вкладке «Вид» — настройка не дублируется.</p>
-      <div class="dialog-actions">
-        <button class="btn primary" id="settings-close"><span data-i18n="action.close">Закрыть</span></button>
-      </div>
       </div>
     </div>
   </div>
@@ -772,9 +731,9 @@
         <article class="help-article" id="help-article"></article>
       </div>
       <footer class="help-foot">
-        <button class="btn small" id="help-prev" type="button">←</button>
+        <button class="btn small" id="help-prev" type="button" data-i18n="help.prev">Назад</button>
         <span class="help-count" id="help-count"></span>
-        <button class="btn small" id="help-next" type="button">→</button>
+        <button class="btn small" id="help-next" type="button" data-i18n="help.next">Далее</button>
       </footer>
     </div>
   </div>
@@ -816,50 +775,6 @@
     </div>
   </div>
 
-<div class="dialog" id="task-dialog" hidden>
-    <div class="dialog-box">
-      <header class="dialog-head">
-        <div class="dialog-head-text">
-          <h2 class="dialog-title" data-i18n="task.title">Задание</h2>
-          <p class="dialog-sub" data-i18n="task.intro">Загрузите JSON-сценарий и проверьте расчёт.</p>
-        </div>
-        <button class="btn icon" id="task-close" data-i18n-aria="app.close" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg></button>
-      </header>
-      <div class="task-body">
-        <input type="file" id="task-file" accept="application/json,.json" hidden>
-        <button class="btn" id="task-load" data-i18n="task.load">Загрузить сценарий</button>
-        <div id="task-content" class="task-content"></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="dialog" id="account-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="account-title">
-    <div class="dialog-box cabinet-box movable">
-      <header class="dialog-head">
-        <div class="dialog-head-text">
-          <h2 class="dialog-title" data-i18n="account.title">Личный кабинет</h2>
-          <p class="dialog-sub" data-i18n="account.subtitle">Библиотека, классы и пометки преподавателя</p>
-        </div>
-        <div class="dialog-head-actions">
-          <button class="btn icon" id="account-close" data-i18n-aria="app.close" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg></button>
-        </div>
-      </header>
-      <nav class="cabinet-tabs" id="cabinet-tabs">
-        <button data-tab="activity" data-i18n="account.tab.activity">Активность</button>
-        <button data-tab="profile" class="active" data-i18n="account.tab.profile">Профиль</button>
-        <button data-tab="published" data-i18n="account.tab.published">Файлы</button>
-        <button data-tab="classes" data-i18n="account.tab.classes">Классы</button>
-        <button data-tab="assignments" data-i18n="account.tab.assignments">Задания</button>
-        <button data-tab="announcements" data-i18n="account.tab.announcements">Объявления</button>
-        <button data-tab="notifications" data-i18n="account.tab.notifications">Уведомления</button>
-        <button data-tab="progress" data-i18n="account.tab.progress">Прогресс</button>
-        <button data-tab="marks" data-i18n="account.tab.marks">Пометки</button>
-        <button data-tab="audit" data-i18n="account.tab.audit" hidden>Логи аккаунтов</button>
-      </nav>
-      <div class="cabinet-body" id="cabinet-body"></div>
-    </div>
-  </div>
-
   <div class="dialog" id="annotation-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="annotation-title">
     <div class="dialog-box narrow-box sheet-box">
       <header class="dialog-head">
@@ -898,6 +813,8 @@
     <span id="offline-banner-text"></span>
     <button class="btn icon tiny" id="offline-banner-close" aria-label="Закрыть" data-i18n-aria="app.close" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg></button>
   </div>
+
+  <div id="hub-root"></div>
 
   <script type="module" src="/js/app.js"></script>
 </body>

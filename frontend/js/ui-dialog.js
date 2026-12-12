@@ -1,6 +1,8 @@
 // Подтверждение и ввод имени в стиле сайта вместо window.confirm/prompt.
 // Возвращает Promise: true/false для подтверждения, строку или null для ввода.
 
+import { tl } from "./i18n.js";
+
 function box({ title, text, label, value, placeholder, ok, cancel, danger, withInput }) {
   return new Promise((resolve) => {
     const root = document.createElement("div");
@@ -17,12 +19,12 @@ function box({ title, text, label, value, placeholder, ok, cancel, danger, withI
     textWrap.className = "dialog-head-text";
     const h2 = document.createElement("h2");
     h2.className = "dialog-title";
-    h2.textContent = title;
+    h2.textContent = tl(title);
     textWrap.append(h2);
     const close = document.createElement("button");
     close.type = "button";
     close.className = "btn icon";
-    close.setAttribute("aria-label", "Закрыть");
+    close.setAttribute("aria-label", tl("Закрыть"));
     close.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6.6 6.6l10.8 10.8M17.4 6.6L6.6 17.4"/></svg>';
     head.append(textWrap, close);
 
@@ -31,7 +33,7 @@ function box({ title, text, label, value, placeholder, ok, cancel, danger, withI
     if (text) {
       const p = document.createElement("p");
       p.className = "ui-dialog-text";
-      p.textContent = text;
+      p.textContent = tl(text);
       body.append(p);
     }
     let field = null;
@@ -40,13 +42,13 @@ function box({ title, text, label, value, placeholder, ok, cancel, danger, withI
       labelEl.className = "field";
       if (label) {
         const span = document.createElement("span");
-        span.textContent = label;
+        span.textContent = tl(label);
         labelEl.append(span);
       }
       field = document.createElement("input");
       field.type = "text";
       field.value = value || "";
-      field.placeholder = placeholder || "";
+      field.placeholder = tl(placeholder || "");
       field.autocomplete = "off";
       labelEl.append(field);
       body.append(labelEl);
@@ -57,11 +59,11 @@ function box({ title, text, label, value, placeholder, ok, cancel, danger, withI
     const cancelBtn = document.createElement("button");
     cancelBtn.type = "button";
     cancelBtn.className = "btn";
-    cancelBtn.textContent = cancel;
+    cancelBtn.textContent = tl(cancel);
     const okBtn = document.createElement("button");
     okBtn.type = "button";
     okBtn.className = `btn ${danger ? "danger" : "primary"}`;
-    okBtn.textContent = ok;
+    okBtn.textContent = tl(ok);
     actions.append(cancelBtn, okBtn);
     body.append(actions);
 

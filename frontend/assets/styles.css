@@ -2610,7 +2610,7 @@ body[data-workspace-kind="personal"] .topbar { box-shadow: inset 0 -2px 0 var(--
   .brand { width: auto; flex: 0 0 auto; min-width: 0; padding: 0 10px; border-right: 0; overflow: hidden; }
   .brand-mark { flex: 0 0 auto; width: 26px; height: 26px; }
   .brand-name { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .topbar-actions { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
+  .topbar .topbar-actions { flex: 1 1 0; width: 0; min-width: 0; max-width: 100%; overflow-x: auto; }
   .brand-suffix { display: none; }
   .crumb { display: none; }
 
@@ -2624,13 +2624,13 @@ body[data-workspace-kind="personal"] .topbar { box-shadow: inset 0 -2px 0 var(--
   .tool-rail {
     order: 1;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: stretch;
     gap: 2px;
     padding: 4px 6px;
     border-right: 0;
     border-bottom: 1px solid var(--line);
-    overflow-x: auto;
-    overflow-y: hidden;
+    overflow: visible;
   }
   .tool-rail .rail-btn {
     flex: 0 0 auto;
@@ -2745,6 +2745,9 @@ body[data-workspace-kind="personal"] .topbar { box-shadow: inset 0 -2px 0 var(--
   .dialog { padding: 12px; }
   .dialog-head { flex-direction: column; align-items: flex-start; padding: 14px 16px; }
   .dialog-head-actions { flex-wrap: wrap; width: 100%; }
+  /* Крестик остаётся в правом верхнем углу, а не уезжает под заголовок. */
+  .dialog-head:has(> .btn.icon) { position: relative; padding-right: 52px; }
+  .dialog-head > .btn.icon { position: absolute; top: 10px; right: 12px; }
   .search input { width: 100%; }
   .search { flex: 1 1 140px; }
   .sort { display: none; }
@@ -2805,7 +2808,7 @@ body[data-workspace-kind="personal"] .topbar { box-shadow: inset 0 -2px 0 var(--
   .brand { width: auto; flex: 0 0 auto; min-width: 0; padding: 0 6px; border-right: 0; overflow: hidden; }
   .brand-mark { flex: 0 0 auto; width: 24px; height: 24px; }
   .brand-name { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .topbar-actions { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
+  .topbar .topbar-actions { flex: 1 1 0; width: 0; min-width: 0; max-width: 100%; overflow-x: auto; }
   .brand-suffix { display: none; }
   .crumb { display: none; }
 
@@ -2819,14 +2822,13 @@ body[data-workspace-kind="personal"] .topbar { box-shadow: inset 0 -2px 0 var(--
   .tool-rail {
     order: 1;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: stretch;
     gap: 2px;
     padding: 2px 4px;
     border-right: 0;
     border-bottom: 1px solid var(--line);
-    overflow-x: auto;
-    overflow-y: hidden;
-    -webkit-overflow-scrolling: touch;
+    overflow: visible;
   }
   .tool-rail .rail-btn {
     flex: 0 0 auto;
@@ -2917,15 +2919,15 @@ body[data-workspace-kind="personal"] .topbar { box-shadow: inset 0 -2px 0 var(--
 
 #analysis-dialog { position: absolute; inset: 0; margin: auto; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; max-width: 92vw; max-height: 92vh; overflow: hidden; touch-action: none; }
 .analysis-box {
-  width: min(680px, 88vw);
-  max-width: 920px;
+  width: min(1120px, 94vw);
+  max-width: 1320px;
   min-width: 300px;
   min-height: 280px;
-  height: 86vh;
-  max-height: calc(100vh - 32px);
+  height: min(780px, 92vh);
+  max-height: calc(100vh - 24px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 0;
   padding: 0;
   box-sizing: border-box;
@@ -3047,11 +3049,6 @@ body[data-workspace-kind="personal"] .topbar { box-shadow: inset 0 -2px 0 var(--
 .analysis-warning { margin: 6px 0 0; padding: 6px 8px; font-size: 11.5px; color: #b45309; background: rgba(180, 83, 9, 0.08); border: 1px solid rgba(180, 83, 9, 0.25); }
 .analysis-spinner { width: 14px; height: 14px; border: 2px solid var(--line-2); border-top-color: var(--accent, #c9a45c); border-radius: 50%; display: inline-block; animation: spin 0.8s linear infinite; vertical-align: middle; }
 @keyframes spin { to { transform: rotate(360deg); } }
-
-@media (max-width: 720px) {
-  #analysis-dialog { justify-items: center; padding: 8px; }
-  .analysis-box { width: 100%; }
-}
 
 /* ------------------------ Анализ поверхности (NanoScope) ------------------------
    Окно собрано из тех же деталей, что и главная: бумага, волосяные линии,
@@ -3285,15 +3282,15 @@ body.dark-theme .hub-modal {
 .hub-window {
   display: flex;
   flex-direction: column;
-  width: min(560px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
+  width: min(560px, 100%);
+  max-height: 100%;
   border: 1px solid var(--hub-line);
   border-radius: 2px;
   background: var(--hub-bg);
   color: var(--hub-text);
   overflow: hidden;
 }
-.hub-window.wide { width: min(1040px, calc(100vw - 32px)); height: min(720px, calc(100vh - 32px)); }
+.hub-window.wide { width: min(1040px, 100%); height: min(720px, 100%); max-height: 100%; }
 .hub-head {
   display: flex;
   align-items: flex-start;
@@ -3482,9 +3479,10 @@ body.dark-theme .hub-modal {
 
 .hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
 .hub-card { display: flex; flex-direction: column; border: 1px solid var(--hub-line); border-radius: 2px; background: var(--hub-panel); }
-.hub-thumb { width: 100%; height: 130px; object-fit: cover; border-bottom: 1px solid var(--hub-line); image-rendering: pixelated; }
-.hub-card-info { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; min-width: 0; }
-.hub-card-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
+/* Превью клетки — квадратный скан, как в публикациях: без обрезки краёв. */
+.hub-thumb { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: contain; border-bottom: 1px solid var(--hub-line); image-rendering: pixelated; background: #141512; }
+.hub-card-info { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; min-width: 0; overflow: hidden; }
+.hub-card-info strong { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
 .hub-card-actions { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 10px 10px; margin-top: auto; }
 
 .hub-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
@@ -3626,23 +3624,47 @@ body.dark-theme .hub-modal {
 
 /* ---------------------- ИИ-анализ: 2D-превью клеток ---------------------- */
 
+/* Скан — квадрат в левом верхнем углу, разбор клетки — справа. */
+.analysis-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(320px, 0.88fr);
+  min-height: 0;
+  overflow: hidden;
+}
+.analysis-visual {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 12px;
+  border-right: 1px solid var(--line);
+  min-width: 0;
+  overflow: hidden;
+}
 .analysis-preview {
   position: relative;
-  padding: 8px 14px 0;
+  width: min(100%, calc(100vh - 240px));
+  aspect-ratio: 1 / 1;
   flex: none;
 }
 .analysis-preview canvas {
   display: block;
   width: 100%;
-  height: min(230px, 26vh);
+  height: 100%;
   border: 1px solid var(--line-2, var(--line));
   background: #101512;
   image-rendering: auto;
   cursor: crosshair;
 }
+.analysis-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
 .analysis-preview-hint {
   position: absolute;
-  left: 22px;
+  left: 8px;
   bottom: 8px;
   padding: 3px 8px;
   background: rgba(9, 12, 10, 0.72);
@@ -3653,7 +3675,7 @@ body.dark-theme .hub-modal {
   pointer-events: none;
 }
 .analysis-card-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
-.analysis-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.analysis-foot { display: flex; align-items: center; justify-content: flex-start; gap: 8px; flex-wrap: wrap; }
 .analysis-foot .btn { margin-left: 0; }
 
 /* Крестик закрытия: общий рисунок и подсветка при наведении. */
@@ -3794,7 +3816,7 @@ body.dark-theme .hub-modal {
   min-width: 0;
   resize: none;
 }
-.analysis-box.maximized .analysis-preview canvas { height: min(42vh, 420px); }
+.analysis-box.maximized .analysis-preview { width: min(100%, calc(100vh - 150px)); }
 .analysis-box.maximized .analysis-body { max-width: none; }
 
 /* Параметры выбранной клетки */
@@ -3838,4 +3860,126 @@ body.dark-theme .hub-modal {
   .map-zoom input[type="range"] { width: 62px; }
   .readout-file { max-width: 72px; }
   .metric { padding: 0 6px; }
+}
+
+/* --------------------- Превью и адаптив кабинета --------------------- */
+
+/* Миниатюра, пока превью грузится с сервера. */
+.hub-thumb.is-loading { opacity: 0.55; }
+
+/* Превью в окне анализа — квадрат, размер задаёт контейнер. */
+
+/* Телефоны и планшеты: окно-кабинет не должно расползаться. */
+@media (max-width: 760px) {
+  /* На телефоне поле окна съедало ширину и окно вылезало за экран. */
+  .hub-modal { padding: 4px; }
+  .hub-window,
+  .hub-window.wide {
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    max-height: 100%;
+  }
+  .hub-body { padding: 10px; }
+  .hub-cols { flex-direction: column; height: auto; }
+  .hub-nav {
+    width: 100% !important;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 8px;
+    max-height: 34vh;
+    overflow: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--hub-line);
+  }
+  .hub-nav-group { flex-direction: row; flex-wrap: wrap; align-items: center; width: auto; }
+  .hub-nav-label { width: 100%; padding: 2px; }
+  .hub-nav-item { min-height: 32px; }
+  .hub-space-head { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .hub-grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+  .hub-grid > *, .hub-card { min-width: 0; }
+  /* На телефоне длинное имя образца переносится на две строки. */
+  .hub-card-info strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+  }
+  .hub-toolbar { gap: 6px; }
+  .hub-toolbar .hub-field { flex: 1 1 100%; min-width: 0; }
+  .hub-publish { grid-template-columns: 1fr; }
+  .hub-choice { grid-template-columns: 1fr; }
+  .hub-invite { flex-wrap: wrap; }
+  .hub-invite input { flex: 1 1 100%; }
+  .hub-invite select { width: 100%; }
+  .hub-table { display: block; width: 100%; overflow-x: auto; }
+  .hub-tabs { overflow-x: auto; }
+  .hub-tab { white-space: nowrap; }
+  .hub-list-row { flex-wrap: wrap; }
+
+  #analysis-dialog { padding: 0; max-width: 100vw; max-height: 100vh; }
+  .analysis-box { width: 100%; height: 100%; max-height: 100vh; }
+  .analysis-box .dialog-head,
+  .analysis-controls,
+  .analysis-body { padding-left: 12px; padding-right: 12px; }
+}
+
+@media (max-width: 480px) {
+  .hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hub-list-row { flex-direction: column; align-items: stretch; }
+  .hub-card-actions { padding: 0 8px 8px; }
+  .analysis-params { grid-template-columns: 1fr; }
+}
+
+/* Полный экран анализа: 100% без полосы прокрутки 100vw. */
+#analysis-dialog,
+#analysis-dialog.maximized { width: 100%; max-width: 100%; }
+.analysis-box.maximized { width: 100%; max-width: 100%; height: 100%; }
+@media (max-width: 760px) {
+  .analysis-box,
+  .analysis-box.maximized { width: 100%; max-width: 100%; }
+  /* Две главные кнопки остаются в одном ряду. */
+  .analysis-controls { flex-wrap: nowrap; }
+  .analysis-controls .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 8px;
+    font-size: 11.5px;
+    line-height: 1.15;
+    white-space: normal;
+  }
+}
+
+.analysis-controls { align-items: center; }
+
+.analysis-controls .btn { margin-top: 0; }
+
+/* Адаптив окна анализа — после базовых правил раскладки. */
+@media (max-width: 900px) {
+  .analysis-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: auto;
+  }
+  .analysis-visual {
+    justify-content: center;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 8px;
+  }
+  .analysis-preview { width: min(100%, 52vh); }
+  .analysis-side { min-height: 280px; }
+  .analysis-box.maximized .analysis-preview { width: min(100%, 52vh); }
+}
+
+@media (max-width: 720px) {
+  #analysis-dialog { justify-items: center; padding: 8px; }
+  .analysis-box { width: 100%; height: 100%; max-height: 100%; }
+  .analysis-preview,
+  .analysis-box.maximized .analysis-preview { width: min(100%, 56vw); }
+  .analysis-controls { padding: 8px 12px; }
+  .analysis-box .dialog-head { padding: 10px 14px; }
+  .analysis-body { padding: 12px 14px; }
 }

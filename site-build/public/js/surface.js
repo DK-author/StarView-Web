@@ -1227,7 +1227,12 @@ export class SurfaceView {
       canvas.width = 64; canvas.height = 64;
       const ctx = canvas.getContext("2d");
       const isSelected = index === this.selectedMarker;
-      ctx.beginPath(); ctx.arc(32, 32, 26, 0, Math.PI * 2);
+      // Точки нейросети — ромб, пометки пользователя — круг: их не спутать.
+      ctx.save();
+      ctx.translate(32, 32);
+      ctx.rotate(Math.PI / 4);
+      ctx.beginPath();
+      ctx.rect(-19, -19, 38, 38);
       ctx.fillStyle = isSelected ? "rgba(13, 17, 23, 0.92)" : "rgba(13, 17, 23, 0.78)";
       ctx.fill();
       ctx.lineWidth = isSelected ? 5 : 3;
@@ -1235,6 +1240,7 @@ export class SurfaceView {
       const ring = (mark.key || mark.type) === "protrusion" ? altRing : mainRing;
       ctx.strokeStyle = ring;
       ctx.stroke();
+      ctx.restore();
       ctx.fillStyle = isSelected ? ring : "#e8d5ae";
       ctx.font = "600 12px ui-monospace, monospace";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";

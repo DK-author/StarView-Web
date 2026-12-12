@@ -1490,6 +1490,18 @@ def remove_collection_item(collection_id: int, user: dict, file_id: int) -> None
         )
 
 
+def delete_collection(collection_id: int, user: dict) -> None:
+    with db() as connection:
+        collection = connection.execute(
+            "SELECT * FROM collections WHERE id = ?", (int(collection_id),)
+        ).fetchone()
+    if collection is None or collection["owner_id"] != user["id"]:
+        raise AccountError("Коллекция не найдена")
+    with tx() as connection:
+        connection.execute("DELETE FROM collection_items WHERE collection_id = ?", (int(collection_id),))
+        connection.execute("DELETE FROM collections WHERE id = ?", (int(collection_id),))
+
+
 def collection_files(collection_id: int, user: dict | None) -> list[dict]:
     with db() as connection:
         collection = connection.execute(

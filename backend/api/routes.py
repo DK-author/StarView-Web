@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import numpy as np
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
@@ -35,6 +38,7 @@ from backend.afm.reader import SpmError
 from backend.afm.service import (
     DocumentStore,
     channel_payload,
+    document_thumb,
     open_document,
     preview_document,
 )
@@ -550,6 +554,60 @@ async def catalog_files(slug: str):
             for item in files
         ],
     }
+
+
+# Миниатюры каталога: файлы большие, поэтому считаем один раз на файл
+# и держим результат на диске.
+_catalog_thumbs: dict[tuple[str, str], dict] = {}
+CATALOG_THUMB_DIR = Path(catalog.CATALOG_DIR).parent / "data" / "catalog_thumbs"
+
+
+def _catalog_thumb_path(slug: str, name: str) -> Path:
+    safe = Path(name).name.replace("/", "_").replace("\\", "_")
+    return CATALOG_THUMB_DIR / slug / f"{safe}.json"
+
+
+@router.get("/catalog/{slug}/{filename}/thumb")
+async def catalog_thumb(slug: str, filename: str):
+    """Превью скана из каталога (ленивая загрузка карточки)."""
+    key = (slug, filename)
+    cached = _catalog_thumbs.get(key)
+    if cached is not None:
+        return {"thumb": cached}
+    disk = _catalog_thumb_path(slug, filename)
+    if disk.is_file():
+        try:
+            thumb = json.loads(disk.read_text(encoding="utf-8"))
+            _catalog_thumbs[key] = thumb
+            return {"thumb": thumb}
+        except (OSError, ValueError):
+            pass
+    try:
+        name, raw = await run_in_threadpool(catalog.read_file, slug, filename)
+    except catalog.CatalogError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    try:
+        # Короткое чтение: только первый канал и миниатюра. Полный разбор
+        # всех каналов занимает десятки секунд на больших .spm.
+        preview = await run_in_threadpool(preview_document, name, raw)
+    except SpmError as exc:
+        raise _http_error(exc, status=422) from exc
+    thumb = {
+        "rows": preview["thumb_rows"],
+        "cols": preview["thumb_cols"],
+        "min": preview["thumb_min"],
+        "max": preview["thumb_max"],
+        "data_b64": preview["thumb_b64"],
+    }
+    if len(_catalog_thumbs) >= 128:
+        _catalog_thumbs.clear()
+    _catalog_thumbs[(slug, name)] = thumb
+    try:
+        disk.parent.mkdir(parents=True, exist_ok=True)
+        disk.write_text(json.dumps(thumb), encoding="utf-8")
+    except OSError:
+        pass
+    return {"thumb": thumb}
 
 
 @router.get("/catalog/{slug}/{filename}/open", response_model=UploadResponse)

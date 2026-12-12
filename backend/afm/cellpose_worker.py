@@ -32,7 +32,11 @@ def main() -> int:
     from cellpose import models  # type: ignore
 
     model_name = os.environ.get("CELLPOSE_MODEL", "cyto3")
-    model = models.Cellpose(gpu=False, model_type=model_name)
+    if os.path.exists(model_name):
+        # Дообученные веса каталога: путь вместо имени стандартной модели.
+        model = models.CellposeModel(gpu=False, pretrained_model=model_name)
+    else:
+        model = models.Cellpose(gpu=False, model_type=model_name)
 
     sys.stdout.write(json.dumps({"ready": True, "model": model_name}) + "\n")
     sys.stdout.flush()

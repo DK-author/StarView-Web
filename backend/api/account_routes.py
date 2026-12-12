@@ -658,7 +658,21 @@ def delete_pin(pin_id: int, user: dict = Depends(require_user)):
 @router.get("/public/files")
 def public_files(query: str = "", medium: str = "", verified: bool = False,
                  raw_only: bool = False, scan_mode: str = ""):
-    return {"files": core.public_files(query, medium, verified, raw_only, scan_mode)}
+    files = core.public_files(query, medium, verified, raw_only, scan_mode)
+    # Превью тяжёлое (base64 float-карта на файл). В списке оно не нужно:
+    # карточки догружают миниатюру отдельным запросом и показывают кэш.
+    for item in files:
+        item["thumb"] = ""
+    return {"files": files}
+
+
+@router.get("/public/thumb/{file_id}")
+def public_thumb(file_id: int):
+    try:
+        record = core.get_file(file_id, None, public_only=True)
+    except AccountError as exc:
+        raise _fail(exc, status=404) from exc
+    return {"thumb": record.get("thumb") or ""}
 
 
 @router.get("/public/files/{file_id}")
@@ -678,7 +692,9 @@ def public_file(file_id: int):
 
 @router.get("/collections")
 def collections(public: bool = False, user: dict | None = Depends(current_user)):
-    return {"collections": core.list_collections(user, public and not user)}
+    # Публичная вкладка показывает коллекции всех авторов, даже если
+    # пользователь вошёл в аккаунт. Иначе ему были бы видны только свои.
+    return {"collections": core.list_collections(user, public)}
 
 
 @router.post("/collections")
@@ -687,6 +703,15 @@ def create_collection(payload: CollectionIn, user: dict = Depends(require_user))
         return core.create_collection(user, payload.title, payload.description, payload.is_public)
     except AccountError as exc:
         raise _fail(exc) from exc
+
+
+@router.delete("/collections/{collection_id}")
+def delete_collection(collection_id: int, user: dict = Depends(require_user)):
+    try:
+        core.delete_collection(collection_id, user)
+    except AccountError as exc:
+        raise _fail(exc, status=404) from exc
+    return {"success": True}
 
 
 @router.get("/collections/{collection_id}")
