@@ -399,11 +399,13 @@ export function localizeText(text) {
   }
   for (const [re, build] of PATTERNS) {
     const match = value.match(re);
-    if (match) return applyUnitWords(build(match, be));
+    if (!match) continue;
+    const built = build(match, be);
+    return be ? built : applyUnitWords(built);
   }
   // Неизвестная строка: переводим единицы и не даём русскому тексту
   // остаться в интерфейсе — лучше короткая нейтральная пометка.
-  const units = applyUnitWords(value);
+  const units = be ? value : applyUnitWords(value);
   if (/[А-Яа-яЁёІіЎў]/.test(units)) {
     return be ? "апісанне недаступнае" : "description not available";
   }

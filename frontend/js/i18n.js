@@ -1501,7 +1501,6 @@ const EXTRA = {
      "analysis.cleared": "Разметка ИИ убрана со сцены",
      "analysis.clearScene": "Убрать отметки ИИ",
      "analysis.previewHint": "Нажмите на клетку, чтобы увидеть её разбор",
-     "analysis.descShort": "{type}: {area} мкм², {axes} мкм, высота {height} нм. {state}.",
 
     "analysis.running": "Анализ изображения…",
     "analysis.done": "Готово",
@@ -1937,7 +1936,6 @@ const EXTRA = {
      "analysis.cleared": "Разметка ШІ прыбрана са сцэны",
      "analysis.clearScene": "Прыбраць адзнакі ШІ",
      "analysis.previewHint": "Націсніце на клетку, каб убачыць яе разбор",
-     "analysis.descShort": "{type}: {area} мкм², {axes} мкм, вышыня {height} нм. {state}.",
 
     "analysis.running": "Аналіз выявы…",
     "analysis.done": "Гатова",
@@ -2373,7 +2371,6 @@ const EXTRA = {
      "analysis.cleared": "AI overlay removed from the scene",
      "analysis.clearScene": "Remove AI marks",
      "analysis.previewHint": "Click a cell to see its breakdown",
-     "analysis.descShort": "{type}: {area} µm², {axes} µm, height {height} nm. {state}.",
 
     "analysis.running": "Analysing image…",
     "analysis.done": "Done",
