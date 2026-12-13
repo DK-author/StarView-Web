@@ -11,3 +11,7 @@ Bruker(для изучения)/
 tmp/
 qa-visual/
 screenshots/
+
+# Word lock files
+.~lock.*
+~$*
