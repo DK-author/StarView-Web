@@ -1794,6 +1794,7 @@ function applyLanguage(code) {
     el.offlineBannerText.textContent = t(offlineBannerKey);
   }
   renderStatus();
+  analysisPanel?.refreshLanguage?.();
   renderChannels();
   renderFileList();
   setHint(hintKeyForMode());

@@ -1164,7 +1164,11 @@ def analyze_cells(
         alive, score, viability_path = _viability(
             cell, companion is not None and _adhesion_channel(second_name)
         )
-        layer = _layer(cell, monolayer, neighbour_map.get(int(region.label), 0))
+        neighbours = neighbour_map.get(int(region.label), 0)
+        layer = _layer(cell, monolayer, neighbours)
+        layer_code = (
+            "isolated" if not monolayer else ("monolayer" if neighbours > 0 else "monolayer_isolated")
+        )
         points = _interesting_points(cell, matrix, companion, coherence, labels, scale_nm)
         cell.update(
             {
@@ -1173,6 +1177,8 @@ def analyze_cells(
                 "alive": bool(alive),
                 "viability": score,
                 "layer": layer,
+                "layer_code": layer_code,
+                "neighbours": neighbours,
                 "confidence": confidence,
                 "rules": rules,
                 "viability_rules": viability_path,
@@ -1268,69 +1274,107 @@ def _nm(value_um: float) -> str:
 
 
 def _report_sections(cell: dict, summary: dict) -> list[dict]:
-    """Разделы отчёта: морфология, ядро и тело, цитоскелет, адгезия, окружение."""
+    """Разделы отчёта. У каждой строки есть код и параметры для перевода."""
     area = float(cell.get("area_um2") or 0.0)
     core_area = float(cell.get("core_area_um2") or 0.0)
     body_area = max(0.0, area - core_area)
     spread = float(cell.get("spread_ratio") or 1.0)
     core_frac = float(cell.get("core_fraction") or 0.0)
+    core_d = float(cell.get("core_diameter_um") or 0.0)
     sections = [
         {
+            "key": "morphology",
             "title": "Морфология",
             "rows": [
                 {
+                    "key": "area",
                     "label": "Площадь",
                     "value": f"{area:.1f} мкм², периметр {float(cell.get('perimeter_um') or 0):.1f} мкм",
+                    "params": {"area": f"{area:.1f}", "perimeter": f"{float(cell.get('perimeter_um') or 0):.1f}"},
                 },
                 {
+                    "key": "axes",
                     "label": "Оси",
                     "value": (
                         f"{float(cell.get('major_axis_um') or 0):.1f} × "
                         f"{float(cell.get('minor_axis_um') or 0):.1f} мкм, "
                         f"удлинение {float(cell.get('aspect') or 1):.2f}"
                     ),
+                    "params": {
+                        "major": f"{float(cell.get('major_axis_um') or 0):.1f}",
+                        "minor": f"{float(cell.get('minor_axis_um') or 0):.1f}",
+                        "aspect": f"{float(cell.get('aspect') or 1):.2f}",
+                    },
                 },
                 {
+                    "key": "shape",
                     "label": "Форма",
                     "value": (
                         f"округлость {float(cell.get('circularity') or 0):.2f}, "
                         f"цельность {float(cell.get('solidity') or 0):.2f}"
                     ),
+                    "params": {
+                        "circularity": f"{float(cell.get('circularity') or 0):.2f}",
+                        "solidity": f"{float(cell.get('solidity') or 0):.2f}",
+                    },
                 },
                 {
+                    "key": "height",
                     "label": "Высота",
                     "value": (
                         f"средняя {_nm(float(cell.get('mean_height_um') or 0))}, "
                         f"пик {_nm(float(cell.get('peak_height_um') or 0))}"
                     ),
+                    "params": {
+                        "mean": f"{float(cell.get('mean_height_um') or 0) * 1000:.0f}",
+                        "peak": f"{float(cell.get('peak_height_um') or 0) * 1000:.0f}",
+                    },
                 },
-                {"label": "Объём", "value": f"{float(cell.get('volume_um3') or 0):.2f} мкм³"},
+                {
+                    "key": "volume",
+                    "label": "Объём",
+                    "value": f"{float(cell.get('volume_um3') or 0):.2f} мкм³",
+                    "params": {"volume": f"{float(cell.get('volume_um3') or 0):.2f}"},
+                },
             ],
         },
         {
+            "key": "nucleusBody",
             "title": "Ядро и тело",
             "rows": [
                 {
+                    "key": "nucleus",
                     "label": "Ядро",
-                    "value": (
-                        f"{core_area:.1f} мкм², диаметр {float(cell.get('core_diameter_um') or 0):.1f} мкм"
-                    ),
+                    "value": f"{core_area:.1f} мкм², диаметр {core_d:.1f} мкм",
+                    "params": {"area": f"{core_area:.1f}", "diameter": f"{core_d:.1f}"},
                 },
-                {"label": "Высота ядра", "value": _nm(float(cell.get("core_height_um") or 0))},
                 {
+                    "key": "coreHeight",
+                    "label": "Высота ядра",
+                    "value": _nm(float(cell.get("core_height_um") or 0)),
+                    "params": {"height": f"{float(cell.get('core_height_um') or 0) * 1000:.0f}"},
+                },
+                {
+                    "key": "body",
                     "label": "Тело",
                     "value": (
                         f"{body_area:.1f} мкм², высота краёв "
                         f"{_nm(float(cell.get('periphery_height_um') or 0))}"
                     ),
+                    "params": {
+                        "area": f"{body_area:.1f}",
+                        "edge": f"{float(cell.get('periphery_height_um') or 0) * 1000:.0f}",
+                    },
                 },
                 {
+                    "key": "spread" if spread >= 1.2 else "compact",
                     "label": "Распластанность",
                     "value": (
                         f"тело в {spread:.1f} раза больше ядра, ядро {core_frac * 100:.0f} % площади"
                         if spread >= 1.2
                         else f"клетка компактная, ядро {core_frac * 100:.0f} % площади"
                     ),
+                    "params": {"ratio": f"{spread:.1f}", "fraction": f"{core_frac * 100:.0f}"},
                 },
             ],
         },
@@ -1339,21 +1383,28 @@ def _report_sections(cell: dict, summary: dict) -> list[dict]:
     fibers = float(cell.get("fiber_coherence") or 0.0)
     fiber_rows = [
         {
+            "key": "coherence",
             "label": "Когерентность",
             "value": (
                 f"{fibers:.2f}, параллельных участков "
                 f"{float(cell.get('parallel_fraction') or 0) * 100:.0f} %"
             ),
+            "params": {
+                "coherence": f"{fibers:.2f}",
+                "parallel": f"{float(cell.get('parallel_fraction') or 0) * 100:.0f}",
+            },
         }
     ]
     if fibers >= 0.4:
         fiber_rows.append(
             {
+                "key": "direction",
                 "label": "Направление",
                 "value": f"{float(cell.get('fiber_angle_deg') or 0):.0f}° — пучки идут согласованно",
+                "params": {"angle": f"{float(cell.get('fiber_angle_deg') or 0):.0f}"},
             }
         )
-    sections.append({"title": "Цитоскелет", "rows": fiber_rows})
+    sections.append({"key": "cytoskeleton", "title": "Цитоскелет", "rows": fiber_rows})
 
     channel = str(cell.get("second_channel") or "")
     if channel:
@@ -1361,11 +1412,18 @@ def _report_sections(cell: dict, summary: dict) -> list[dict]:
         if _adhesion_channel(channel):
             sections.append(
                 {
+                    "key": "adhesion",
                     "title": "Адгезия к подложке",
                     "rows": [
-                        {"label": "Канал", "value": channel},
-                        {"label": "Средняя адгезия", "value": f"{adhesion:.3f} отн. ед."},
+                        {"key": "channel", "label": "Канал", "value": channel, "params": {"channel": channel}},
                         {
+                            "key": "adhesion",
+                            "label": "Средняя адгезия",
+                            "value": f"{adhesion:.3f} отн. ед.",
+                            "params": {"value": f"{adhesion:.3f}"},
+                        },
+                        {
+                            "key": "adhesionStrong" if adhesion > 0.35 else "adhesionWeak",
                             "label": "Вывод",
                             "value": (
                                 "клетка прочно прикреплена"
@@ -1379,29 +1437,46 @@ def _report_sections(cell: dict, summary: dict) -> list[dict]:
         else:
             sections.append(
                 {
+                    "key": "secondChannel",
                     "title": "Второй канал",
                     "rows": [
-                        {"label": "Канал", "value": channel},
-                        {"label": "Среднее значение", "value": f"{adhesion:.3f}"},
+                        {"key": "channel", "label": "Канал", "value": channel, "params": {"channel": channel}},
                         {
-                            "label": "Роль",
-                            "value": "уточняет край тела на плоских участках",
+                            "key": "meanValue",
+                            "label": "Среднее значение",
+                            "value": f"{adhesion:.3f}",
+                            "params": {"value": f"{adhesion:.3f}"},
                         },
+                        {"key": "role", "label": "Роль", "value": "уточняет край тела на плоских участках"},
                     ],
                 }
             )
 
     sections.append(
         {
+            "key": "environment",
             "title": "Окружение",
             "rows": [
-                {"label": "Слой", "value": str(cell.get("layer") or "—")},
                 {
+                    "key": "placement",
+                    "label": "Слой",
+                    "value": str(cell.get("layer") or "—"),
+                    "params": {
+                        "code": str(cell.get("layer_code") or "isolated"),
+                        "neighbours": str(int(cell.get("neighbours") or 0)),
+                    },
+                },
+                {
+                    "key": "cellsInFrame",
                     "label": "Клеток в кадре",
                     "value": (
                         f"{int(summary.get('cells') or 0)}, "
                         f"{'монослой' if summary.get('monolayer') else 'изолированные клетки'}"
                     ),
+                    "params": {
+                        "cells": str(int(summary.get("cells") or 0)),
+                        "monolayer": "1" if summary.get("monolayer") else "0",
+                    },
                 },
             ],
         }
@@ -1409,19 +1484,26 @@ def _report_sections(cell: dict, summary: dict) -> list[dict]:
 
     sections.append(
         {
+            "key": "state",
             "title": "Состояние",
             "rows": [
                 {
+                    "key": "status",
                     "label": "Статус",
                     "value": "живая" if cell.get("alive") else "мёртвая или повреждённая",
+                    "params": {"alive": "1" if cell.get("alive") else "0"},
                 },
                 {
+                    "key": "viability",
                     "label": "Индекс жизнеспособности",
                     "value": f"{float(cell.get('viability') or 0):.2f}",
+                    "params": {"index": f"{float(cell.get('viability') or 0):.2f}"},
                 },
                 {
+                    "key": "confidence",
                     "label": "Уверенность типа",
                     "value": f"{round(float(cell.get('confidence') or 0) * 100)} %",
+                    "params": {"percent": str(round(float(cell.get("confidence") or 0) * 100))},
                 },
             ],
         }

@@ -244,6 +244,128 @@ const PATTERNS = [
   [/^(\d+(?:[.,]\d+)?) мс$/, (m) => `${m[1]} ms`],
 ];
 
+/** Подписи отчётных строк по коду из ответа сервера. */
+const REPORT_LABELS = {
+  be: {
+    morphology: "Марфалогія", nucleusBody: "Ядро і цела", cytoskeleton: "Цытаскелет",
+    adhesion: "Адгезія да падкладкі", secondChannel: "Другі канал", environment: "Асяроддзе",
+    state: "Стан", area: "Плошча", axes: "Восі", shape: "Форма", height: "Вышыня",
+    volume: "Аб'ём", coreHeight: "Вышыня ядра", body: "Цела", spread: "Распластанасць",
+    compact: "Распластанасць", coherence: "Кагерэнтнасць", direction: "Кірунак",
+    channel: "Канал", adhesionStrong: "Выснова", adhesionWeak: "Выснова",
+    meanValue: "Сярэдняе значэнне", role: "Роля", placement: "Размяшчэнне",
+    cellsInFrame: "Клетак у кадры", status: "Статус",
+    viability: "Індэкс жыццяздольнасці", confidence: "Упэўненасць тыпу",
+  },
+  en: {
+    morphology: "Morphology", nucleusBody: "Nucleus and body", cytoskeleton: "Cytoskeleton",
+    adhesion: "Adhesion to the substrate", secondChannel: "Second channel", environment: "Environment",
+    state: "State", area: "Area", axes: "Axes", shape: "Shape", height: "Height",
+    volume: "Volume", coreHeight: "Nucleus height", body: "Body", spread: "Spreading",
+    compact: "Spreading", coherence: "Coherence", direction: "Direction",
+    channel: "Channel", adhesionStrong: "Conclusion", adhesionWeak: "Conclusion",
+    meanValue: "Mean value", role: "Role", placement: "Placement",
+    cellsInFrame: "Cells in frame", status: "Status",
+    viability: "Viability index", confidence: "Type confidence",
+  },
+};
+
+/** Значения отчётных строк по коду; числа и единицы подставляет клиент. */
+const REPORT_VALUES = {
+  be: {
+    area: "{area} мкм², перыметр {perimeter} мкм",
+    axes: "{major} × {minor} мкм, выцягнутасць {aspect}",
+    shape: "кругласць {circularity}, цэльнасць {solidity}",
+    height: "сярэдняя {mean} нм, пік {peak} нм",
+    volume: "{volume} мкм³",
+    nucleus: "{area} мкм², дыяметр {diameter} мкм",
+    coreHeight: "{height} нм",
+    body: "{area} мкм², вышыня краёў {edge} нм",
+    spread: "цела ў {ratio} раза большая за ядро, ядро займае {fraction} % плошчы",
+    compact: "клетка кампактная, ядро займае {fraction} % плошчы",
+    coherence: "{coherence}, паралельных участкаў {parallel} %",
+    direction: "{angle}° — пучкі ідуць згодна",
+    channel: "{channel}",
+    adhesion: "{value} адн. адз.",
+    adhesionStrong: "клетка трывала прымацавана",
+    adhesionWeak: "слабое прымацаванне або пачатак адмацавання",
+    meanValue: "{value}",
+    role: "удакладняе край цела на плоскіх участках",
+    cellsInFrameMonolayer: "{cells}, манапласт",
+    cellsInFrameIsolated: "{cells}, ізаляваныя клеткі",
+    statusAlive: "жывая",
+    statusDead: "мёртвая або пашкоджаная",
+    viability: "{index}",
+    confidence: "{percent} %",
+  },
+  en: {
+    area: "{area} µm², perimeter {perimeter} µm",
+    axes: "{major} × {minor} µm, elongation {aspect}",
+    shape: "roundness {circularity}, solidity {solidity}",
+    height: "mean {mean} nm, peak {peak} nm",
+    volume: "{volume} µm³",
+    nucleus: "{area} µm², diameter {diameter} µm",
+    coreHeight: "{height} nm",
+    body: "{area} µm², edge height {edge} nm",
+    spread: "body is {ratio} times larger than the nucleus, nucleus takes {fraction} % of the area",
+    compact: "compact cell, nucleus takes {fraction} % of the area",
+    coherence: "{coherence}, parallel regions {parallel} %",
+    direction: "{angle}° — fibres run in one direction",
+    channel: "{channel}",
+    adhesion: "{value} a.u.",
+    adhesionStrong: "the cell is firmly attached",
+    adhesionWeak: "weak attachment or early detachment",
+    meanValue: "{value}",
+    role: "refines the body edge on flat areas",
+    cellsInFrameMonolayer: "{cells}, monolayer",
+    cellsInFrameIsolated: "{cells}, isolated cells",
+    statusAlive: "alive",
+    statusDead: "dead or damaged",
+    viability: "{index}",
+    confidence: "{percent} %",
+  },
+};
+
+/** Значение строки окружения по коду: не зависит от русского текста сервера. */
+function placementText(params, be) {
+  const code = params?.code || "isolated";
+  const neighbours = params?.neighbours || "0";
+  if (code === "monolayer") {
+    return be ? `у манапласце, кантакт з ${neighbours} суседзямі`
+      : `in a monolayer, contact with ${neighbours} neighbours`;
+  }
+  if (code === "monolayer_isolated") {
+    return be ? "у манапласце без прамога кантакту" : "in a monolayer without direct contact";
+  }
+  return be ? "ізаляваная клетка" : "isolated cell";
+}
+
+function fillTemplate(template, params) {
+  let text = template;
+  for (const [name, value] of Object.entries(params || {})) {
+    text = text.replaceAll(`{${name}}`, String(value));
+  }
+  return text;
+}
+
+/** Текст значения отчётной строки: код → шаблон, иначе словарь фраз. */
+function rowValue(row, be) {
+  const lang = be ? "be" : "en";
+  const params = row.params || {};
+  if (row.key === "placement") return placementText(params, be);
+  if (row.key === "cellsInFrame") {
+    const key = params.monolayer === "1" ? "cellsInFrameMonolayer" : "cellsInFrameIsolated";
+    return fillTemplate(REPORT_VALUES[lang][key], params);
+  }
+  if (row.key === "status") {
+    const key = params.alive === "1" ? "statusAlive" : "statusDead";
+    return REPORT_VALUES[lang][key];
+  }
+  const template = REPORT_VALUES[lang][row.key];
+  if (template) return fillTemplate(template, params);
+  return localizeText(String(row.value ?? ""));
+}
+
 const UNIT_WORDS = [
   [/мкм³/g, "µm³"],
   [/мкм²/g, "µm²"],
@@ -321,13 +443,14 @@ export function localizeCell(cell) {
 export function localizeReport(report, cell) {
   if (!report || getLang() === "ru") return report;
   const be = getLang() === "be";
+  const labels = REPORT_LABELS[be ? "be" : "en"] || {};
   const sections = (report.sections || []).map((section) => ({
     ...section,
-    title: localizeText(section.title || ""),
+    title: labels[section.key] || localizeText(section.title || ""),
     rows: (section.rows || []).map((row) => ({
       ...row,
-      label: localizeText(row.label || ""),
-      value: localizeText(String(row.value ?? "")),
+      label: labels[row.key] || localizeText(row.label || ""),
+      value: rowValue(row, be),
     })),
   }));
   const narrative = cell

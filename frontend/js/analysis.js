@@ -285,6 +285,16 @@ export class AnalysisPanel {
     }
   }
 
+  /** Перерисовать окно и подписи после смены языка. */
+  refreshLanguage() {
+    if (!this.result) return;
+    this.render();
+    this._syncButtons();
+    if (this.statusEl) {
+      this.statusEl.textContent = this.busy ? t("analysis.running") : t("analysis.done");
+    }
+  }
+
   /** Клик по точке ИИ на карте: подсветить её в списке точек. */
   selectPoint(index) {
     const cells = this.result?.cells || [];
