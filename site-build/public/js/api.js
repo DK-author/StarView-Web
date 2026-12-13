@@ -8,6 +8,7 @@
  */
 
 import { t } from "./i18n.js";
+import { localizeServerError } from "./report-i18n.js";
 
 const DEFAULT_BACKEND = "http://127.0.0.1:8000";
 const PROBE_TIMEOUT_MS = 2500;
@@ -148,7 +149,7 @@ async function request(path, options = {}) {
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = payload && payload.detail ? payload.detail : `HTTP ${response.status}`;
-    const err = new Error(typeof detail === "string" ? detail : t("api.serverError"));
+    const err = new Error(typeof detail === "string" ? localizeServerError(detail) : t("api.serverError"));
     err.status = response.status;
     throw err;
   }

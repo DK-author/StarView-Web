@@ -7,6 +7,7 @@
  */
 import { apiBase, decodeFloat32 } from "./api.js";
 import { getLang, tl } from "./i18n.js";
+import { localizeServerError } from "./report-i18n.js";
 import { uiConfirm, uiPrompt } from "./ui-dialog.js";
 
 const TOKEN_KEY = "starview-token";
@@ -140,7 +141,7 @@ export class Account {
     }
     if (!response.ok) {
       const detail = data?.detail;
-      throw new Error(typeof detail === "string" ? detail : "Не удалось выполнить запрос");
+      throw new Error(localizeServerError(typeof detail === "string" ? detail : "Не удалось выполнить запрос"));
     }
     return data;
   }

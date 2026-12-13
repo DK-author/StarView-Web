@@ -243,6 +243,9 @@ const RU = {
   "settings.title": "Настройки",
   "settings.subtitle": "Язык и тема",
   "settings.language": "Язык",
+  "settings.language.ru": "Русский",
+  "settings.language.be": "Беларуская",
+  "settings.language.en": "English",
   "settings.theme": "Тема",
   "settings.theme.dark": "Тёмная",
   "settings.theme.light": "Светлая",
@@ -404,7 +407,7 @@ const BE = {
   "color.range": "Дыяпазон і кантраст",
 
   "empty.title": "Перацягніце файл .spm",
-  "empty.hint": "або адкрыйце адзін файл ці цэлую папку з прэв'ю",
+  "empty.hint": "або адкрыйце адзін файл ці цэлую папку з праглядамі",
   "empty.open": "Адкрыць файл",
   "empty.folder": "Папка",
   "empty.step1": "Адкрыйце .spm або папку",
@@ -586,7 +589,7 @@ const BE = {
   "gallery.search": "Пошук па імені",
       "gallery.pick": "Іншая папка",
     "gallery.reopen": "Захаваная папка",
-  "gallery.empty": "Выберыце папку — прэв'ю з'явяцца тут",
+  "gallery.empty": "Выберыце папку — прагляды з'явяцца тут",
   "gallery.hint": "Клік па картцы адкрывае файл у 3D",
   "gallery.sort": "Сартаванне",
   "gallery.sort.name": "Па імені",
@@ -640,8 +643,11 @@ const BE = {
   "help.next": "Далей",
   "help.intro": "Кароткае кіраўніцтва: што паказвае праграма і як атрымаць слушныя лікі.",
   "help.basics.title": "Пачатак працы",
-  "help.basics.body": "Націсніце «Адкрыць .spm» або перацягніце файл у акно. «Папка» адкрывае сетку прэв'ю ўсіх .spm у каталозе — картка загружае файл у сцэну. Злева спіс файлаў бягучай сесіі, каналы і палітры, справа інспектар з інструментамі. Ctrl+K адкрывае камандную палітру.",
+  "help.basics.body": "Націсніце «Адкрыць .spm» або перацягніце файл у акно. «Папка» адкрывае сетку мініяцюр усіх .spm у каталозе — картка загружае файл у сцэну. Злева спіс файлаў бягучай сесіі, каналы і палітры, справа інспектар з інструментамі. Ctrl+K адкрывае камандную палітру.",
   "help.channels.title": "Каналы",
+  "settings.language.ru": "Руская",
+  "settings.language.be": "Беларуская",
+  "settings.language.en": "Англійская",
   "help.channels.body": "Height — тапаграфія ў нм, па ёй лічацца рэльеф і шурпатасць. Height Sensor, Peak Force Error, Adhesion, Deformation, Dissipation і модулі паказваюць іншыя сігналы зонда. «Накладанне» афарбоўвае рэльеф значэннямі іншага канала, не змяняючы геаметрыю.",
   "help.view.title": "Сцэна і від",
   "help.view.body": "3D / 2D / Split пераключаюць рэжым. Мышшу круціце сцэну, колцам — маштаб, правай кнопкай — зрух. F уключае свабодны палёт: WASD, Q/E і мыш. «Дэталізацыя» задае колькасць палігонаў, «Маштаб Z» узмацняе рэльеф, «Прапорцыі Y» прыбіраюць выцягнутасць па вертыкалі. Восі можна схаваць, паказаць толькі даўжыню скана або поўныя адзнакі з адзінкамі.",
@@ -720,7 +726,7 @@ const BE = {
   "toast.offlineStatic": "Сервер апрацоўкі недаступны: загрузка .spm і аналіз працуюць толькі пры запушчаным backend. На гэтым сайце даступны прагляд інтэрфейсу.",
 
   "cmd.open": "Адкрыць файл .spm",
-  "cmd.folder": "Прагляд папкі з прэв'ю",
+  "cmd.folder": "Прагляд папкі з мініяцюрамі",
   "cmd.view3d": "Рэжым: 3D",
   "cmd.view2d": "Рэжым: 2D",
   "cmd.viewsplit": "Рэжым: Split",
@@ -997,6 +1003,9 @@ const EN = {
   "settings.title": "Settings",
   "settings.subtitle": "Language and theme",
   "settings.language": "Language",
+  "settings.language.ru": "Russian",
+  "settings.language.be": "Belarusian",
+  "settings.language.en": "English",
   "settings.theme": "Theme",
   "settings.theme.dark": "Dark",
   "settings.theme.light": "Light",
@@ -1908,22 +1917,22 @@ const EXTRA = {
     "marks.updated": "Паметка абноўлена",
     "marks.deleted": "Паметка выдалена",
     "marks.deleteConfirm": "Выдаліць паметку «{title}»?",
-    "analysis.title": "ІІ-аналіз клетак",
+         "analysis.title": "ШІ-аналіз клетак",
     "analysis.maximize": "На ўвесь экран",
     "analysis.calcCell": "Клетка для разліку",
     "analysis.mapAria": "2D-карта клетак",
-    "analysis.subtitle": "Нейрасетка вылучае контуры ўсіх клетак і разбірае кожную",
+    "analysis.subtitle": "Нейронная сетка вылучае контуры ўсіх клетак і разбірае кожную",
     "analysis.height": "Канал вышыні",
     "analysis.second": "Другі канал",
     "analysis.none": "без другога канала",
 
-    "analysis.run": "ІІ-аналіз",
+         "analysis.run": "ШІ-аналіз",
          "analysis.export": "Экспарт CSV",
      "analysis.exportGeo": "Экспарт GeoJSON",
      "analysis.deleteCell": "Выдаліць клетку",
      "analysis.undoDelete": "Адмяніць выдаленне",
      "analysis.deleted": "Клетка выдалена з разбору",
-     "analysis.transfer": "Перанесьці адзнакі на сцэну",
+     "analysis.transfer": "Перанесці адзнакі на сцэну",
      "analysis.transferred": "Контуры і кропкі перанесены на сцэну",
      "analysis.cleared": "Разметка ШІ прыбрана са сцэны",
      "analysis.clearScene": "Прыбраць адзнакі ШІ",
@@ -1937,25 +1946,25 @@ const EXTRA = {
     "analysis.noCells": "Клетак не знойдзена: паспрабуйце іншы канал вышыні.",
     "analysis.summary": "Клетак: {cells} · жывых {alive} · мёртвых {dead}",
     "analysis.meanArea": "сярэдняя плошча {area} мкм²",
-    "analysis.monolayer": "манаслой",
+    "analysis.monolayer": "манапласт",
     "analysis.isolated": "ізаляваныя клеткі",
     "analysis.cells": "Клеткі на здымку",
-    "analysis.points": "Цікавыя пункты",
+    "analysis.points": "Цікавыя кропкі",
     "analysis.rules": "Чаму так",
     "analysis.features": "Асаблівасці",
     "analysis.param.area": "Плошча",
     "analysis.param.axes": "Восі",
-    "analysis.param.aspect": "Падаўжэнне",
+    "analysis.param.aspect": "Выцягнутасць",
     "analysis.param.circularity": "Акругласць",
     "analysis.param.solidity": "Цэласнасць",
     "analysis.param.height": "Вышыня",
     "analysis.param.volume": "Аб'ём",
-    "analysis.param.fibers": "Валакна",
-    "analysis.param.protrusions": "Выпячванні",
+    "analysis.param.fibers": "Валакны",
+    "analysis.param.protrusions": "Выпінанні",
     "analysis.param.confidence": "Упэўненасць",
     "analysis.param.core": "Ядро",
     "analysis.param.spread": "Распластанасць",
-    "report.title": "Поўны справаздача ІІ",
+    "report.title": "Поўная справаздача ШІ",
     "report.reference": "Артыкул пра гэтую клетку",
     "rail.cells": "Клеткі",
     "analysis.alive": "жывая",
@@ -1966,10 +1975,10 @@ const EXTRA = {
     "analysis.field.cytoskeleton": "Цытаскелет",
     "analysis.field.confidence": "Упэўненасць",
     "analysis.fibersParallel": "паралельныя валакна ({value}, {angle}°)",
-    "analysis.fibersDisordered": "разбэшчаныя валакна ({value})",
+    "analysis.fibersDisordered": "неўпарадкаваныя валакны ({value})",
     "analysis.hint": "Клік па клетцы на карце або ў спісе — яе разбор.",
-    "analysis.warning.smallScan": "Скан малы (менш за 300 px): нейрасетка можа не знайсці клетак. Выкарыстайце большы скан або іншы канал.",
-    "cmd.analysis": "ІІ-аналіз клетак",
+    "analysis.warning.smallScan": "Скан малы (менш за 300 px): нейронная сетка можа не знайсці клетак. Выкарыстайце большы скан або іншы канал.",
+    "cmd.analysis": "ШІ-аналіз клетак",
     "library.title": "Бібліятэка",
     "library.subtitle": "Файлы на серверы: адкрыць і апублікаваць",
     "library.search": "Пошук па імені",
@@ -2557,16 +2566,18 @@ function applyRules(value, be) {
     (be ? "добрая адгезія да падкладкі" : "good adhesion to the substrate"));
   out = out.replace(/^слабая адгезия к подложке$/, () =>
     (be ? "слабая адгезія да падкладкі" : "weak adhesion to the substrate"));
-  // Объём хранилища: «27.5 МБ / 5.00 ГБ».
-  out = out.replace(/(\d)\s*(МБ|ГБ|КБ|ТБ)(?![а-яё])/g, (_, n, unit) => {
-    const map = { "МБ": "MB", "ГБ": "GB", "КБ": "KB", "ТБ": "TB" };
-    return `${n} ${map[unit]}`;
-  });
-  // Единицы: научные подписи остаются с теми же числами.
-  out = out.replace(/(^|[\s(·])(мкм³|мкм²|мкм|нм|мс)(?=[\s),.;·]|$)/g, (_, pre, unit) => {
-    const map = { "мкм³": "µm³", "мкм²": "µm²", "мкм": "µm", "нм": "nm", "мс": "ms" };
-    return `${pre}${map[unit]}`;
-  });
+  // Единицы и объём хранилища переводим только для английского:
+  // в белорусском остаются метрические обозначения «нм», «мкм²», «МБ».
+  if (!be) {
+    out = out.replace(/(\d)\s*(МБ|ГБ|КБ|ТБ)(?![а-яё])/g, (_, n, unit) => {
+      const map = { "МБ": "MB", "ГБ": "GB", "КБ": "KB", "ТБ": "TB" };
+      return `${n} ${map[unit]}`;
+    });
+    out = out.replace(/(^|[\s(·])(мкм³|мкм²|мкм|нм|мс)(?=[\s),.;·]|$)/g, (_, pre, unit) => {
+      const map = { "мкм³": "µm³", "мкм²": "µm²", "мкм": "µm", "нм": "nm", "мс": "ms" };
+      return `${pre}${map[unit]}`;
+    });
+  }
   return out;
 }
 

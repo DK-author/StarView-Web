@@ -15,6 +15,7 @@
  */
 
 import { t, tl, getLang } from "./i18n.js";
+import { localizeCell, localizeReport, localizeText, cellSummary } from "./report-i18n.js";
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -343,30 +344,27 @@ export class AnalysisPanel {
     }
 
     const cell = cells[Math.min(this.selected, cells.length - 1)];
+    // Показ на текущем языке: тип, особенности, правила и точки приходят
+    // с сервера по-русски, клиент переводит их по словарю и шаблонам.
+    const view = localizeCell(cell);
 
     // Карточка выбранной клетки.
     const card = node("div", "analysis-cell-card");
     const cardHead = node("div", "analysis-card-head");
     cardHead.append(
       node("span", "analysis-cell-num", String(this.selected + 1)),
-      node("strong", null, cell.type_label || "—"),
+      node("strong", null, view.type_label
+        ? view.type_label.charAt(0).toUpperCase() + view.type_label.slice(1)
+        : "—"),
       node("span", "badge", cell.alive ? t("analysis.alive") : t("analysis.dead")),
     );
     card.append(cardHead);
     // Длинное описание сервер собирает по-русски. Для be/en показываем ту же
     // сводку короткой фразой на текущем языке: чисел и состояния достаточно,
     // а русский абзац в переводе не остаётся.
-    const short = getLang() !== "ru";
-    const cap = (value) => (value ? value.charAt(0).toUpperCase() + value.slice(1) : value);
-    const description = short
-      ? t("analysis.descShort", {
-        type: cap(tl(cell.type_label || "")),
-        area: Number(cell.area_um2 || 0).toFixed(1),
-        axes: `${Number(cell.major_axis_um || 0).toFixed(1)} × ${Number(cell.minor_axis_um || 0).toFixed(1)}`,
-        height: Math.round(Number(cell.mean_height_um || 0) * 1000),
-        state: cap(cell.alive ? t("analysis.alive") : t("analysis.dead")),
-      })
-      : tl(cell.description || "");
+    const description = getLang() === "ru"
+      ? tl(cell.description || "")
+      : cellSummary(cell);
     card.append(node("p", "analysis-text", description));
 
     const grid = node("div", "analysis-params");
@@ -397,15 +395,15 @@ export class AnalysisPanel {
     }
     card.append(grid);
 
-    const features = Array.isArray(cell.features) ? cell.features : [];
+    const features = Array.isArray(view.features) ? view.features : [];
     if (features.length) {
       const block = node("div", "analysis-features");
       block.append(node("span", "analysis-key", t("analysis.features")));
-      for (const feature of features) block.append(node("span", "analysis-chip", tl(feature)));
+      for (const feature of features) block.append(node("span", "analysis-chip", feature));
       card.append(block);
     }
 
-    const points = cell.points || [];
+    const points = view.points || [];
     if (points.length) {
       const block = node("div", "analysis-points");
       block.append(node("span", "analysis-key", t("analysis.points")));
@@ -428,19 +426,19 @@ export class AnalysisPanel {
       card.append(block);
     }
 
-    if (cell.rules?.length) {
+    if (view.rules?.length) {
       const rules = node("details", "analysis-rules");
       rules.append(node("summary", null, t("analysis.rules")));
       const list = node("ul", "analysis-rule-list");
-      for (const rule of [...cell.rules, ...(cell.viability_rules || [])]) {
-        list.append(node("li", null, tl(rule)));
+      for (const rule of [...view.rules, ...(view.viability_rules || [])]) {
+        list.append(node("li", null, rule));
       }
       rules.append(list);
       card.append(rules);
     }
     const report = cell.report || result.report;
     if (report?.sections?.length || report?.narrative?.length) {
-      card.append(this._renderReport(report));
+      card.append(this._renderReport(localizeReport(report, cell)));
     }
     const footer = node("div", "analysis-card-actions");
     const remove = node("button", "btn dangerous small", t("analysis.deleteCell"));
@@ -459,7 +457,7 @@ export class AnalysisPanel {
         button.classList.toggle("active", index === Math.min(this.selected, cells.length - 1));
         button.append(
           node("span", "analysis-cell-num", String(index + 1)),
-          node("span", "analysis-cell-name", item.type_label || ""),
+          node("span", "analysis-cell-name", localizeText(item.type_label || "")),
           node(
             "span",
             "analysis-cell-meta",
