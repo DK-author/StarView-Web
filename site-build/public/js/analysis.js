@@ -14,7 +14,7 @@
  * убраны — параметры подбираются автоматически.
  */
 
-import { t, tl } from "./i18n.js";
+import { t, tl, getLang } from "./i18n.js";
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -353,7 +353,21 @@ export class AnalysisPanel {
       node("span", "badge", cell.alive ? t("analysis.alive") : t("analysis.dead")),
     );
     card.append(cardHead);
-    card.append(node("p", "analysis-text", tl(cell.description || "")));
+    // Длинное описание сервер собирает по-русски. Для be/en показываем ту же
+    // сводку короткой фразой на текущем языке: чисел и состояния достаточно,
+    // а русский абзац в переводе не остаётся.
+    const short = getLang() !== "ru";
+    const cap = (value) => (value ? value.charAt(0).toUpperCase() + value.slice(1) : value);
+    const description = short
+      ? t("analysis.descShort", {
+        type: cap(tl(cell.type_label || "")),
+        area: Number(cell.area_um2 || 0).toFixed(1),
+        axes: `${Number(cell.major_axis_um || 0).toFixed(1)} × ${Number(cell.minor_axis_um || 0).toFixed(1)}`,
+        height: Math.round(Number(cell.mean_height_um || 0) * 1000),
+        state: cap(cell.alive ? t("analysis.alive") : t("analysis.dead")),
+      })
+      : tl(cell.description || "");
+    card.append(node("p", "analysis-text", description));
 
     const grid = node("div", "analysis-params");
     const params = [
@@ -533,6 +547,35 @@ export class AnalysisPanel {
         ctx.fillText(String(index + 1), x, y + 0.5);
       }
     });
+
+    // Интерактивные точки выбранной клетки: пик, впадина, адгезия, волокна,
+    // выпячивание. Клик по ромбу выбирает точку в списке разбора.
+    const activeCell = cells[Math.min(this.selected, cells.length - 1)];
+    const points = activeCell?.points || [];
+    points.forEach((point, index) => {
+      if (!Number.isFinite(point.col) || !Number.isFinite(point.row)) return;
+      const x = drawX + point.col * sx;
+      const y = drawY + point.row * sy;
+      const active = index === this.selectedPoint;
+      const color = point.key === "protrusion" ? "#e7bb70" : "#5ee9c6";
+      if (active) {
+        ctx.fillStyle = "rgba(95, 233, 198, 0.28)";
+        ctx.beginPath();
+        ctx.arc(x, y, Math.round(13 * dpr), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const size = Math.round((active ? 6.5 : 5.5) * dpr);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = color;
+      ctx.fillRect(-size / 2, -size / 2, size, size);
+      ctx.restore();
+      ctx.fillStyle = "#101512";
+      ctx.font = `600 ${Math.round(7.5 * dpr)}px ui-monospace, monospace`;
+      ctx.fillText(String(index + 1), x, y + 0.5);
+      ctx.font = `600 ${Math.round(10 * dpr)}px ui-monospace, monospace`;
+    });
     ctx.restore();
   }
 
@@ -552,6 +595,22 @@ export class AnalysisPanel {
       col: ((px - box.x) / box.width) * cols,
       row: ((py - box.y) / box.height) * rows,
     };
+    // Сначала точки выбранной клетки: они лежат поверх контура.
+    const active = cells[Math.min(this.selected, cells.length - 1)];
+    const points = active?.points || [];
+    const tolerance = (12 * box.dpr) / Math.max(1, box.width);
+    for (let i = points.length - 1; i >= 0; i -= 1) {
+      const mark = points[i];
+      if (!Number.isFinite(mark.col) || !Number.isFinite(mark.row)) continue;
+      const dx = (point.col - mark.col) / Math.max(1, cols);
+      const dy = (point.row - mark.row) / Math.max(1, rows);
+      if (Math.hypot(dx, dy) <= tolerance) {
+        this.selectedPoint = i;
+        this.onPointSelect?.(i);
+        this.render();
+        return;
+      }
+    }
     for (let i = cells.length - 1; i >= 0; i -= 1) {
       const contour = Array.isArray(cells[i].contour) ? cells[i].contour : [];
       if (contour.length < 3) continue;

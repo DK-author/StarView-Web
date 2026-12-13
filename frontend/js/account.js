@@ -272,7 +272,9 @@ export class Account {
     }
     const label = document.getElementById("hub-workspace-label");
     const kind = document.getElementById("hub-workspace-kind");
-    if (label) label.textContent = this.workspace.name;
+    // «Личная библиотека» хранится по-русски и переводится при выводе;
+    // названия лабораторий и классов остаются как их задал владелец.
+    if (label) label.textContent = this.workspace.kind === "personal" ? tl(this.workspace.name) : this.workspace.name;
     if (kind) {
       kind.textContent = this.workspace.kind === "personal" ? "" :
         this.workspace.kind === "lab" ? "[ LAB ]" : "[ CLASS ]";
@@ -292,8 +294,8 @@ export class Account {
       const item = node("button", "hub-menu-item");
       item.type = "button";
       const mark = entry.kind === "personal" ? "●" : entry.kind === "LAB" ? "LAB" : "CLASS";
-      item.append(node("span", "hub-menu-mark", mark), node("span", "hub-menu-text", entry.name));
-      if (entry.role) item.append(node("span", "hub-menu-role", ROLE_TITLES[entry.role] || entry.role));
+      item.append(node("span", "hub-menu-mark", mark), node("span", "hub-menu-text", tl(entry.name)));
+      if (entry.role) item.append(node("span", "hub-menu-role", tl(ROLE_TITLES[entry.role] || entry.role)));
       item.classList.toggle("active", this.workspace.kind === entry.kind.toLowerCase() &&
         (this.workspace.id || null) === (entry.id || null));
       item.addEventListener("click", () => {
@@ -309,8 +311,8 @@ export class Account {
     }
     const foot = node("div", "hub-menu-foot");
     foot.append(
-      button("+ Создать группу", "hub-btn small", () => { menu.remove(); this.openGroupActions("create"); }),
-      button("Войти по коду", "hub-btn small", () => { menu.remove(); this.openGroupActions("join"); }),
+      button(`+ ${tl("Создать группу")}`, "hub-btn small", () => { menu.remove(); this.openGroupActions("create"); }),
+      button(tl("Войти по коду"), "hub-btn small", () => { menu.remove(); this.openGroupActions("join"); }),
     );
     menu.append(foot);
     this._popup(menu, document.getElementById("hub-workspace-button"));
@@ -348,6 +350,16 @@ export class Account {
     menu.style.position = "fixed";
     menu.style.top = `${rect.bottom + 6}px`;
     menu.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`;
+    // Меню не должно уезжать за край экрана на телефоне: считаем фактический
+    // левый край после расстановки и прижимаем его к отступу 8 px.
+    const box = menu.getBoundingClientRect();
+    if (box.left < 8) {
+      menu.style.right = "auto";
+      menu.style.left = "8px";
+    }
+    if (box.width > window.innerWidth - 16) {
+      menu.style.maxWidth = `${window.innerWidth - 16}px`;
+    }
     const close = (event) => {
       if (menu.contains(event.target)) return;
       menu.remove();
@@ -699,8 +711,9 @@ export class Account {
     main.innerHTML = "";
 
     const head = node("div", "hub-space-head");
-    head.append(node("strong", null, this.workspace.name));
-    const kindBadge = this.workspace.kind === "personal" ? "ЛИЧНАЯ" : this.workspace.kind === "lab" ? "LAB" : "CLASS";
+    head.append(node("strong", null,
+      this.workspace.kind === "personal" ? tl(this.workspace.name) : this.workspace.name));
+    const kindBadge = this.workspace.kind === "personal" ? tl("ЛИЧНАЯ") : this.workspace.kind === "lab" ? "LAB" : "CLASS";
     head.append(badge(kindBadge, this.workspace.kind === "class" ? "warn" : "accent"));
     if (this.workspace.id) {
       head.append(button("⚙ Настройки группы", "hub-btn small", () => this.openGroupSettings()));
@@ -798,7 +811,7 @@ export class Account {
       main.append(grid);
     }
 
-    const quota = this.user ? `Квота: ${fmtBytes(this.user.storage_used_bytes)} / ${fmtBytes(this.user.storage_quota_bytes)}` : "";
+    const quota = this.user ? `${tl("Квота")}: ${fmtBytes(this.user.storage_used_bytes)} / ${fmtBytes(this.user.storage_quota_bytes)}` : "";
     this._status(main, `${files.length} файл(ов) · ${quota}`);
   }
 

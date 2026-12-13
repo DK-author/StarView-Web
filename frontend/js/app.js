@@ -1785,6 +1785,10 @@ function applyLanguage(code) {
 
   applyStatic();
   document.title = t("app.title");
+  // Динамические подписи (палитры, каналы, файлы) пересобираются на новом языке.
+  renderPalettes?.();
+  renderChannels?.();
+  renderFileList?.();
   renderHelp();
   if (offlineBannerKey && el.offlineBanner && !el.offlineBanner.hidden) {
     el.offlineBannerText.textContent = t(offlineBannerKey);
@@ -3055,8 +3059,12 @@ async function boot() {
     onPoints: (points) => {
       map.setMarkers(points);
       surface?.setMarkers(points);
+      syncAiClear?.();
     },
-    onCells: (cells) => map.setCells(cells),
+    onCells: (cells) => {
+      map.setCells(cells);
+      syncAiClear?.();
+    },
     onSelect: (index) => map.setSelectedCell(index),
     onResult: () => syncCellParams(),
     onClear: () => {
@@ -3064,8 +3072,19 @@ async function boot() {
       map.setMarkers([]);
       surface?.setMarkers([]);
       surface?.setSelectedMarker(-1);
+      syncAiClear?.();
     },
     toast: showToast,
+  });
+  // Отметки ИИ можно снять прямо со сцены: кнопка видна, пока есть разметка.
+  function syncAiClear() {
+    const button = $("ai-clear-btn");
+    if (!button) return;
+    button.hidden = !(map?.markers?.length || map?.cells?.length);
+  }
+  $("ai-clear-btn")?.addEventListener("click", () => {
+    analysisPanel?.clearScene?.();
+    syncAiClear();
   });
   // Клик по точке ИИ на 2D или 3D: подсветка и подпись.
   map.onMarkerClick = (mark, index) => {

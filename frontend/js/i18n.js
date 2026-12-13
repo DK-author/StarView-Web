@@ -1490,7 +1490,9 @@ const EXTRA = {
      "analysis.transfer": "Перенести отметки на сцену",
      "analysis.transferred": "Контуры и точки перенесены на сцену",
      "analysis.cleared": "Разметка ИИ убрана со сцены",
+     "analysis.clearScene": "Убрать отметки ИИ",
      "analysis.previewHint": "Нажмите на клетку, чтобы увидеть её разбор",
+     "analysis.descShort": "{type}: {area} мкм², {axes} мкм, высота {height} нм. {state}.",
 
     "analysis.running": "Анализ изображения…",
     "analysis.done": "Готово",
@@ -1924,7 +1926,9 @@ const EXTRA = {
      "analysis.transfer": "Перанесьці адзнакі на сцэну",
      "analysis.transferred": "Контуры і кропкі перанесены на сцэну",
      "analysis.cleared": "Разметка ШІ прыбрана са сцэны",
+     "analysis.clearScene": "Прыбраць адзнакі ШІ",
      "analysis.previewHint": "Націсніце на клетку, каб убачыць яе разбор",
+     "analysis.descShort": "{type}: {area} мкм², {axes} мкм, вышыня {height} нм. {state}.",
 
     "analysis.running": "Аналіз выявы…",
     "analysis.done": "Гатова",
@@ -2358,7 +2362,9 @@ const EXTRA = {
      "analysis.transfer": "Send marks to the scene",
      "analysis.transferred": "Contours and points moved to the scene",
      "analysis.cleared": "AI overlay removed from the scene",
+     "analysis.clearScene": "Remove AI marks",
      "analysis.previewHint": "Click a cell to see its breakdown",
+     "analysis.descShort": "{type}: {area} µm², {axes} µm, height {height} nm. {state}.",
 
     "analysis.running": "Analysing image…",
     "analysis.done": "Done",

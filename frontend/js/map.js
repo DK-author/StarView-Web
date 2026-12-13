@@ -368,9 +368,17 @@ export class MapView {
     const parent = overlay.offsetParent;
     const rect = this.canvas.getBoundingClientRect();
     if (parent) {
-      const parentRect = parent.getBoundingClientRect();
-      overlay.style.left = `${rect.left - parentRect.left}px`;
-      overlay.style.top = `${rect.top - parentRect.top}px`;
+      // offsetLeft/offsetTop не зависят от прокрутки контейнера. Координаты
+      // через getBoundingClientRect менялись при каждом скролле, и векторный
+      // слой «съезжал» с карты при увеличении 2D.
+      const aligned = this.canvas.offsetParent === parent;
+      const parentRect = aligned ? null : parent.getBoundingClientRect();
+      overlay.style.left = aligned
+        ? `${this.canvas.offsetLeft}px`
+        : `${rect.left - parentRect.left}px`;
+      overlay.style.top = aligned
+        ? `${this.canvas.offsetTop}px`
+        : `${rect.top - parentRect.top}px`;
       overlay.style.width = `${rect.width}px`;
       overlay.style.height = `${rect.height}px`;
     }
