@@ -3230,3 +3230,4 @@ function enableMovableDialogs() {
   });
 }
 enableMovableDialogs();
+applyLanguage(prefs.lang);
