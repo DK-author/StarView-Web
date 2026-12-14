@@ -422,7 +422,7 @@ export class AnalysisPanel {
         const chip = node(
           "button",
           "analysis-point",
-          `${index + 1}. ${point.label}${Number.isFinite(point.value) ? ` · ${point.value}` : ""}`,
+          `${index + 1}. ${tl(point.label)}${Number.isFinite(point.value) ? ` · ${point.value}` : ""}`,
         );
         chip.type = "button";
         chip.classList.toggle("active", index === this.selectedPoint);
@@ -698,15 +698,15 @@ export class AnalysisPanel {
     const cells = this.result?.cells || [];
     if (!cells.length) return;
     const header = [
-      "#", "Тип", "Живая", "Площадь, мкм²", "Большая ось, мкм", "Малая ось, мкм",
-      "Удлинение", "Округлость", "Цельность", "Высота, нм", "Объём, мкм³",
-      "Когерентность волокон", "Угол волокон, °", "Выпячивания", "Уверенность, %",
-      "Особенности",
+      "#", tl("Тип"), tl("Живая"), tl("Площадь, мкм²"), tl("Большая ось, мкм"), tl("Малая ось, мкм"),
+      tl("Удлинение"), tl("Округлость"), tl("Цельность"), tl("Высота, нм"), tl("Объём, мкм³"),
+      tl("Когерентность волокон"), tl("Угол волокон, °"), tl("Выпячивания"), tl("Уверенность, %"),
+      tl("Особенности"),
     ];
     const rows = cells.map((cell, index) => [
       index + 1,
       cell.type_label || "",
-      cell.alive ? tl("живая") : tl("мёртвая"),
+      cell.alive ? tl(tl("живая")) : tl(tl("мёртвая")),
       Number(cell.area_um2 || 0).toFixed(2),
       Number(cell.major_axis_um || 0).toFixed(2),
       Number(cell.minor_axis_um || 0).toFixed(2),

@@ -105,6 +105,7 @@ export class MapView {
 
     this.canvas.style.width = `${Math.max(1, Math.floor(width * this.zoom))}px`;
     this.canvas.style.height = `${Math.max(1, Math.floor(height * this.zoom))}px`;
+    void this.canvas.offsetHeight;
     this.drawOverlay();
     this.onZoom?.(this.zoom);
   }
@@ -368,6 +369,10 @@ export class MapView {
     const parent = overlay.offsetParent;
     const rect = this.canvas.getBoundingClientRect();
     if (parent) {
+      // Принудительный reflow: после изменения размера холста при масштабе
+      // flex-центрирование обновляет offsetLeft/offsetTop не синхронно,
+      // и overlay «съезжал» с карты. Чтение offsetHeight форсирует расчёт.
+      void this.canvas.offsetHeight;
       // offsetLeft/offsetTop не зависят от прокрутки контейнера. Координаты
       // через getBoundingClientRect менялись при каждом скролле, и векторный
       // слой «съезжал» с карты при увеличении 2D.

@@ -94,10 +94,10 @@ function box({ title, text, label, value, placeholder, ok, cancel, danger, withI
   });
 }
 
-export function uiConfirm({ title = "Подтвердите действие", text = "", ok = "Удалить", cancel = "Отмена", danger = true } = {}) {
+export function uiConfirm({ title = tl("Подтвердите действие"), text = "", ok = tl("Удалить"), cancel = tl("Отмена"), danger = true } = {}) {
   return box({ title, text, ok, cancel, danger, withInput: false });
 }
 
-export function uiPrompt({ title = "Введите значение", label = "", value = "", placeholder = "", ok = "Сохранить", cancel = "Отмена" } = {}) {
+export function uiPrompt({ title = tl("Введите значение"), label = "", value = "", placeholder = "", ok = tl("Сохранить"), cancel = tl("Отмена") } = {}) {
   return box({ title, label, value, placeholder, ok, cancel, danger: false, withInput: true });
 }

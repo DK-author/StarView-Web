@@ -752,34 +752,34 @@ export class SurfaceAnalysisPanel {
     if (!this.result) return;
     let rows = [];
     if (this.tab === "bearing") {
-      rows = [["Доля площади, %", "Высота", "Глубина"]];
+      rows = [[tl("Доля площади, %"), tl("Высота"), tl("Глубина")]];
       for (const level of this.result.levels || []) {
         rows.push([level.percent, level.height, level.depth]);
       }
       rows.push([]);
-      rows.push(["Доля площади, %", "Высота"]);
+      rows.push([tl("Доля площади, %"), tl("Высота")]);
       for (const point of this.result.curve || []) rows.push(point);
     } else if (this.tab === "psd") {
-      rows = [["Частота", "PSD"]];
+      rows = [[tl("Частота"), "PSD"]];
       (this.result.freqs || []).forEach((freq, index) => {
         rows.push([freq, this.result.psd[index]]);
       });
     } else if (this.tab === "depth") {
-      rows = [["Высота", "Точек"]];
+      rows = [[tl("Высота"), tl("Точек")]];
       (this.result.bins || []).forEach((center, index) => {
         rows.push([center, this.result.counts?.[index] ?? 0]);
       });
       rows.push([]);
-      rows.push(["Глубина", this.result.depth ?? ""]);
-      rows.push(["Ширина", this.result.width ?? ""]);
-      for (const peak of this.result.peaks || []) rows.push(["Пик", peak.height, peak.count]);
+      rows.push([tl("Глубина"), this.result.depth ?? ""]);
+      rows.push([tl("Ширина"), this.result.width ?? ""]);
+      for (const peak of this.result.peaks || []) rows.push([tl("Пик"), peak.height, peak.count]);
     } else if (this.tab === "particles") {
-      rows = [["#", "Площадь, мкм²", "Диаметр, мкм", "Средняя высота", "Максимум", "Край"]];
+      rows = [["#", tl("Площадь, мкм²"), tl("Диаметр, мкм"), tl("Средняя высота"), tl("Максимум"), tl("Край")]];
       for (const item of this.result.particles || []) {
         rows.push([item.index, item.area_um2, item.diameter_um, item.mean_height, item.max_height, item.boundary ? 1 : 0]);
       }
     } else {
-      rows = [["Спайки", this.result.spikes], ["Сбойные строки", (this.result.bad_rows || []).join(" ")]];
+      rows = [[tl("Спайки"), this.result.spikes], [tl("Сбойные строки"), (this.result.bad_rows || []).join(" ")]];
     }
 
     const csv = rows

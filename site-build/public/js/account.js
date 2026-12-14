@@ -6,7 +6,7 @@
  * разрешено набором capabilities.
  */
 import { apiBase, decodeFloat32 } from "./api.js";
-import { getLang, tl } from "./i18n.js";
+import { getLang, t, tl } from "./i18n.js";
 import { localizeServerError } from "./report-i18n.js";
 import { uiConfirm, uiPrompt } from "./ui-dialog.js";
 
@@ -77,10 +77,10 @@ function select(options, value = "") {
 
 function fmtBytes(value) {
   const size = Number(value) || 0;
-  if (size >= 1024 ** 3) return tl(`${(size / 1024 ** 3).toFixed(2)} ГБ`);
-  if (size >= 1024 ** 2) return tl(`${(size / 1024 ** 2).toFixed(1)} МБ`);
-  if (size >= 1024) return tl(`${(size / 1024).toFixed(0)} КБ`);
-  return tl(`${size} Б`);
+  if (size >= 1024 ** 3) return tl(`${(size / 1024 ** 3).toFixed(2)} ${tl("ГБ")}`);
+  if (size >= 1024 ** 2) return tl(`${(size / 1024 ** 2).toFixed(1)} ${tl("МБ")}`);
+  if (size >= 1024) return tl(`${(size / 1024).toFixed(0)} ${tl("КБ")}`);
+  return `${size} ${tl("Б")}`;
 }
 
 const DATE_LOCALES = { ru: "ru-RU", be: "be-BY", en: "en-GB" };
@@ -141,7 +141,8 @@ export class Account {
     }
     if (!response.ok) {
       const detail = data?.detail;
-      throw new Error(localizeServerError(typeof detail === "string" ? detail : "Не удалось выполнить запрос"));
+      throw new Error(localizeServerError(typeof detail === "string" ? detail : tl("Не удалось выполнить запрос")));
+
     }
     return data;
   }
@@ -220,16 +221,16 @@ export class Account {
     if (this._uploadBusy) return;
     const spm = files.filter((file) => file.name.toLowerCase().endsWith(".spm"));
     if (!spm.length) {
-      this._toast("Только файлы .spm", "error");
+      this._toast(tl("Только файлы .spm"), "error");
       return;
     }
     this._uploadBusy = true;
-    const uploadBtn = [...document.querySelectorAll("button")].find((btn) => btn.textContent?.trim() === "+ Загрузить .spm");
+    const uploadBtn = document.querySelector(".lib-upload-btn");
     if (uploadBtn) uploadBtn.disabled = true;
     let saved = 0;
     try {
       for (const [index, file] of spm.entries()) {
-        this._toast(`Загрузка ${index + 1}/${spm.length}: ${file.name}`);
+        this._toast(t("Загрузка {n}/{total}: {name}", { n: index + 1, total: spm.length, name: file.name }));
         const form = new FormData();
         form.append("file", file);
         const session = await this.api("/api/upload", { method: "POST", body: form });
@@ -248,7 +249,7 @@ export class Account {
         saved += 1;
       }
       if (this._libMain) await this._reloadLibrary();
-      this._toast(`Добавлено в библиотеку: ${saved}`, "success");
+      this._toast(t("Добавлено в библиотеку: {count}", { count: saved }), "success");
     } catch (error) {
       this._toast(error.message, "error");
       if (this._libMain) await this._reloadLibrary();
@@ -263,7 +264,7 @@ export class Account {
   render() {
     const el = this.elements;
     document.body.dataset.workspaceKind = this.workspace.kind;
-    const name = this.user ? this.user.display_name : "Войти";
+    const name = this.user ? this.user.display_name : tl("Войти");
     if (el.name) el.name.textContent = tl(name);
     if (el.avatar) {
       el.avatar.innerHTML = "";
@@ -308,7 +309,8 @@ export class Account {
     add({ kind: "personal", name: "Личная библиотека", id: null, role: "personal" });
     for (const workspace of this.contexts.workspaces || []) add(workspace);
     if (!this.user) {
-      menu.append(node("p", "hub-menu-note", "Войдите, чтобы открыть группы"));
+      menu.append(node("p", "hub-menu-note", tl("Войдите, чтобы открыть группы")));
+
     }
     const foot = node("div", "hub-menu-foot");
     foot.append(
@@ -333,9 +335,9 @@ export class Account {
         const element = button(label, "hub-menu-item", () => { menu.remove(); action(); });
         menu.append(element);
       };
-      item("Мой профиль и ORCID", () => this.openProfile("profile"));
-      item("Настройки аккаунта", () => this.openProfile("settings"));
-      item("Выйти", () => this.logout());
+      item(tl("Мой профиль и ORCID"), () => this.openProfile("profile"));
+      item(tl("Настройки аккаунта"), () => this.openProfile("settings"));
+      item(tl("Выйти"), () => this.logout());
     } else {
       menu.append(button("Войти", "hub-menu-item", () => { menu.remove(); this.openAuth("login"); }));
       menu.append(button("Регистрация", "hub-menu-item", () => { menu.remove(); this.openAuth("register"); }));
@@ -514,7 +516,7 @@ export class Account {
         this.user = data.user;
         await this._reload();
         this.close();
-        this._toast("Вы вошли в аккаунт", "success");
+        this._toast(tl("Вы вошли в аккаунт"), "success");
         this.callbacks.onAuthChange?.(this.user);
         if (after === "save") this.saveCurrentSession();
         if (after === "library") this.openLibrary();
@@ -564,7 +566,7 @@ export class Account {
     this.lib.scope = "all";
     this.render();
     this.callbacks.onWorkspace?.({ kind, id, name });
-    this._toast(`Пространство: ${name}`);
+    this._toast(t("Пространство: {name}", { name }));
   }
 
   openGroupActions(tab = "create") {
@@ -621,7 +623,7 @@ export class Account {
           await this._reload();
           this.close();
           this.setWorkspace(workspace.kind.toLowerCase(), workspace.id, workspace.name);
-          this._toast(`Группа «${workspace.name}» создана`, "success");
+          this._toast(t("Группа «{name}» создана", { name: workspace.name }), "success");
         } catch (error) { this._error(body, error.message); }
       });
       return;
@@ -654,7 +656,7 @@ export class Account {
         await this._reload();
         this.close();
         this.setWorkspace(workspace.kind.toLowerCase(), workspace.id, workspace.name);
-        this._toast("Вы вошли в группу", "success");
+        this._toast(tl("Вы вошли в группу"), "success");
       } catch (error) { this._error(body, error.message); }
     });
   }
@@ -783,7 +785,7 @@ export class Account {
       this.lib.view = this.lib.view === "grid" ? "table" : "grid";
       this._renderLibrary();
     });
-    const upload = button("+ Загрузить .spm", "hub-btn primary", () => {
+         const upload = button("+ Загрузить .spm", "hub-btn primary lib-upload-btn", () => {
       document.getElementById("library-input")?.click();
     });
     const uploadFolder = button("📁 Папка", "hub-btn", () => {
@@ -839,7 +841,7 @@ export class Account {
       const row = node("tr");
       row.append(node("td", "hub-mono", file.filename));
       row.append(node("td", "hub-mono", `${file.cols}×${file.rows}`));
-      row.append(node("td", "hub-mono", file.scale ? `${file.scale.toFixed(2)} нм/px` : "—"));
+      row.append(node("td", "hub-mono", file.scale ? `${file.scale.toFixed(2)} ${tl("нм/px")}` : "—"));
       row.append(node("td", "hub-mono", `v.${file.version}`));
       row.append(node("td", null, this._fileBadges(file)));
       const actions = node("td", "hub-row-actions");
@@ -907,7 +909,7 @@ export class Account {
       this.lib.sort = sort.value;
       close();
       this._renderLibrary();
-      this._toast("Настройки библиотеки сохранены", "success");
+      this._toast(tl("Настройки библиотеки сохранены"), "success");
     });
     body.append(form, save);
   }
@@ -990,7 +992,7 @@ export class Account {
     card.append(this._thumbCanvas(file));
     const info = node("div", "hub-card-info");
     info.append(node("strong", "hub-mono", file.filename));
-    info.append(node("span", "hub-mono dim", `${file.cols}×${file.rows} · ${file.scale ? `${file.scale.toFixed(2)} нм/px` : "масштаб ?"}`));
+    info.append(node("span", "hub-mono dim", `${file.cols}×${file.rows} · ${file.scale ? `${file.scale.toFixed(2)} ${tl("нм/px")}` : tl("масштаб ?")}`));
     info.append(this._fileBadges(file));
     card.append(info);
     const actions = node("div", "hub-card-actions");
@@ -1015,7 +1017,7 @@ export class Account {
     if (file.visibility === "public") item("Снять с публикации", async () => {
       try {
         await this.api(`/api/library/${file.id}/unpublish`, { method: "POST" });
-        this._toast("Файл снят с публикации", "success");
+        this._toast(tl("Файл снят с публикации"), "success");
         await this._reloadLibrary();
       } catch (error) { this._toast(error.message, "error"); }
     });
@@ -1058,7 +1060,7 @@ export class Account {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
-      this._toast("Файл с пометками скачан", "success");
+      this._toast(tl("Файл с пометками скачан"), "success");
     } catch (error) {
       this._toast(error.message, "error");
     }
@@ -1068,7 +1070,7 @@ export class Account {
     if (!(await uiConfirm({ title: "Удалить файл", text: `Удалить «${file.filename}»? Это действие не отменить.` }))) return;
     try {
       await this.api(`/api/library/${file.id}`, { method: "DELETE" });
-      this._toast("Файл удалён", "success");
+      this._toast(tl("Файл удалён"), "success");
       await this._reloadLibrary();
     } catch (error) { this._toast(error.message, "error"); }
   }
@@ -1079,7 +1081,7 @@ export class Account {
     if (!this.requireAuth("save")) return;
     const file = this.callbacks.getFile?.() || {};
     if (!file.sessionId) {
-      this._toast("Сначала откройте файл .spm", "error");
+      this._toast(tl("Сначала откройте файл .spm"), "error");
       return;
     }
     try {
@@ -1094,7 +1096,7 @@ export class Account {
       });
       this.file = { ...file, libraryId: record.id };
       this.callbacks.onSaved?.(record);
-      this._toast(`Сохранено в библиотеку как v.0 Raw`, "success");
+      this._toast(tl("Сохранено в библиотеку как v.0 Raw"), "success");
       this.callbacks.onAuthChange?.(this.user);
     } catch (error) {
       this._toast(error.message, "error");
@@ -1111,7 +1113,7 @@ export class Account {
       });
       this.file = { ...(this.file || {}), libraryId: record.id };
       this.callbacks.onClaimed?.(record);
-      this._toast("Скан сохранён в личную библиотеку", "success");
+      this._toast(tl("Скан сохранён в личную библиотеку"), "success");
       await this._reload();
     } catch { /* гость мог не хотеть сохранять — молча пропускаем */ }
   }
@@ -1214,7 +1216,7 @@ export class Account {
         method: "POST",
         body: { workspace_kind: this.workspace.kind, workspace_id: this.workspace.id },
       });
-      this._toast(`Клонировано: ${copy.filename}`, "success");
+      this._toast(t("Клонировано: {name}", { name: copy.filename }), "success");
       if (this._libMain) await this._reloadLibrary();
     } catch (error) { this._toast(error.message, "error"); }
   }
@@ -1235,7 +1237,7 @@ export class Account {
               method: "POST", body: { file_id: file.id },
             });
             this.close();
-            this._toast("Добавлено в коллекцию", "success");
+            this._toast(tl("Добавлено в коллекцию"), "success");
           } catch (error) { this._toast(error.message, "error"); }
         }));
       }
@@ -1254,7 +1256,7 @@ export class Account {
             method: "POST", body: { file_id: file.id },
           });
           this.close();
-          this._toast("Коллекция создана", "success");
+          this._toast(tl("Коллекция создана"), "success");
         } catch (error) { this._toast(error.message, "error"); }
       });
       body.append(form);
@@ -1292,7 +1294,7 @@ export class Account {
             method: "POST",
             body: { title: titleInput.value.trim(), is_public: publicBox.checked },
           });
-          this._toast("Коллекция создана", "success");
+          this._toast(tl("Коллекция создана"), "success");
           this.openCollections();
         } catch (error) {
           submit.disabled = false;
@@ -1316,7 +1318,7 @@ export class Account {
           if (!(await uiConfirm({ title: "Удалить коллекцию", text: `Удалить «${collection.title}»?` }))) return;
           try {
             await this.api(`/api/collections/${collection.id}`, { method: "DELETE" });
-            this._toast("Коллекция удалена", "success");
+            this._toast(tl("Коллекция удалена"), "success");
             this.openCollections();
           } catch (error) { this._toast(error.message, "error"); }
         }));
@@ -1376,7 +1378,7 @@ export class Account {
           });
           workspace.code = result.code;
           img.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(result.code)}`;
-          this._toast(`Код обновлён: ${result.code}`, "success");
+          this._toast(t("Код обновлён: {code}", { code: result.code }), "success");
         } catch (error) { this._toast(error.message, "error"); }
       };
       img.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(workspace.code || "AFM-000")}`;
@@ -1404,7 +1406,7 @@ export class Account {
           const token = await this.api(`/api/workspaces/${workspace.id}/invites`, {
             method: "POST", body: { email: email.value, role: role.value },
           });
-          this._toast(`Приглашение создано. Токен: ${token.token.slice(0, 12)}…`, "success");
+          this._toast(t("Приглашение создано. Токен: {token}…", { token: token.token.slice(0, 12) }), "success");
           email.value = "";
         } catch (error) { this._toast(error.message, "error"); }
       });
@@ -1476,7 +1478,7 @@ export class Account {
             await this.api(`/api/workspaces/${workspace.id}/members/${member.user_id}/role`, {
               method: "POST", body: { role: roleSelect.value },
             });
-            this._toast("Роль изменена", "success");
+            this._toast(tl("Роль изменена"), "success");
           } catch (error) { this._toast(error.message, "error"); }
         });
         roleCell.append(roleSelect);
@@ -1526,7 +1528,7 @@ export class Account {
         });
         workspace.name = updated.name;
         await this._reload();
-        this._toast("Параметры сохранены", "success");
+        this._toast(tl("Параметры сохранены"), "success");
       } catch (error) { this._toast(error.message, "error"); }
     });
     main.append(form);
@@ -1661,7 +1663,7 @@ export class Account {
               this._loadCatalogThumb(repo.slug, file.name, thumb);
               const info = node("div", "hub-card-info");
               info.append(node("strong", "hub-mono", file.name));
-              info.append(node("span", "hub-hint", `${(file.size_bytes / 1024 / 1024).toFixed(1)} МБ`));
+                             info.append(node("span", "hub-hint", `${(file.size_bytes / 1024 / 1024).toFixed(1)} ${tl("МБ")}`));
               card.append(info);
               const actions = node("div", "hub-card-actions");
               actions.append(button("Открыть в сцене", "hub-btn small primary", async () => {
@@ -1784,7 +1786,7 @@ export class Account {
           body: { display_name: name.value, institution: institution.value, orcid_id: orcid.value, bio: bio.value },
         });
         this.render();
-        this._toast("Профиль обновлён", "success");
+        this._toast(tl("Профиль обновлён"), "success");
       } catch (error) { this._toast(error.message, "error"); }
     });
     body.append(form);
@@ -1827,7 +1829,7 @@ export class Account {
       const file = avatarInput.files?.[0];
       if (!file) return;
       if (file.size > 2 * 1024 * 1024) {
-        this._toast("Картинка больше 2 МБ", "error");
+                 this._toast(tl("Картинка больше 2 МБ"), "error");
         return;
       }
       const reader = new FileReader();
@@ -1835,7 +1837,7 @@ export class Account {
         localStorage.setItem(AVATAR_KEY, String(reader.result));
         this._paintAvatar(preview);
         this.render();
-        this._toast("Аватарка обновлена", "success");
+        this._toast(tl("Аватарка обновлена"), "success");
       };
       reader.readAsDataURL(file);
     });
@@ -1862,7 +1864,7 @@ export class Account {
         localStorage.setItem(COVER_KEY, name);
         coverRow.querySelectorAll(".hub-cover-swatch").forEach((item) => item.classList.remove("active"));
         swatch.classList.add("active");
-        this._toast("Фон профиля обновлён", "success");
+        this._toast(tl("Фон профиля обновлён"), "success");
       });
       coverRow.append(swatch);
     }
@@ -1910,7 +1912,7 @@ export class Account {
   openAnnotationDialog(point = {}) {
     if (!this.requireAuth("pin")) return;
     if (!this.file?.libraryId) {
-      this._toast("Сохраните файл в библиотеку, чтобы ставить метки", "error");
+      this._toast(tl("Сохраните файл в библиотеку, чтобы ставить метки"), "error");
       return;
     }
     const el = this.elements;
@@ -1952,7 +1954,7 @@ export class Account {
       const title = (el.annotationTitle?.value || "").trim();
       const body = (el.annotationBody?.value || "").trim();
       if (!title) {
-        this._toast("Укажите короткий заголовок", "error");
+        this._toast(tl("Укажите короткий заголовок"), "error");
         return;
       }
       try {
@@ -1975,7 +1977,7 @@ export class Account {
           this.callbacks.onAnnotationAdded?.(mark);
         }
         this.closeAnnotationDialog();
-        this._toast("Метка сохранена", "success");
+        this._toast(tl("Метка сохранена"), "success");
       } catch (error) { this._toast(error.message, "error"); }
     });
   }

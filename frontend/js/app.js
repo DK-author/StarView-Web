@@ -1265,7 +1265,7 @@ function openMarkMenu(mark, event) {
   } else {
     const note = document.createElement("span");
     note.className = "map-menu-note";
-    note.textContent = "Только автор или владелец файла может изменить пометку.";
+    note.textContent = tl("Только автор или владелец файла может изменить пометку.");
     menu.append(note);
   }
 
@@ -1327,7 +1327,7 @@ function syncCellParams() {
   cells.forEach((cell, index) => {
     const option = document.createElement("option");
     option.value = String(index);
-    option.textContent = `${index + 1}. ${cell.type_label || "клетка"}` +
+    option.textContent = `${index + 1}. ${cell.type_label || tl("клетка")}` +
       (Number.isFinite(cell.area_um2) ? ` · ${Number(cell.area_um2).toFixed(1)} мкм²` : "");
     el.cellParamsSelect.append(option);
   });
@@ -1346,7 +1346,7 @@ async function runCellParameters() {
   }
   const contour = Array.isArray(cell.contour) ? cell.contour : [];
   if (contour.length < 3) {
-    showToast("У этой клетки нет контура для расчёта", "error");
+    showToast(tl("У этой клетки нет контура для расчёта"), "error");
     return;
   }
   setBusy(true, "loading.rough");
@@ -1369,7 +1369,7 @@ async function runCellParameters() {
 
 async function deleteCurrentMark() {
   if (!currentMark) return;
-  if (!(await uiConfirm({ title: "Удалить пометку", text: t("marks.deleteConfirm", { title: currentMark.title || "" }) }))) return;
+  if (!(await uiConfirm({ title: tl("Удалить пометку"), text: t("marks.deleteConfirm", { title: currentMark.title || "" }) }))) return;
   try {
     await account.api(`/api/pins/${currentMark.id}`, { method: "DELETE" });
     state.annotations = state.annotations.filter((mark) => mark.id !== currentMark.id);
@@ -2883,6 +2883,9 @@ async function boot() {
   });
 
   map = new MapView(el.mapCanvas, el.mapOverlay, el.mapEmpty, el.mapWrap);
+
+
+
   map.onRoughness = calculateRoughness;
   map.onCut = onCutReady;
   map.onZoom = (zoom) => {
@@ -3124,6 +3127,7 @@ async function boot() {
   el.cellsBtn?.addEventListener("click", () => {
     analysisPanel.open();
   });
+
   bindMovableDialog($("analysis-dialog"));
   bindMovableDialog($("gallery-dialog"));
   bindMovableDialog($("library-dialog"));
@@ -3231,3 +3235,7 @@ function enableMovableDialogs() {
 }
 enableMovableDialogs();
 applyLanguage(prefs.lang);
+
+
+
+
